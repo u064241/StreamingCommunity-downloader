@@ -239,6 +239,12 @@ function renderResultCards(items, container, baseIndex,
     const ribbonHtml = isMovie
       ? ''
       : `<div class="status-ribbon" data-ribbon-for="${escapeHtml(String(item.id))}"></div>`;
+    // Watch opens the source's own player page in the browser. Only the
+    // StreamingCommunity grid has it; the button sits inside the card, and the
+    // click dispatch takes the nearest data-action, so the card does not open.
+    const watchHtml = (currentSource === 'streamingcommunity' && item.id != null)
+      ? `<button type="button" class="card-watch" data-action="search:watch" data-title-id="${escapeHtml(String(item.id))}" title="Guarda"><i class="ti ti-player-play"></i><span>Guarda</span></button>`
+      : '';
     card.innerHTML = `${rankHtml}
       <div class="result-card" ${options?.action ? `data-action="${escapeHtml(options.action)}"` : 'data-action="search:open"'} data-idx="${idx}"
            role="button" tabindex="0" aria-label="Apri ${escapeHtml(item.name)}">
@@ -248,6 +254,7 @@ function renderResultCards(items, container, baseIndex,
           <div class="poster-overlay"></div>
           ${ribbonHtml}
           <div class="poster-play"><i class="ti ti-player-play-filled" style="font-size:16px"></i></div>
+          ${watchHtml}
         </div>
         <div class="card-meta">
           <div class="card-title-text" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
@@ -665,11 +672,11 @@ function _wireShelfArrows(section) {
   const prev = section.querySelector('.shelf-arrow-prev');
   const next = section.querySelector('.shelf-arrow-next');
 
-  // How many cards fit on screen, capped at three per step.
+  // How many cards fit on screen, capped at six per step.
   function visibleCount() {
     const first = rail.children[0];
     const width = Math.max(1, (first ? first.offsetWidth : 132) + 12);
-    return Math.max(1, Math.min(3, Math.floor(rail.clientWidth / width)));
+    return Math.max(1, Math.min(6, Math.floor(rail.clientWidth / width)));
   }
 
   // Screen distance from the first card to the card `count` places on.
@@ -913,7 +920,22 @@ registerActions({
   'search:kind':   d => setKindFilter(d.kind),
   'search:dub':    d => setDubOnly(d.on === '1'),
   'search:open':   d => openTitle(Number(d.idx)),
+  'search:watch':  d => openWatch(d.titleId),
 });
+
+// Opens the source's watch page in a new tab. The tab is opened at once, while
+// the click is still a user gesture, and pointed at the address when it arrives.
+async function openWatch(titleId) {
+  const tab = window.open('about:blank', '_blank');
+  try {
+    const data = await api.get(`/api/titles/streamingcommunity/${encodeURIComponent(String(titleId))}/watch-url`);
+    if (tab) { tab.opener = null; tab.location = data.url; }
+    else window.open(data.url, '_blank', 'noopener');
+  } catch (err) {
+    if (tab) tab.close();
+    showToast(errText(err, 'Impossibile aprire la visione'), 'danger');
+  }
+}
 
 
 // ── The address ──────────────────────────────────────────────────────────────

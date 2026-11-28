@@ -6,10 +6,14 @@ panel's own. A card from a source that cannot be downloaded carries
 ``downloadable: false`` and the reason, and holds no stream address (the
 TitleDetails contract has no slot for one).
 """
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 from app.auth.deps import require
 from app.auth.permissions import Permission
+from app.config import configured_domain
+from app.core.page import site_url
 from app.providers import ProviderRegistry, get_registry
 from app.routers._providers import call_provider
 
@@ -34,6 +38,24 @@ async def title_episodes(
             raise HTTPException(status_code=422, detail="Episodi non disponibili per questa sorgente")
         return provider.episodes(external_id, season_path, season_number)
     return await call_provider(read)
+
+
+@router.get("/{source}/{external_id:path}/watch-url")
+async def watch_url(
+    source: str = Path(min_length=1, max_length=64, pattern="^[a-z][a-z0-9_-]{0,63}$"),
+    external_id: str = Path(min_length=1, max_length=400),
+):
+    """The source's own watch page for a title, built from the configured domain.
+
+    Opens in the browser: no request to the source is made here, and the
+    address is never taken from the client. Only StreamingCommunity has one.
+    """
+    if source != "streamingcommunity":
+        raise HTTPException(status_code=422, detail="Visione non disponibile per questa sorgente")
+    match = re.match(r"^(\d{1,12})", external_id)
+    if not match:
+        raise HTTPException(status_code=422, detail="Identificativo titolo non valido")
+    return {"url": site_url(configured_domain(), f"/watch/{match.group(1)}")}
 
 
 @router.get("/{source}/{external_id:path}")

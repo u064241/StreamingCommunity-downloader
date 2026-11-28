@@ -434,6 +434,24 @@
       transform: translate(-50%, -50%) scale(1);
     }
 
+    /* Guarda: bottom-left of the poster, shown on hover or keyboard focus. */
+    .card-watch {
+      position: absolute;
+      left: 8px; bottom: 8px;
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px;
+      border: 0; border-radius: 999px;
+      background: rgba(0,0,0,.6);
+      color: #fff; font-size: 12px; line-height: 1.4;
+      opacity: 0;
+      transition: opacity .22s, background .22s;
+      z-index: 2;
+    }
+    .card-watch:hover, .card-watch:focus-visible { background: var(--tblr-primary, #206bc4); }
+    .result-card:hover .card-watch,
+    .result-card:focus-within .card-watch { opacity: 1; }
+    @media (hover: none) { .card-watch { opacity: .9; } }
+
     .poster-noimg {
       width: 100%; height: 100%;
       display: flex; align-items: center; justify-content: center;
