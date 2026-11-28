@@ -680,9 +680,11 @@ function _wireShelfArrows(section) {
   const prev = section.querySelector('.shelf-arrow-prev');
   const next = section.querySelector('.shelf-arrow-next');
 
-  // Every arrow click moves six cards, whatever fits on screen: episode rails
-  // are wide, so counting what fits gave two or three. A rail too short for six
-  // steps by fewer (see scrollByCards).
+  // An arrow click moves six cards, but never more than fit whole on screen: a
+  // longer step carries the cards between the two screenfuls past without ever
+  // stopping on them, and an episode there could be neither seen nor
+  // downloaded (episode cards are wide, three or four fit). A rail too short
+  // for that steps by fewer (see scrollByCards).
   const SHELF_STEP = 6;
 
   // Screen distance from the first card to the card `count` places on.
@@ -691,6 +693,18 @@ function _wireShelfArrows(section) {
     if (kids.length < 2) return 0;
     const far = kids[Math.min(count, kids.length - 1)];
     return far.getBoundingClientRect().left - kids[0].getBoundingClientRect().left;
+  }
+
+  // How many cards fit whole inside the rail's padding box, at least one.
+  // Measured on every click: the window and the cards can change size.
+  function fitCount() {
+    const pitch = stepDistance(1);
+    const card = rail.children[0];
+    if (pitch <= 0 || !card) return 1;
+    const style = getComputedStyle(rail);
+    const inner = rail.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+    const gap = Math.max(0, pitch - card.offsetWidth);
+    return Math.max(1, Math.floor((inner + gap) / pitch));
   }
 
   // Moves `count` cards from one end of the rail to the other, so the rail is a
@@ -758,7 +772,7 @@ function _wireShelfArrows(section) {
     // A step never longer than the rail can scroll. A short rail (the title
     // page's "Correlati" holds 8 titles) cannot absorb the scroll correction
     // of a longer rotation: the browser clamps it and the cards jump.
-    let count = SHELF_STEP;
+    let count = Math.min(SHELF_STEP, fitCount());
     while (count > 1 && stepDistance(count) > max) count--;
     const distance = stepDistance(count);
     if (distance <= 0) return;

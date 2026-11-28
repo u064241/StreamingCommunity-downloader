@@ -1,6 +1,7 @@
 // The rail arrows make the rail a loop: ">" keeps moving right and, past the
 // last title, the first titles follow; "<" keeps moving left the same way.
-// Each click moves six cards (SHELF_STEP in page-search.js).
+// Each click moves six cards (SHELF_STEP in page-search.js), or fewer when
+// fewer fit whole on screen: a longer step would carry cards past unseen.
 // Runs the real _wireShelfArrows from page-search.js against a fake rail that
 // models scrollLeft, card positions, DOM reordering and animation frames.
 const {test} = require('node:test');
@@ -15,25 +16,28 @@ const end = source.indexOf('\n}\n', start) + 3;
 const wire = source.slice(start, end);
 
 const CARD = 144;          // 132 px card + 12 px gap
-const VIEW = 500;          // clientWidth
+const VIEW = 1000;         // clientWidth: seven cards fit, so a step is six
 const STEP = 6;            // cards per arrow click
 // 31 titles: 31 is prime and not a multiple of 6, so six-card steps reach every
 // title before they repeat, and a loop test sees each one.
 const N = 31;
 
-function makeRail(n) {
-  const children = Array.from({length: n}, (_, id) => ({id, offsetWidth: 132}));
+// opts models an episode rail: wider cards and a padding box (pages.css).
+function makeRail(n, opts = {}) {
+  const {width = 132, gap = 12, pad = 0, view = VIEW} = opts;
+  const pitch = width + gap;
+  const children = Array.from({length: n}, (_, id) => ({id, offsetWidth: width}));
   const classes = new Set();
   const rail = {
-    children, clientWidth: VIEW, _left: 0,
+    children, clientWidth: view, _left: 0, pad,
     classList: {
       add: c => classes.add(c),
       remove: c => classes.delete(c),
       contains: c => classes.has(c),
     },
-    get scrollWidth() { return children.length * CARD; },
+    get scrollWidth() { return 2 * pad + children.length * pitch - (pad ? gap : 0); },
     get scrollLeft() { return this._left; },
-    set scrollLeft(v) { this._left = Math.max(0, Math.min(this.scrollWidth - VIEW, v)); },
+    set scrollLeft(v) { this._left = Math.max(0, Math.min(this.scrollWidth - view, v)); },
     get firstChild() { return children[0]; },
     appendChild(node) { children.splice(children.indexOf(node), 1); children.push(node); return node; },
     insertBefore(node, ref) {
@@ -47,14 +51,15 @@ function makeRail(n) {
   // Screen position of a card: its slot in the rail minus how far the rail is scrolled.
   for (const card of children) {
     Object.defineProperty(card, 'getBoundingClientRect', {value() {
-      return {left: rail.children.indexOf(card) * CARD - rail.scrollLeft};
+      const left = pad + rail.children.indexOf(card) * pitch - rail.scrollLeft;
+      return {left, right: left + width};
     }});
   }
   return rail;
 }
 
-function setup(n, wirings = 1) {
-  const rail = makeRail(n);
+function setup(n, wirings = 1, opts = {}) {
+  const rail = makeRail(n, opts);
   // Every live handler runs on a click, like the DOM; a handler whose signal
   // was aborted by a later wiring is gone.
   const makeArrow = () => ({
@@ -73,7 +78,7 @@ function setup(n, wirings = 1) {
   let clock = 0;
   let frames = [];
   const context = vm.createContext({
-    getComputedStyle: () => ({paddingLeft: '0px'}),
+    getComputedStyle: () => ({paddingLeft: `${rail.pad}px`, paddingRight: `${rail.pad}px`}),
     AbortController,
     performance: {now: () => clock},
     requestAnimationFrame: fn => { frames.push(fn); return frames.length; },
@@ -177,7 +182,7 @@ test('a rail that fits shows no arrows', () => {
 // correction larger than the scroll position: the browser clamped it at 0 and
 // the cards on screen jumped back on every click (154 px at 1400 px wide).
 test('a short rail never makes the cards on screen jump when it wraps', () => {
-  const {rail, next, prev: back, flush} = setup(6);   // 6 * 144 - 500 = 364 px of scroll
+  const {rail, next, prev: back, flush} = setup(9);   // 9 * 144 - 1000 = 296 px of scroll
   assert.ok(rail.scrollWidth - VIEW < STEP * CARD, 'the rail must be shorter than a full step');
   const onScreen = x => x > -CARD && x < VIEW;
   for (const arrow of [next, back]) {
@@ -194,7 +199,7 @@ test('a short rail never makes the cards on screen jump when it wraps', () => {
       flush();
       rail.children.forEach(c => { if (onScreen(c.getBoundingClientRect().left)) seen.add(c.id); });
     }
-    assert.equal(seen.size, 6, 'the loop must bring every title on screen');
+    assert.equal(seen.size, 9, 'the loop must bring every title on screen');
   }
 });
 
@@ -205,4 +210,50 @@ test('wiring the same rail again does not double the step of a click', () => {
   twice.next.listeners.click(); twice.flush();
   assert.equal(twice.rail._left, once.rail._left);
   assert.equal(firstVisible(twice.rail), firstVisible(once.rail));
+});
+
+// Episode rails (title page): 304 px cards, 12 px gap, 84 px padding each side.
+// At 1300 px three fit whole. A six-card step there carried the cards between
+// two screenfuls past without stopping, so some episodes could never be seen
+// or downloaded; and the step changed with the season length (3 with 7
+// episodes, 4 with 8, 6 with 10 or more).
+const EPISODE = {width: 304, gap: 12, pad: 84, view: 1300};
+
+function wholeOnScreen(rail) {
+  return rail.children.filter(c => {
+    const r = c.getBoundingClientRect();
+    return r.left >= rail.pad - 1 && r.right <= rail.clientWidth - rail.pad + 1;
+  }).map(c => c.id);
+}
+
+for (const n of [7, 8, 10, 12, 13, 20, 31]) {
+  test(`episode rail of ${n}: every episode stops on screen, same step each click`, () => {
+    for (const dir of [1, -1]) {
+      const {rail, next, prev: back, flush} = setup(n, 1, EPISODE);
+      const arrow = dir > 0 ? next : back;
+      const seen = new Set(wholeOnScreen(rail));
+      let first = wholeOnScreen(rail)[0];
+      const steps = new Set();
+      for (let i = 0; i < 2 * n; i++) {
+        arrow.listeners.click();
+        flush();
+        const whole = wholeOnScreen(rail);
+        whole.forEach(id => seen.add(id));
+        // The rail comes to rest with a card exactly at the padding edge.
+        const lead = rail.children.find(c => c.id === whole[0]).getBoundingClientRect().left;
+        assert.equal(lead, rail.pad, `click ${i}: the first card is not aligned`);
+        steps.add(((dir > 0 ? whole[0] - first : first - whole[0]) + n) % n);
+        first = whole[0];
+      }
+      assert.deepEqual([...steps], [3], `steps ${[...steps]}: three fit, so each click moves three`);
+      assert.equal(seen.size, n, 'every episode must stop whole on screen');
+    }
+  });
+}
+
+test('a wide window still moves six cards, never more', () => {
+  const {rail, next, flush} = setup(N, 1, {view: 1600});
+  next.listeners.click();
+  flush();
+  assert.equal(rail.scrollLeft, STEP * CARD);
 });
