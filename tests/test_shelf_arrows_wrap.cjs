@@ -1,5 +1,6 @@
 // The rail arrows make the rail a loop: ">" keeps moving right and, past the
 // last title, the first titles follow; "<" keeps moving left the same way.
+// Each click moves six cards (SHELF_STEP in page-search.js).
 // Runs the real _wireShelfArrows from page-search.js against a fake rail that
 // models scrollLeft, card positions, DOM reordering and animation frames.
 const {test} = require('node:test');
@@ -15,6 +16,10 @@ const wire = source.slice(start, end);
 
 const CARD = 144;          // 132 px card + 12 px gap
 const VIEW = 500;          // clientWidth
+const STEP = 6;            // cards per arrow click
+// 31 titles: 31 is prime and not a multiple of 6, so six-card steps reach every
+// title before they repeat, and a loop test sees each one.
+const N = 31;
 
 function makeRail(n) {
   const children = Array.from({length: n}, (_, id) => ({id, offsetWidth: 132}));
@@ -105,50 +110,50 @@ function clicks(arrow, rail, flush, times) {
 }
 
 test('">" keeps moving right: past the last title the first ones follow', () => {
-  const {rail, next, flush} = setup(10);
-  const seen = clicks(next, rail, flush, 40);
+  const {rail, next, flush} = setup(N);
+  const seen = clicks(next, rail, flush, 2 * N);
   let prev = 0;
   for (const id of seen) {
-    const forward = (id - prev + 10) % 10;
-    assert.ok(forward >= 1 && forward <= 3, `step from ${prev} to ${id} is not a short forward move`);
+    const forward = (id - prev + N) % N;
+    assert.ok(forward >= 1 && forward <= STEP, `step from ${prev} to ${id} is not a short forward move`);
     prev = id;
   }
-  assert.equal(new Set(seen).size, 10, 'the loop must reach every title');
+  assert.equal(new Set(seen).size, N, 'the loop must reach every title');
 });
 
 test('"<" keeps moving left: before the first title the last ones come', () => {
-  const {rail, prev: back, flush} = setup(10);
-  const seen = clicks(back, rail, flush, 40);
+  const {rail, prev: back, flush} = setup(N);
+  const seen = clicks(back, rail, flush, 2 * N);
   let current = 0;
   for (const id of seen) {
-    const backward = (current - id + 10) % 10;
-    assert.ok(backward >= 1 && backward <= 3, `step from ${current} to ${id} is not a short backward move`);
+    const backward = (current - id + N) % N;
+    assert.ok(backward >= 1 && backward <= STEP, `step from ${current} to ${id} is not a short backward move`);
     current = id;
   }
-  assert.equal(new Set(seen).size, 10, 'the loop must reach every title');
+  assert.equal(new Set(seen).size, N, 'the loop must reach every title');
 });
 
 test('a click at the end never shows a jump back to the start', () => {
-  const {rail, next, flush} = setup(10);
+  const {rail, next, flush} = setup(N);
   rail.scrollLeft = rail.scrollWidth - VIEW;       // already at the end
   const before = firstVisible(rail);
   next.listeners.click();
   flush();
   const after = firstVisible(rail);
-  const forward = (after - before + 10) % 10;
-  assert.ok(forward >= 1 && forward <= 3, `from ${before} to ${after}: not a short forward step`);
+  const forward = (after - before + N) % N;
+  assert.ok(forward >= 1 && forward <= STEP, `from ${before} to ${after}: not a short forward step`);
 });
 
 test('a click during a glide continues from where the rail is heading', () => {
-  const {rail, next, flush} = setup(10);
+  const {rail, next, flush} = setup(N);
   next.listeners.click();
   next.listeners.click();                          // before the first glide finished
   flush();
-  assert.equal(rail.scrollLeft, 2 * 3 * CARD, 'two clicks should add up to two steps');
+  assert.equal(rail.scrollLeft, 2 * STEP * CARD, 'two clicks should add up to two steps');
 });
 
 test('the rail is in glide mode only while it moves', () => {
-  const {rail, next, flush} = setup(10);
+  const {rail, next, flush} = setup(N);
   next.listeners.click();
   assert.equal(rail.classList.contains('is-gliding'), true);
   flush();
@@ -156,7 +161,7 @@ test('the rail is in glide mode only while it moves', () => {
 });
 
 test('both arrows stay visible when the rail overflows', () => {
-  const {prev, next} = setup(10);
+  const {prev, next} = setup(N);
   assert.equal(prev.hidden, false);
   assert.equal(next.hidden, false);
 });
@@ -168,12 +173,12 @@ test('a rail that fits shows no arrows', () => {
 });
 
 // The title page's "Correlati" rail holds at most 8 titles, so it can scroll
-// less than one three-card step. Rotating three cards there needed a scroll
+// less than one six-card step. Rotating a full step there needed a scroll
 // correction larger than the scroll position: the browser clamped it at 0 and
 // the cards on screen jumped back on every click (154 px at 1400 px wide).
 test('a short rail never makes the cards on screen jump when it wraps', () => {
   const {rail, next, prev: back, flush} = setup(6);   // 6 * 144 - 500 = 364 px of scroll
-  assert.ok(rail.scrollWidth - VIEW < 3 * CARD, 'the rail must be shorter than a full step');
+  assert.ok(rail.scrollWidth - VIEW < STEP * CARD, 'the rail must be shorter than a full step');
   const onScreen = x => x > -CARD && x < VIEW;
   for (const arrow of [next, back]) {
     const seen = new Set();
@@ -194,8 +199,8 @@ test('a short rail never makes the cards on screen jump when it wraps', () => {
 });
 
 test('wiring the same rail again does not double the step of a click', () => {
-  const once = setup(10, 1);
-  const twice = setup(10, 2);
+  const once = setup(N, 1);
+  const twice = setup(N, 2);
   once.next.listeners.click(); once.flush();
   twice.next.listeners.click(); twice.flush();
   assert.equal(twice.rail._left, once.rail._left);

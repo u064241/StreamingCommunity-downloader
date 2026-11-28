@@ -21,6 +21,16 @@ def test_watch_url_uses_the_configured_domain_and_numeric_id(client):
     assert response.json() == {"url": "https://s.test/it/watch/1994"}
 
 
+def test_an_episode_points_at_its_own_watch_page(client):
+    response = client.get("/api/titles/streamingcommunity/500-serie/watch-url", params={"episode": "9001"})
+    assert response.json() == {"url": "https://s.test/it/watch/500?e=9001"}
+
+
+def test_a_bad_episode_id_is_refused(client):
+    response = client.get("/api/titles/streamingcommunity/500-serie/watch-url", params={"episode": "x&evil=1"})
+    assert response.status_code == 422
+
+
 def test_plain_numeric_id_is_accepted(client):
     response = client.get("/api/titles/streamingcommunity/77/watch-url")
     assert response.json() == {"url": "https://s.test/it/watch/77"}

@@ -242,12 +242,15 @@ function renderResultCards(items, container, baseIndex,
     // Watch opens the source's own player page in the browser. Only the
     // StreamingCommunity grid has it; the button sits inside the card, and the
     // click dispatch takes the nearest data-action, so the card does not open.
-    const watchHtml = (currentSource === 'streamingcommunity' && item.id != null)
+    // The card's source, not the page's: on "Tutte le fonti" (the default) the
+    // page's source is 'all', and the shelves mix both sources.
+    const cardSource = options?.source || item.source || currentSource;
+    const watchHtml = (cardSource === 'streamingcommunity' && item.id != null)
       ? `<button type="button" class="card-watch" data-action="search:watch" data-title-id="${escapeHtml(String(item.id))}" title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"></i></button>`
       : '';
     // Download from the card is for films only: a series or anime needs its
     // seasons and episodes, which the title page chooses. idx finds the item.
-    const downloadHtml = (currentSource === 'streamingcommunity' && item.id != null && item.type === 'movie')
+    const downloadHtml = (cardSource === 'streamingcommunity' && item.id != null && item.type === 'movie')
       ? `<button type="button" class="card-download" data-action="search:download" data-idx="${idx}" title="Scarica" aria-label="Scarica"><i class="ti ti-download"></i></button>`
       : '';
     card.innerHTML = `${rankHtml}
@@ -645,7 +648,7 @@ function renderShelves() {
     const ranked = _isTop10Shelf(shelf);
     if (ranked) section.className = 'shelf shelf-ranked';
     renderResultCards(shelf.items, section.querySelector('.shelf-rail'),
-                      _searchResults.length, 'shelf-item', {ranked});
+                      _searchResults.length, 'shelf-item', {ranked, source: shelf.source || currentSource});
     _searchResults = _searchResults.concat(shelf.items);
     shelf.items.forEach(i => { if (i.type !== 'movie') ribbonIds.push(String(i.id)); });
     host.appendChild(section);
@@ -677,12 +680,10 @@ function _wireShelfArrows(section) {
   const prev = section.querySelector('.shelf-arrow-prev');
   const next = section.querySelector('.shelf-arrow-next');
 
-  // How many cards fit on screen, capped at six per step.
-  function visibleCount() {
-    const first = rail.children[0];
-    const width = Math.max(1, (first ? first.offsetWidth : 132) + 12);
-    return Math.max(1, Math.min(6, Math.floor(rail.clientWidth / width)));
-  }
+  // Every arrow click moves six cards, whatever fits on screen: episode rails
+  // are wide, so counting what fits gave two or three. A rail too short for six
+  // steps by fewer (see scrollByCards).
+  const SHELF_STEP = 6;
 
   // Screen distance from the first card to the card `count` places on.
   function stepDistance(count) {
@@ -757,7 +758,7 @@ function _wireShelfArrows(section) {
     // A step never longer than the rail can scroll. A short rail (the title
     // page's "Correlati" holds 8 titles) cannot absorb the scroll correction
     // of a longer rotation: the browser clamps it and the cards jump.
-    let count = visibleCount();
+    let count = SHELF_STEP;
     while (count > 1 && stepDistance(count) > max) count--;
     const distance = stepDistance(count);
     if (distance <= 0) return;
@@ -935,16 +936,17 @@ registerActions({
 function downloadFromCard(idx) {
   const item = _searchResults[idx];
   if (!item || item.type !== 'movie') return;
-  const year = itemYear(item);
-  startFilmDownload(item.id, item.name, year ? Number(year) : null, null, null, null, item.poster || null);
+  // year is a string on the server (FilmDownloadRequest), as on the title page.
+  startFilmDownload(item.id, item.name, itemYear(item), null, null, null, item.poster || null);
 }
 
 // Opens the source's watch page in a new tab. The tab is opened at once, while
 // the click is still a user gesture, and pointed at the address when it arrives.
-async function openWatch(titleId) {
+async function openWatch(titleId, episodeId = null) {
   const tab = window.open('about:blank', '_blank');
   try {
-    const data = await api.get(`/api/titles/streamingcommunity/${encodeURIComponent(String(titleId))}/watch-url`);
+    const query = episodeId != null ? {episode: String(episodeId)} : {};
+    const data = await api.get(`/api/titles/streamingcommunity/${encodeURIComponent(String(titleId))}/watch-url`, query);
     if (tab) { tab.opener = null; tab.location = data.url; }
     else window.open(data.url, '_blank', 'noopener');
   } catch (err) {

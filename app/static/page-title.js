@@ -728,6 +728,7 @@ function _tpRenderEpisodes() {
           ${plot}
         </div>
         ${dur}${owned}
+        ${_tp.source === 'streamingcommunity' ? `<button type="button" class="btn btn-sm btn-outline-secondary th-ep-watch" data-action="tp:watch" data-index="${i}" title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"></i></button>` : ''}
         <button class="btn btn-sm ${wants ? 'btn-outline-primary' : 'btn-primary'} th-ep-action"
                 data-action="${_tp.source === 'raiplay' ? 'tp:raiEpisode' : 'tp:episode'}" data-index="${i}">
           <i class="ti ${wants ? 'ti-send' : 'ti-download'} me-1"></i>${wants ? t('title.request') : t('title.download')}
@@ -1167,6 +1168,7 @@ registerActions({
   'tp:batchAnime':    () => downloadAllAnime(),
   'tp:episode':       d => (_tp.type === 'anime' ? startAnimeDownload : startEpisodeDownload)(Number(d.index)),
   'tp:raiEpisode':    d => startRaiEpisodeDownload(Number(d.index)),
+  'tp:watch':         d => { const ep = _tp.episodes?.[Number(d.index)]; if (ep) openWatch(_tp.id, ep.id); },
   'tp:person':        d => window.open(`https://www.google.com/search?q=${encodeURIComponent(`${d.person} ${t('title.actorQuery')}`)}`, '_blank', 'noopener,noreferrer'),
 });
 
