@@ -1,6 +1,6 @@
 """StreamingCommunity browse pages, using the same public HTML as search.
 
-Cached like the start page they extend: half an hour (±20%), expired early by a
+Cached like the start page they extend: ten minutes (±20%), expired early by a
 new site version, and served expired while the source is in backoff or out of
 budget (see ``source_budget``).
 """
@@ -9,7 +9,7 @@ import time
 from app.core import page, source_budget
 
 SECTIONS = ("trending", "latest", "top10", "upcoming", "genre")
-TTL = 30 * 60
+TTL = 10 * 60
 _cache = source_budget.SourceCache("catalog", TTL, max_entries=128,
                                    clock=lambda: time.monotonic())
 

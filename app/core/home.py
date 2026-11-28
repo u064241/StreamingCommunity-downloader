@@ -19,10 +19,11 @@ from app.core import animeunity, page, source_budget
 
 logger = logging.getLogger(__name__)
 
-# The shelves change a few times a day. Past half an hour the start page still
-# shows the copy it has at once, with its time, and refreshes it in background
-# (stale-while-revalidate): nobody waits on the source to see the start page.
-_TTL = 30 * 60
+# The shelves change several times a day, and the site shows new titles within
+# minutes. Past ten minutes the start page still shows the copy it has at once,
+# with its time, and refreshes it in background (stale-while-revalidate): nobody
+# waits on the source to see the start page. The source budget still caps calls.
+_TTL = 10 * 60
 
 # Two shelf keys and two genre keys are live at once. The bound exists so a
 # pathological run of domain rotations cannot grow the dict.

@@ -105,7 +105,7 @@ def test_page_and_type_are_separate_cache_entries(source, clock):
 
 
 def test_the_ttls_are_the_agreed_ones():
-    assert home._TTL == 30 * 60
+    assert home._TTL == 10 * 60
     assert page.SEARCH_TTL == 10 * 60
     assert metadata._TTL_HIT == 24 * 60 * 60
     assert source_budget.DEFAULT_REQUESTS_PER_HOUR == 60   # the conservative preset

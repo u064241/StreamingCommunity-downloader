@@ -226,12 +226,12 @@ def test_an_expired_start_page_is_answered_at_once_and_refreshed(sc, monkeypatch
     assert home.shelves("streamingcommunity", "source.test")[0]["items"][0]["id"] == 2
 
 
-def test_the_cache_lives_half_an_hour(sc, monkeypatch):
+def test_the_cache_lives_ten_minutes(sc, monkeypatch):
     sc["html"] = _sc_home({"name": "trending", "titles": [_sc_title(1)]})
     home.shelves("streamingcommunity", "source.test")
 
-    # 30 min minus the 20% jitter is still fresh.
-    monkeypatch.setattr(home, "_now", lambda: home.time.time() + 30 * 60 * 0.8 - 5)
+    # 10 min minus the 20% jitter is still fresh.
+    monkeypatch.setattr(home, "_now", lambda: home.time.time() + home._TTL * 0.8 - 5)
     home.shelves("streamingcommunity", "source.test")
 
     assert len(sc["calls"]) == 1
