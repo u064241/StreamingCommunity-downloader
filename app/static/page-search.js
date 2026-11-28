@@ -243,7 +243,12 @@ function renderResultCards(items, container, baseIndex,
     // StreamingCommunity grid has it; the button sits inside the card, and the
     // click dispatch takes the nearest data-action, so the card does not open.
     const watchHtml = (currentSource === 'streamingcommunity' && item.id != null)
-      ? `<button type="button" class="card-watch" data-action="search:watch" data-title-id="${escapeHtml(String(item.id))}" title="Guarda"><i class="ti ti-player-play"></i><span>Guarda</span></button>`
+      ? `<button type="button" class="card-watch" data-action="search:watch" data-title-id="${escapeHtml(String(item.id))}" title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"></i></button>`
+      : '';
+    // Download from the card is for films only: a series or anime needs its
+    // seasons and episodes, which the title page chooses. idx finds the item.
+    const downloadHtml = (currentSource === 'streamingcommunity' && item.id != null && item.type === 'movie')
+      ? `<button type="button" class="card-download" data-action="search:download" data-idx="${idx}" title="Scarica" aria-label="Scarica"><i class="ti ti-download"></i></button>`
       : '';
     card.innerHTML = `${rankHtml}
       <div class="result-card" ${options?.action ? `data-action="${escapeHtml(options.action)}"` : 'data-action="search:open"'} data-idx="${idx}"
@@ -254,7 +259,7 @@ function renderResultCards(items, container, baseIndex,
           <div class="poster-overlay"></div>
           ${ribbonHtml}
           <div class="poster-play"><i class="ti ti-player-play-filled" style="font-size:16px"></i></div>
-          ${watchHtml}
+          ${watchHtml}${downloadHtml}
         </div>
         <div class="card-meta">
           <div class="card-title-text" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
@@ -921,7 +926,18 @@ registerActions({
   'search:dub':    d => setDubOnly(d.on === '1'),
   'search:open':   d => openTitle(Number(d.idx)),
   'search:watch':  d => openWatch(d.titleId),
+  'search:download': d => downloadFromCard(Number(d.idx)),
 });
+
+// Films only, with the title page's defaults: Italian audio, Italian and English
+// subtitles. startFilmDownload asks for a request instead when the user lacks
+// the Download permission, as it does on the title page.
+function downloadFromCard(idx) {
+  const item = _searchResults[idx];
+  if (!item || item.type !== 'movie') return;
+  const year = itemYear(item);
+  startFilmDownload(item.id, item.name, year ? Number(year) : null, null, null, null, item.poster || null);
+}
 
 // Opens the source's watch page in a new tab. The tab is opened at once, while
 // the click is still a user gesture, and pointed at the address when it arrives.

@@ -434,10 +434,11 @@
       transform: translate(-50%, -50%) scale(1);
     }
 
-    /* Guarda: bottom-left of the poster, shown on hover or keyboard focus. */
-    .card-watch {
+    /* Guarda (bottom-left) and Scarica (bottom-right) on the poster, shown on
+       hover or keyboard focus. */
+    .card-watch, .card-download {
       position: absolute;
-      left: 8px; bottom: 8px;
+      bottom: 8px;
       display: inline-flex; align-items: center; gap: 4px;
       padding: 3px 9px;
       border: 0; border-radius: 999px;
@@ -447,10 +448,13 @@
       transition: opacity .22s, background .22s;
       z-index: 2;
     }
-    .card-watch:hover, .card-watch:focus-visible { background: var(--tblr-primary, #206bc4); }
-    .result-card:hover .card-watch,
-    .result-card:focus-within .card-watch { opacity: 1; }
-    @media (hover: none) { .card-watch { opacity: .9; } }
+    .card-watch { left: 8px; }
+    .card-download { right: 8px; }
+    .card-watch:hover, .card-watch:focus-visible,
+    .card-download:hover, .card-download:focus-visible { background: var(--tblr-primary, #206bc4); }
+    .result-card:hover .card-watch, .result-card:focus-within .card-watch,
+    .result-card:hover .card-download, .result-card:focus-within .card-download { opacity: 1; }
+    @media (hover: none) { .card-watch, .card-download { opacity: .9; } }
 
     .poster-noimg {
       width: 100%; height: 100%;
