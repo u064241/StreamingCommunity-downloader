@@ -720,23 +720,32 @@ function _tpRenderEpisodes() {
     const dur = ep.duration ? `<span class="th-ep-dur">${escapeHtml(String(ep.duration))}m</span>` : '';
     const owned = ep.in_library
       ? `<i class="ti ti-circle-check-filled th-ep-owned" title="${escapeHtml(t('title.alreadyInLibrary'))}"></i>` : '';
+    const name = escapeHtml(ep.name || ep.title || ep.episode_name || t('title.episode', {number: ep.n}));
+    const actionLabel = escapeHtml((wants ? t('title.request') : t('title.download')).trim());
+    // As on the source: the still with the episode number over it, then the
+    // title with the download icon at its right, then three lines of plot.
+    // The buttons are siblings of the card content, never inside a clickable
+    // card, so a click on one runs only its own action.
     return `<div class="shelf-item th-ep th-episode-item">
-        <span class="th-ep-n">${escapeHtml(String(ep.n))}</span>
-        ${still}
-        <div class="th-ep-body">
-          <div class="th-ep-name">${escapeHtml(ep.name || ep.title || ep.episode_name || t('title.episode', {number: ep.n}))}</div>
-          ${plot}
+        <div class="th-ep-media">
+          ${still}
+          <span class="th-ep-n">${escapeHtml(String(ep.n))}</span>
+          ${owned}${dur}
         </div>
-        ${dur}${owned}
-        ${_tp.source === 'streamingcommunity' ? `<button type="button" class="btn btn-sm btn-outline-secondary th-ep-watch" data-action="tp:watch" data-index="${i}" title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"></i></button>` : ''}
-        <button class="btn btn-sm ${wants ? 'btn-outline-primary' : 'btn-primary'} th-ep-action"
-                data-action="${_tp.source === 'raiplay' ? 'tp:raiEpisode' : 'tp:episode'}" data-index="${i}">
-          <i class="ti ${wants ? 'ti-send' : 'ti-download'} me-1"></i>${wants ? t('title.request') : t('title.download')}
-        </button>
+        <div class="th-ep-head">
+          <div class="th-ep-name" title="${name}">${name}</div>
+          ${_tp.source === 'streamingcommunity' ? `<button type="button" class="th-ep-icon th-ep-watch" data-action="tp:watch" data-index="${i}" title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"></i></button>` : ''}
+          <button type="button" class="th-ep-icon th-ep-action${wants ? ' is-request' : ''}"
+                  data-action="${_tp.source === 'raiplay' ? 'tp:raiEpisode' : 'tp:episode'}" data-index="${i}"
+                  title="${actionLabel}" aria-label="${actionLabel}">
+            <i class="ti ${wants ? 'ti-send' : 'ti-download'}"></i>
+          </button>
+        </div>
+        ${plot}
       </div>`;
   }).join('');
 
-  el.innerHTML = head + `<div class="shelf-rail-wrap th-episode-rail-wrap">
+  el.innerHTML = head + `<div class="shelf-rail-wrap th-episode-rail-wrap" data-shelf-step="fit">
       <button class="shelf-arrow shelf-arrow-prev" hidden aria-label="${escapeHtml(t('catalog.previous'))}"><i class="ti ti-chevron-left"></i></button>
       <div class="shelf-rail th-episode-rail">${rows}</div>
       <button class="shelf-arrow shelf-arrow-next" hidden aria-label="${escapeHtml(t('catalog.next'))}"><i class="ti ti-chevron-right"></i></button>

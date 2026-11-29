@@ -2,6 +2,7 @@
 // last title, the first titles follow; "<" keeps moving left the same way.
 // Each click moves six cards (SHELF_STEP in page-search.js), or fewer when
 // fewer fit whole on screen: a longer step would carry cards past unseen.
+// The episode rail (data-shelf-step="fit") steps by every card that fits.
 // Runs the real _wireShelfArrows from page-search.js against a fake rail that
 // models scrollLeft, card positions, DOM reordering and animation frames.
 const {test} = require('node:test');
@@ -71,7 +72,8 @@ function setup(n, wirings = 1, opts = {}) {
     },
   });
   const prev = makeArrow(), next = makeArrow();
-  const section = {querySelector: sel => ({'.shelf-rail': rail, '.shelf-arrow-prev': prev, '.shelf-arrow-next': next})[sel]};
+  // The episode rail asks for a step of one screenful (data-shelf-step="fit").
+  const section = {dataset: opts.fit ? {shelfStep: 'fit'} : {}, querySelector:sel => ({'.shelf-rail': rail, '.shelf-arrow-prev': prev, '.shelf-arrow-next': next})[sel]};
 
   // Manual clock and frame queue: flush() runs every pending animation frame
   // at a time well past the glide, so each glide finishes in one call.
@@ -256,4 +258,66 @@ test('a wide window still moves six cards, never more', () => {
   next.listeners.click();
   flush();
   assert.equal(rail.scrollLeft, STEP * CARD);
+});
+
+// Episode rails as on the source: each card is 1/k of the rail's inner width
+// (pages.css, --ep-per-view), so k cards fill a screen exactly and the widths
+// are fractional. The step is one screenful (k cards), not capped at six.
+function episodeRail(perView, inner = 1100, gap = 12) {
+  return {width: (inner - (perView - 1) * gap) / perView, gap, pad: 0, view: inner, fit: true};
+}
+
+function walk(n, opts, dir, clickCount = 2 * n) {
+  const {rail, next, prev: back, flush} = setup(n, 1, opts);
+  const arrow = dir > 0 ? next : back;
+  const seen = new Set(wholeOnScreen(rail));
+  let first = wholeOnScreen(rail)[0];
+  const steps = [];
+  for (let i = 0; i < clickCount; i++) {
+    arrow.listeners.click();
+    flush();
+    const whole = wholeOnScreen(rail);
+    whole.forEach(id => seen.add(id));
+    const lead = rail.children.find(c => c.id === whole[0]).getBoundingClientRect().left;
+    assert.ok(Math.abs(lead - rail.pad) < 0.5, `click ${i}: the first card is cut (left ${lead})`);
+    steps.push(((dir > 0 ? whole[0] - first : first - whole[0]) + n) % n);
+    first = whole[0];
+  }
+  return {seen, steps, rail};
+}
+
+for (const n of [7, 8, 10, 12, 13, 20, 31]) {
+  test(`episode rail, six per view, season of ${n}: one screenful per click, nothing cut, full loop`, () => {
+    const opts = episodeRail(6);
+    // A rail can only rotate as many cards as it can scroll: with fewer than
+    // twice six episodes it steps by the hidden ones (1 with 7, 4 with 10).
+    const expected = n >= 12 ? 6 : n - 6;
+    for (const dir of [1, -1]) {
+      const {seen, steps, rail} = walk(n, opts, dir);
+      assert.equal(wholeOnScreen(rail).length, 6, 'six cards must be whole on screen');
+      assert.deepEqual([...new Set(steps)], [expected], `steps ${[...new Set(steps)]} with ${n} episodes`);
+      assert.equal(seen.size, n, 'every episode must stop whole on screen');
+    }
+  });
+}
+
+for (const [perView, inner] of [[4, 760], [3, 560], [2, 300], [7, 1500]]) {
+  test(`episode rail, ${perView} per view: the step follows what fits, not a fixed six`, () => {
+    const {seen, steps} = walk(31, episodeRail(perView, inner), 1, 40);
+    assert.deepEqual([...new Set(steps)], [perView]);
+    assert.equal(seen.size, 31);
+  });
+}
+
+// Regression: with cards of exactly 1/6 of the rail, fractional widths made
+// fitCount() floor 5.9999 to 5 at some scroll positions, so the step
+// alternated between 6 and 5 (3 and 2 at three per view) and the rail no
+// longer stopped on screenful boundaries; seven per view was capped at six.
+test('fractional card widths still count six whole cards and step six', () => {
+  for (const inner of [1000, 1100, 1234, 1337, 1600]) {
+    for (const n of [12, 13, 20]) {
+      const {steps} = walk(n, episodeRail(6, inner), 1, n);
+      assert.deepEqual([...new Set(steps)], [6], `inner ${inner}, ${n} episodes: steps ${[...new Set(steps)]}`);
+    }
+  }
 });

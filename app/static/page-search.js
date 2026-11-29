@@ -683,9 +683,16 @@ function _wireShelfArrows(section) {
   // An arrow click moves six cards, but never more than fit whole on screen: a
   // longer step carries the cards between the two screenfuls past without ever
   // stopping on them, and an episode there could be neither seen nor
-  // downloaded (episode cards are wide, three or four fit). A rail too short
-  // for that steps by fewer (see scrollByCards).
+  // downloaded. A rail too short for that steps by fewer (see scrollByCards).
+  // The episode rail (title page) is laid out as screenfuls of whole cards
+  // (pages.css, --ep-per-view) and asks for one screenful per click with
+  // data-shelf-step="fit": there the step is every card that fits, uncapped.
   const SHELF_STEP = 6;
+  const stepCap = section.dataset?.shelfStep === 'fit' ? Infinity : SHELF_STEP;
+  // Card widths are fractions of the rail (1/6 of it, less the gaps), so the
+  // measured distances carry rounding: a screenful of exactly six cards must
+  // not count as 5.9999, and a step that equals the scroll range is not longer.
+  const SLACK = 1;
 
   // Screen distance from the first card to the card `count` places on.
   function stepDistance(count) {
@@ -704,7 +711,7 @@ function _wireShelfArrows(section) {
     const style = getComputedStyle(rail);
     const inner = rail.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
     const gap = Math.max(0, pitch - card.offsetWidth);
-    return Math.max(1, Math.floor((inner + gap) / pitch));
+    return Math.max(1, Math.floor((inner + gap + SLACK) / pitch));
   }
 
   // Moves `count` cards from one end of the rail to the other, so the rail is a
@@ -772,8 +779,8 @@ function _wireShelfArrows(section) {
     // A step never longer than the rail can scroll. A short rail (the title
     // page's "Correlati" holds 8 titles) cannot absorb the scroll correction
     // of a longer rotation: the browser clamps it and the cards jump.
-    let count = Math.min(SHELF_STEP, fitCount());
-    while (count > 1 && stepDistance(count) > max) count--;
+    let count = Math.min(stepCap, fitCount());
+    while (count > 1 && stepDistance(count) > max + SLACK) count--;
     const distance = stepDistance(count);
     if (distance <= 0) return;
     // Snap off before any scroll position is set, including the rotation below:

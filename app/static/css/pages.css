@@ -1368,30 +1368,35 @@
       grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
       gap: 14px;
     }
+    /* An episode card as on the source: the still edge to edge with the
+       number over its corner, the title on one line with the download icon
+       at its right, and three lines of plot. No frame: the still is the card. */
     .th-ep {
       position: relative;
       display: flex; flex-direction: column; align-items: stretch; gap: 0;
-      min-width: 0; overflow: hidden;
+      min-width: 0;
       padding: 0;
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      transition: background .15s, border-color .15s;
     }
-    .th-ep:hover { background: var(--bg-raised); border-color: var(--border-mid); }
+    .th-ep-media {
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--radius-sm);
+      background: var(--bg-raised);
+    }
     .th-ep-n {
-      position: absolute; top: 8px; left: 9px; z-index: 2;
-      min-width: 28px; padding: 3px 7px; border-radius: var(--radius-pill);
-      text-align: center; background: rgba(0,0,0,.72); color: #fff;
-      font-family: var(--font-mono); font-variant-numeric: tabular-nums;
-      font-size: 13px;
+      position: absolute; left: 10px; bottom: 4px; z-index: 2;
+      color: #fff;
+      font-size: 26px;
+      font-size: clamp(20px, 2.4cqi, 32px);
+      font-weight: 700; line-height: 1;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 2px rgba(0,0,0,.7), 0 0 12px rgba(0,0,0,.45);
+      pointer-events: none;
     }
     .th-ep-still {
-      flex: 0 0 auto;
       width: 100%; min-width: 0; max-width: none;
       aspect-ratio: 16/9;
       border-radius: 0; object-fit: cover;
-      background: var(--bg-raised);
       display: block;
     }
     .th-ep-placeholder {
@@ -1401,48 +1406,81 @@
       color: var(--text-muted);
       font-size: 28px;
     }
-    .th-ep-body { flex: 1 1 auto; min-width: 0; padding: 11px 12px 4px; }
-    .th-ep-name {
-      color: var(--text); font-size: 13.5px; font-weight: 500;
-      white-space: normal; overflow-wrap: anywhere;
-      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-      overflow: hidden;
-    }
-    .th-ep-plot {
-      color: var(--text-muted); font-size: 11.5px; line-height: 1.4; margin-top: 1px;
-      display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical;
-      overflow: hidden;
+    .th-ep-owned {
+      position: absolute; top: 6px; right: 6px; z-index: 2;
+      color: var(--green); font-size: 18px;
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,.7));
     }
     .th-ep-dur {
-      flex: 0 0 auto; padding: 0 12px 8px;
+      position: absolute; right: 6px; bottom: 6px; z-index: 2;
+      padding: 1px 6px; border-radius: var(--radius-pill);
+      background: rgba(0,0,0,.72); color: #fff;
       font-family: var(--font-mono); font-variant-numeric: tabular-nums;
-      font-size: 12px; color: var(--text-muted);
+      font-size: 11px; line-height: 1.5;
     }
-    .th-ep-owned { position: absolute; top: 9px; right: 9px; color: var(--green); font-size: 18px; }
-    .th-ep > .btn { align-self: stretch; margin: 0 10px 10px; }
+    .th-ep-head {
+      display: flex; align-items: center; gap: 2px;
+      min-width: 0; margin-top: 6px;
+    }
+    .th-ep-name {
+      flex: 1 1 auto; min-width: 0;
+      color: var(--text); font-size: 13.5px; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .th-ep-icon {
+      flex: 0 0 auto;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; padding: 0;
+      border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--text);
+      font-size: 18px; line-height: 1;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .th-ep-icon:hover { background: var(--bg-hover); color: var(--accent); }
+    .th-ep-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .th-ep-icon.is-request { color: var(--accent); }
+    .th-ep-plot {
+      color: var(--text-muted); font-size: 12px; line-height: 1.4; margin-top: 2px;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
 
-    /* Episode preview rail: the title page uses the same horizontal browse
-       pattern as the home page, while keeping the episode action inside each
-       preview card. */
-    .th-episode-rail-wrap { margin-inline: -12px; }
+    /* Episode rail: a screenful is --ep-per-view whole cards, sized from the
+       rail's own width, and an arrow click moves exactly one screenful
+       (data-shelf-step="fit", _wireShelfArrows). The count follows the width
+       of the rail, not of the window: the title page has a side column. */
+    .th-episode-rail-wrap {
+      container-type: inline-size;
+      margin-inline: -12px;
+    }
     .th-episode-rail {
-      /* The arrows overlay the ends; keep the first and last card fully
-         inside the viewport instead of presenting a half card at the edge. */
-      padding-inline: 84px;
-      scroll-padding-inline: 84px;
+      --ep-per-view: 6;
+      --ep-gap: 12px;
+      gap: var(--ep-gap);
+      /* The arrows sit in the wrap's gutters, so the rail needs no side
+         inset: the first card starts on its edge, the last ends on it. */
+      padding: 8px 0 12px;
+      scroll-padding-inline: 0;
+      /* The arrows scroll the rail; a scrollbar under the cards only adds a
+         second, jumpier control. A finger or wheel still scrolls it. */
+      scrollbar-width: none;
     }
+    .th-episode-rail::-webkit-scrollbar { display: none; }
+    /* Widths of the rail itself (the container's content box, inside the
+       52 px arrow gutters): six from 1100 px, i.e. a wrap of about 1200. */
+    @container (max-width: 1099.98px) { .th-episode-rail { --ep-per-view: 5; } }
+    @container (max-width: 899.98px)  { .th-episode-rail { --ep-per-view: 4; } }
+    @container (max-width: 679.98px)  { .th-episode-rail { --ep-per-view: 3; } }
+    @container (max-width: 459.98px)  { .th-episode-rail { --ep-per-view: 2; } }
     .th-episode-item {
-      flex: 0 0 276px;
-      width: 276px;
+      /* 100% is the rail's content box: k cards and k-1 gaps fill it exactly. */
+      flex: 0 0 calc((100% - (var(--ep-per-view) - 1) * var(--ep-gap)) / var(--ep-per-view));
+      width: auto;
       scroll-snap-align: start;
-    }
-    @media (min-width: 992px) {
-      .th-episode-item { flex-basis: 304px; width: 304px; }
     }
     @media (max-width: 575.98px) {
       .th-episode-rail-wrap { margin-inline: -6px; }
-      .th-episode-rail { padding-inline: 58px; scroll-padding-inline: 58px; }
-      .th-episode-item { flex-basis: 245px; width: 245px; }
       .th-title-switcher-wrap { width: 100%; margin-left: 0; justify-content: space-between; }
       .th-title-switcher { width: min(240px, 62vw); }
     }
@@ -1522,8 +1560,6 @@
     @media (max-width: 575px) {
       .th-name { font-size: 28px; }
       .th-hero-inner { padding: 16px 16px 18px; }
-      .th-ep-still { display: none; }
-      .th-ep-plot { display: none; }
     }
 
     /* ── Search landing ─────────────────────────────────────
