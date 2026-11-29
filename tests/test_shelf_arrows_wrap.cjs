@@ -25,9 +25,15 @@ const N = 31;
 
 // opts models an episode rail: wider cards and a padding box (pages.css).
 function makeRail(n, opts = {}) {
-  const {width = 132, gap = 12, pad = 0, view = VIEW} = opts;
+  // hidden: ids of cards the kind filter hides (applyClientFilter, class
+  // d-none). Such a card takes no room and its box is all zeros, as in the DOM.
+  const {width = 132, gap = 12, pad = 0, view = VIEW, hidden = new Set()} = opts;
   const pitch = width + gap;
-  const children = Array.from({length: n}, (_, id) => ({id, offsetWidth: width}));
+  const children = Array.from({length: n}, (_, id) => ({
+    id, offsetWidth: hidden.has(id) ? 0 : width,
+    classList: {contains: c => c === 'd-none' && hidden.has(id)},
+  }));
+  const shown = () => children.filter(c => !hidden.has(c.id));
   const classes = new Set();
   const rail = {
     children, clientWidth: view, _left: 0, pad,
@@ -36,7 +42,7 @@ function makeRail(n, opts = {}) {
       remove: c => classes.delete(c),
       contains: c => classes.has(c),
     },
-    get scrollWidth() { return 2 * pad + children.length * pitch - (pad ? gap : 0); },
+    get scrollWidth() { return 2 * pad + shown().length * pitch - (pad ? gap : 0); },
     get scrollLeft() { return this._left; },
     set scrollLeft(v) { this._left = Math.max(0, Math.min(this.scrollWidth - view, v)); },
     get firstChild() { return children[0]; },
@@ -52,7 +58,8 @@ function makeRail(n, opts = {}) {
   // Screen position of a card: its slot in the rail minus how far the rail is scrolled.
   for (const card of children) {
     Object.defineProperty(card, 'getBoundingClientRect', {value() {
-      const left = pad + rail.children.indexOf(card) * pitch - rail.scrollLeft;
+      if (hidden.has(card.id)) return {left: 0, right: 0};
+      const left = pad + shown().indexOf(card) * pitch - rail.scrollLeft;
       return {left, right: left + width};
     }});
   }
@@ -428,3 +435,38 @@ test('related cards are doubled only when a screenful cannot repeat a title', ()
   assert.equal(relatedCards([1, 2, 3, 4, 5, 6]).length, 6);
   assert.equal(relatedCards([1, 2, 3, 4, 5, 6, 7, 8]).length, 16);
 });
+
+// The kind filter of the start page ("Film", "Serie TV") hides cards with
+// d-none and leaves them in the rail. The step was measured on the DOM children,
+// hidden ones included: a hidden card's box is all zeros, so the distance came
+// out negative or wrong and a click did nothing, or skipped titles unseen.
+for (const dir of [1, -1]) {
+  test(`a filtered rail (${dir > 0 ? '">"' : '"<"'}): every shown title is reached, a short step at a time`, () => {
+    // 31 cards, two in three hidden: 11 shown, still more than a screen.
+    const hidden = new Set(Array.from({length: N}, (_, i) => i).filter(i => i % 3 !== 0));
+    const {rail, next, prev: back, flush} = setup(N, 1, {hidden});
+    const arrow = dir > 0 ? next : back;
+    const shownIds = () => rail.children.filter(c => !hidden.has(c.id)).map(c => c.id);
+    const firstShown = () => rail.children.find(c => !hidden.has(c.id)
+      && c.getBoundingClientRect().left >= -CARD / 2).id;
+    const total = shownIds().length;
+    const seen = new Set();
+    let current = firstShown();
+    for (let i = 0; i < 2 * total; i++) {
+      arrow.listeners.click();
+      flush();
+      const now = firstShown();
+      const order = shownIds();
+      const moved = ((order.indexOf(now) - order.indexOf(current)) * dir + total) % total;
+      // Positions in the loop are read from the order after the click, so a
+      // rotation does not count as a move.
+      assert.ok(moved >= 1 && moved <= STEP, `click ${i}: moved ${moved} shown titles`);
+      rail.children.forEach(c => {
+        const left = c.getBoundingClientRect().left;
+        if (!hidden.has(c.id) && left > -CARD && left < VIEW) seen.add(c.id);
+      });
+      current = now;
+    }
+    assert.equal(seen.size, total, 'every shown title must come on screen');
+  });
+}

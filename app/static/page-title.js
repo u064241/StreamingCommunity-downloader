@@ -23,8 +23,14 @@ function titleHash(item) {
 function openTitle(idx) {
   const item = _searchResults[idx];
   if (!item) return;
-  sessionStorage.setItem('sc.search.return', JSON.stringify({hash: location.hash, y: window.scrollY,
-    results: _searchResults, page: _searchPage, exhausted: _searchExhausted}));
+  // A "Correlati" card opens a title from a title page: the way back is still
+  // the search saved when the first title was opened. Saving the title page's
+  // address over it left the search page unable to recognise its own return.
+  const fromTitle = location.hash.startsWith(`${hashFor('detail')}/`);
+  if (!fromTitle) {
+    sessionStorage.setItem('sc.search.return', JSON.stringify({hash: location.hash, y: window.scrollY,
+      results: _searchResults, page: _searchPage, exhausted: _searchExhausted}));
+  }
   _tpSeed = item;                     // spares the first render a round trip
   location.hash = titleHash(item);
 }
@@ -665,6 +671,8 @@ function tpPlayTrailer() {
 
 function _tpRenderEpisodes() {
   const el = document.getElementById('th-pane-episodes');
+  // Every branch below replaces the pane: drop the old rail's wiring first.
+  _unwireShelfArrows(el);
   if (!el || _tp.type === 'movie' || (_tp.metadataOnly && _tp.source !== 'raiplay')) { if (el) el.innerHTML = ''; return; }
   if (_tp.comingSoon) { el.textContent = t('title.episodesUnavailable'); return; }
 

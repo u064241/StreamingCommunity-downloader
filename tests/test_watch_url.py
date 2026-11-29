@@ -43,3 +43,24 @@ def test_plain_numeric_id_is_accepted(client):
 ])
 def test_other_titles_or_sources_are_refused(client, path):
     assert client.get(path).status_code == 422
+
+
+# \d matches every Unicode digit ("١٢٣", Arabic-Indic), and both the episode
+# pattern and the title id prefix let them through into the source's address.
+@pytest.mark.parametrize("episode", ["١٢٣", "１２"])
+def test_a_non_ascii_episode_number_is_refused(client, episode):
+    response = client.get("/api/titles/streamingcommunity/500/watch-url", params={"episode": episode})
+    assert response.status_code == 422
+
+
+def test_a_non_ascii_title_id_is_refused(client):
+    response = client.get("/api/titles/streamingcommunity/%D9%A1%D9%A2%D9%A3-x/watch-url")
+    assert response.status_code == 422
+
+
+def test_no_configured_domain_is_refused_not_a_hostless_address(client, monkeypatch):
+    # Without a domain the address came out as "https:///it/watch/77", which the
+    # browser tab opened as a broken page; the other routes answer 409 here.
+    monkeypatch.setattr(titles, "configured_domain", lambda: "")
+    response = client.get("/api/titles/streamingcommunity/77/watch-url")
+    assert response.status_code == 409

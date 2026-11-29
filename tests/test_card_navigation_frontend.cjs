@@ -136,3 +136,27 @@ test('layout keeps artwork contained and reserves rail snap/hover space', () => 
   assert.match(rule('.shelf-rail-wrap {'), /margin-inline: 0/);
   assert.doesNotMatch(css, /\.th-related \.shelf-rail\s*\{[^}]*padding-left: 0/);
 });
+
+// A "Correlati" card on a title page opens another title through openTitle.
+// That used to overwrite the way back with the first title's address, so the
+// search page no longer recognised it (the hashes differ): the results and the
+// scroll position were lost and the search went to the source again.
+test('a related card keeps the way back to the search that led to the titles', () => {
+  const app = create();
+  const storage = new Map();
+  app.context.sessionStorage = {
+    getItem: key => (storage.has(key) ? storage.get(key) : null),
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key),
+  };
+  app.context.window.scrollY = 300;
+  app.context.location.hash = '#/search?q=matrix';
+  app.context._searchResults = [{id: 1, type: 'tv', name: 'A'}, {id: 2, type: 'tv', name: 'B'}];
+  app.run('openTitle(0)');
+  assert.match(app.context.location.hash, /^#\/title\//);
+  app.run('openTitle(1)');
+  const saved = JSON.parse(storage.get('sc.search.return'));
+  assert.equal(saved.hash, '#/search?q=matrix');
+  assert.equal(saved.y, 300);
+  assert.equal(saved.results.length, 2);
+});

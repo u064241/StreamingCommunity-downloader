@@ -44,7 +44,7 @@ async def title_episodes(
 async def watch_url(
     source: str = Path(min_length=1, max_length=64, pattern="^[a-z][a-z0-9_-]{0,63}$"),
     external_id: str = Path(min_length=1, max_length=400),
-    episode: str | None = Query(default=None, pattern=r"^\d{1,12}$"),
+    episode: str | None = Query(default=None, pattern=r"^[0-9]{1,12}$"),
 ):
     """The source's own watch page for a title or one of its episodes.
 
@@ -54,11 +54,15 @@ async def watch_url(
     """
     if source != "streamingcommunity":
         raise HTTPException(status_code=422, detail="Visione non disponibile per questa sorgente")
-    match = re.match(r"^(\d{1,12})", external_id)
+    # [0-9], not \d: \d also takes non-ASCII digits ("١٢٣") into the address.
+    match = re.match(r"^([0-9]{1,12})", external_id)
     if not match:
         raise HTTPException(status_code=422, detail="Identificativo titolo non valido")
+    domain = configured_domain()
+    if not domain:
+        raise HTTPException(status_code=409, detail="Nessun dominio configurato")
     path = f"/watch/{match.group(1)}" + (f"?e={episode}" if episode else "")
-    return {"url": site_url(configured_domain(), path)}
+    return {"url": site_url(domain, path)}
 
 
 @router.get("/{source}/{external_id:path}")

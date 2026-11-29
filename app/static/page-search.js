@@ -552,6 +552,7 @@ async function showStartPage() {
   _homeAbort = new AbortController();
   const source = currentSource;
   const genre = currentSource === 'raiplay' && _rpGenre ? _rpGenre.id : null;
+  _unwireShelfArrows(host);
   host.innerHTML = _shelfSkeletons();
   try {
     // A 409 with no domain configured throws like any other refusal, and
@@ -615,6 +616,7 @@ function renderShelves() {
   const host = document.getElementById('home-shelves');
   const entry = _homeCache[_homeKey()];
   const shelves = entry?.shelves || [];
+  _unwireShelfArrows(host);
   host.innerHTML = shelves.length ? _cacheStampMarkup(entry?.stamp) : '';
   // One flat array across every rail, reset once here and appended to in order,
   // so openTitle(idx) needs no special case for the start page.
@@ -694,9 +696,16 @@ function _wireShelfArrows(section) {
   // not count as 5.9999, and a step that equals the scroll range is not longer.
   const SLACK = 1;
 
+  // The cards that take room: the start page's kind filter hides cards with
+  // d-none and leaves them in the rail, and a hidden card's box is all zeros,
+  // so measuring or rotating by it broke the step (a click did nothing).
+  function shownCards() {
+    return [...rail.children].filter(card => !card.classList?.contains('d-none'));
+  }
+
   // Screen distance from the first card to the card `count` places on.
   function stepDistance(count) {
-    const kids = [...rail.children];
+    const kids = shownCards();
     if (kids.length < 2) return 0;
     const far = kids[Math.min(count, kids.length - 1)];
     return far.getBoundingClientRect().left - kids[0].getBoundingClientRect().left;
@@ -706,7 +715,7 @@ function _wireShelfArrows(section) {
   // Measured on every click: the window and the cards can change size.
   function fitCount() {
     const pitch = stepDistance(1);
-    const card = rail.children[0];
+    const card = shownCards()[0];
     if (pitch <= 0 || !card) return 1;
     const style = getComputedStyle(rail);
     const inner = rail.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
@@ -719,7 +728,7 @@ function _wireShelfArrows(section) {
   // correction, so nothing visibly jumps. Forward: the first cards go to the end.
   // Backward: the last cards come to the front.
   function rotate(direction, count) {
-    const kids = [...rail.children];
+    const kids = shownCards();
     if (kids.length <= count) return;
     const anchor = direction > 0 ? kids[count] : kids[0];
     const before = anchor.getBoundingClientRect().left;
@@ -836,6 +845,14 @@ function _wireShelfArrows(section) {
 
 function _syncShelfArrows() {
   _shelfSyncs.forEach(sync => sync());
+}
+
+// Tears down the wiring of the rails under `root` before their markup is
+// replaced: a rail dropped from the page kept its ResizeObserver and listeners,
+// and with them the whole detached rail, for every re-render.
+function _unwireShelfArrows(root) {
+  if (!root?.querySelectorAll) return;
+  root.querySelectorAll('.shelf, .shelf-rail-wrap').forEach(node => node._shelfArrowsAbort?.abort());
 }
 
 window.addEventListener('resize', _syncShelfArrows);

@@ -21,6 +21,10 @@ function fakeElement() {
     // Just the two lookups applyClientFilter makes: the host's shelves, and a
     // shelf's cards (they live in its .shelf-rail part).
     querySelectorAll(selector) {
+      // A selector list ("a, b") is the union of its parts.
+      if (selector.includes(',')) {
+        return selector.split(',').flatMap(part => el.querySelectorAll(part.trim()));
+      }
       const has = (node, name) => String(node.className || '').split(' ').includes(name);
       if (selector === '.shelf') return el.children.filter(c => has(c, 'shelf'));
       if (selector === '.shelf-item') {
@@ -148,4 +152,24 @@ test('a top10 shelf is recognised by its shown name too', () => {
   assert.equal(app.run("_isTop10Shelf({key: 'x', title: 'Top 10 di oggi'})"), true);
   assert.equal(app.run("_isTop10Shelf({key: 'top10'})"), true);
   assert.equal(app.run("_isTop10Shelf({key: 'trending', title: 'Di tendenza'})"), false);
+});
+
+// A re-render of the start page replaces its shelves. The old rails' wiring
+// (listeners, ResizeObserver) must be torn down, or every re-render keeps the
+// detached rails alive and observed.
+test('re-rendering the start page tears down the old rails', () => {
+  const app = create();
+  app.context.shelves = [
+    {key: 'trending', title: 'Di tendenza', items: items(3)},
+    {key: 'top10', title: 'Top 10 di oggi', items: items(10)},
+  ];
+  app.run("_homeCache[`${currentSource}:${currentDomain}`] = {shelves, stamp: null}; renderShelves()");
+  const first = [...app.host.children];
+  const signals = first.map(section => section._shelfArrowsAbort?.signal);
+  assert.ok(signals.every(Boolean), 'every shelf is wired');
+  assert.ok(signals.every(s => !s.aborted));
+  app.host.children = [];
+  app.host.children.push(...first);   // the fake innerHTML does not drop children
+  app.run('renderShelves()');
+  assert.ok(signals.every(s => s.aborted), 'the replaced rails are still wired');
 });
