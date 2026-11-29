@@ -855,10 +855,14 @@ function applyClientFilter() {
   const host = document.getElementById('home-shelves');
   if (!host) return;
   host.querySelectorAll('.shelf').forEach(section => {
+    // "Top 10 di oggi" is the source's ranking, not a pool to narrow: filtered
+    // by kind it could keep a single numbered card and read as broken.
+    // The "Film" breadcrumb of a title page lands here with the filter on.
+    const ranked = section.classList.contains('shelf-ranked');
     let visible = 0;
     section.querySelectorAll('.shelf-item').forEach(card => {
       const item = _searchResults[Number(card.dataset.idx)];
-      const show = !item || itemMatchesFilter(item);
+      const show = ranked || !item || itemMatchesFilter(item);
       card.classList.toggle('d-none', !show);
       if (show) visible++;
     });

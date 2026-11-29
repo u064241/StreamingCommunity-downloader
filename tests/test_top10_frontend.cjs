@@ -11,13 +11,23 @@ function fakeElement() {
     classList: {
       _set: new Set(),
       add(name) { this._set.add(name); },
-      toggle() {}, remove() {},
-      contains(name) { return this._set.has(name); },
+      toggle(name, force) { if (force) this._set.add(name); else this._set.delete(name); },
+      remove(name) { this._set.delete(name); },
+      contains(name) { return this._set.has(name) || el.className.split(' ').includes(name); },
     },
     parts: {},
     appendChild(child) { el.children.push(child); return child; },
     addEventListener() {}, insertAdjacentHTML() {},
-    querySelectorAll: () => [],
+    // Just the two lookups applyClientFilter makes: the host's shelves, and a
+    // shelf's cards (they live in its .shelf-rail part).
+    querySelectorAll(selector) {
+      const has = (node, name) => String(node.className || '').split(' ').includes(name);
+      if (selector === '.shelf') return el.children.filter(c => has(c, 'shelf'));
+      if (selector === '.shelf-item') {
+        return (el.parts['.shelf-rail']?.children || []).filter(c => has(c, 'shelf-item'));
+      }
+      return [];
+    },
     querySelector(selector) {
       if (!el.parts[selector]) el.parts[selector] = fakeElement();
       return el.parts[selector];
@@ -26,7 +36,7 @@ function fakeElement() {
   return el;
 }
 
-function create() {
+function create({realFilter = false} = {}) {
   const host = fakeElement();
   const escapeHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -48,7 +58,8 @@ function create() {
     run(fs.readFileSync(`app/static/${file}`, 'utf8'));
   }
   // Network and filter side effects are not what is under test here.
-  run('loadRequestStatuses = () => {}; applyClientFilter = () => {}');
+  run('loadRequestStatuses = () => {}');
+  if (!realFilter) run('applyClientFilter = () => {}');
   return {run, context, host};
 }
 
@@ -105,6 +116,31 @@ test('only the top10 shelf on the start page is ranked', () => {
   // Rank restarts at 1 for the shelf even though its cards index further on.
   assert.match(cardsOf(sections[1])[0].innerHTML, /rank-number" aria-hidden="true">1</);
   assert.equal(cardsOf(sections[1])[0].dataset.idx, '3');
+});
+
+// The kind filter reaches the start page from the "Film" chip and from the
+// title page's "Film" breadcrumb (#/search?type=movie). It hides cards on the
+// rails; on the ranking it left a lone numbered card, read as a broken Top 10.
+test('a kind filter on the start page leaves the top10 ranking whole', () => {
+  const app = create({realFilter: true});
+  const mixed = (base, n, movies) => Array.from({length: n}, (_, i) =>
+    ({id: base + i, type: movies.includes(i) ? 'movie' : 'tv', name: `T${base + i}`}));
+  app.context.shelves = [
+    {key: 'trending', title: 'Di tendenza', items: mixed(100, 6, [0, 2, 4])},
+    {key: 'top10', title: 'Top 10 di oggi', items: mixed(200, 10, [3])},
+    {key: 'latest', title: 'Aggiunti di recente', items: mixed(300, 4, [1])},
+  ];
+  app.run("_homeCache[`${currentSource}:${currentDomain}`] = {shelves, stamp: null}; _kindFilter = 'movie'; renderShelves()");
+  const visible = section => section.parts['.shelf-rail'].children
+    .filter(card => !card.classList.contains('d-none')).length;
+  const [trending, top10, latest] = app.host.children;
+  assert.equal(visible(top10), 10, 'the ranking keeps all ten titles');
+  // Every other rail is still filtered.
+  assert.equal(visible(trending), 3);
+  assert.equal(visible(latest), 1);
+  // Back to "Tutti": nothing hidden anywhere.
+  app.run("_kindFilter = ''; applyClientFilter()");
+  assert.deepEqual(app.host.children.map(visible), [6, 10, 4]);
 });
 
 test('a top10 shelf is recognised by its shown name too', () => {
