@@ -313,6 +313,22 @@ for (const [perView, inner] of [[4, 760], [3, 560], [2, 300], [7, 1500]]) {
 // fitCount() floor 5.9999 to 5 at some scroll positions, so the step
 // alternated between 6 and 5 (3 and 2 at three per view) and the rail no
 // longer stopped on screenful boundaries; seven per view was capped at six.
+// The title page's "Correlati" rail is marked data-shelf-step="fit": each click
+// moves every card that fits whole, so no card is cut at the edge.
+test('the related rail moves whole cards only, in fit mode', () => {
+  const {rail, next, flush} = setup(8, 1, {fit: true, view: 500});
+  // Three cards fit in 500 px (3 * 144 = 432): one click moves exactly three.
+  next.listeners.click();
+  flush();
+  assert.equal(rail.scrollLeft, 3 * 144, 'one click should move exactly the three cards that fit');
+  for (let i = 1; i < 12; i++) {
+    next.listeners.click();
+    flush();
+    const aligned = rail.children.some(c => Math.abs(c.getBoundingClientRect().left) < 1);
+    assert.ok(aligned, `click ${i}: no card is aligned to the left edge`);
+  }
+});
+
 test('fractional card widths still count six whole cards and step six', () => {
   for (const inner of [1000, 1100, 1234, 1337, 1600]) {
     for (const n of [12, 13, 20]) {
