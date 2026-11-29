@@ -791,7 +791,7 @@ function _wireShelfArrows(section) {
     const max = rail.scrollWidth - rail.clientWidth;
     if (max <= 4) return;
     // A step never longer than the rail can scroll. A short rail (the title
-    // page's "Correlati" holds 8 titles) cannot absorb the scroll correction
+    // page's "Correlati" holds at most 12 titles) cannot absorb the scroll correction
     // of a longer rotation: the browser clamps it and the cards jump.
     let count = Math.min(stepCap, fitCount());
     while (count > 1 && stepDistance(count) > max + SLACK) count--;

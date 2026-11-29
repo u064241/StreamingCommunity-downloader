@@ -405,10 +405,13 @@ function _tpRender() {
 
 // The related rail shows up to six whole cards (pages.css, --rel-per-view) and
 // is a loop of the titles themselves (_wireShelfArrows, data-shelf-step="fit"):
-// each title is rendered once. With few titles past a screenful a click steps
-// by the hidden ones; a rail that fits shows no arrows.
+// each title is rendered once. A click moves min(cards that fit, titles - cards
+// that fit), so a whole screenful needs twice the widest one: up to 12 titles
+// (2 x 6). With fewer a click steps by the hidden ones; a rail that fits shows
+// no arrows.
 // The home page concatenates every shelf into _searchResults, so a title on
 // two shelves is there twice: one card per title (source and id).
+const RELATED_MAX = 12;
 function _tpRenderRelated() {
   const section = document.getElementById('th-related');
   const rail = document.getElementById('th-related-rail');
@@ -420,7 +423,7 @@ function _tpRenderRelated() {
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
-  }).slice(0, 8).map(item => ({...item, _searchIndex: _searchResults.indexOf(item)}));
+  }).slice(0, RELATED_MAX).map(item => ({...item, _searchIndex: _searchResults.indexOf(item)}));
   if (!related.length) { section.hidden = true; rail.replaceChildren(); return; }
   section.hidden = false;
   rail.replaceChildren();

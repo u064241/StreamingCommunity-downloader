@@ -132,14 +132,18 @@ function related(app, results, current) {
 const rai = (n, extra = {}) => ({id: `programmi:t${n}`, source: 'raiplay', type: 'tv', name: `T${n}`,
   page_url: `https://www.raiplay.it/programmi/t${n}`, ...extra});
 
-for (const count of [7, 8]) {
-  test(`"Correlati" with ${count} titles renders each title once, no copy for the carousel`, () => {
+// Up to 12 titles: twice the six cards of the widest screenful, so a click
+// moves a whole screenful (min(fit, N - fit) = 6) without copies of the cards.
+for (const count of [7, 8, 12, 13, 20]) {
+  test(`"Correlati" with ${count} titles renders each title once, at most 12, no copy for the carousel`, () => {
     const app = create();
     const current = rai(99);
     const names = related(app, [current, ...Array.from({length: count}, (_, i) => rai(i))],
       {id: current.id, type: 'tv', source: 'raiplay'});
-    assert.equal(names.length, count);
-    assert.equal(new Set(names).size, count, `a title is shown twice: ${names}`);
+    const shown = Math.min(count, 12);
+    assert.equal(names.length, shown);
+    assert.deepEqual(names, Array.from({length: shown}, (_, i) => `T${i}`), 'the first titles, in order');
+    assert.equal(new Set(names).size, shown, `a title is shown twice: ${names}`);
   });
 }
 

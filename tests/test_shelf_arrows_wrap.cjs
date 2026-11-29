@@ -187,8 +187,8 @@ test('a rail that fits shows no arrows', () => {
   assert.equal(next.hidden, true);
 });
 
-// The title page's "Correlati" rail holds at most 8 titles, so it can scroll
-// less than one six-card step. Rotating a full step there needed a scroll
+// The title page's "Correlati" rail can hold as few as 7 or 8 titles, so it can
+// scroll less than one six-card step. Rotating a full step there needed a scroll
 // correction larger than the scroll position: the browser clamped it at 0 and
 // the cards on screen jumped back on every click (154 px at 1400 px wide).
 test('a short rail never makes the cards on screen jump when it wraps', () => {
@@ -395,8 +395,12 @@ test('pages.css: the related rail has no side padding and sizes its cards per vi
 // The rail holds the titles themselves, once each (no copy to fill the loop):
 // a screen never shows a title twice, no card is cut, the loop reaches every
 // title, and each click moves what fits or, past a short rail, the hidden ones.
-for (const inner of [1276, 1100, 950, 760, 560]) {
-  for (const titles of [7, 8]) {
+// page-title.js keeps up to 12 titles (twice the widest screenful of six): 12
+// is the real rail at its fullest, where every width steps one whole screenful;
+// 7 and 8 stay as the shorter rails a title page with few neighbours gets.
+// 380 px is the two-per-view breakpoint.
+for (const inner of [1276, 1100, 950, 760, 560, 380]) {
+  for (const titles of [7, 8, 12]) {
     test(`related rail ${inner}px, ${titles} titles: one card per title, no card cut, full loop`, () => {
       const geo = relatedGeometry(inner);
       const n = titles;
@@ -424,6 +428,18 @@ for (const inner of [1276, 1100, 950, 760, 560]) {
       }
     });
   }
+}
+
+// The full related rail (12 titles) steps one whole screenful at every width:
+// 6, 5, 4, 3, 2 cards per click, as many as fit.
+for (const inner of [1276, 1100, 950, 760, 560, 380]) {
+  test(`related rail of 12 titles at ${inner}px: each click moves one whole screenful`, () => {
+    const geo = relatedGeometry(inner);
+    const {seen, steps, rail} = walk(12, geo, 1, 12);
+    assert.equal(wholeOnScreen(rail).length, geo.k);
+    assert.deepEqual([...new Set(steps)], [geo.k], `steps ${[...new Set(steps)]} with ${geo.k} per view`);
+    assert.equal(seen.size, 12);
+  });
 }
 
 for (const titles of [5, 6]) {
