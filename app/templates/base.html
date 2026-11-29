@@ -4,7 +4,8 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
   <title>SC Panel</title>
-  <script>(function(){try{document.documentElement.dataset.theme=localStorage.getItem('sc-panel-theme')||'dark';}catch(_){document.documentElement.dataset.theme='dark';}})();</script>
+  <meta name="image-generation" content="{{ image_generation() }}"/>
+  <script src="{{ asset('theme-init.js') }}"></script>
   <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}"/>
   <link rel="stylesheet" href="{{ asset('vendor/fonts/fonts.css') }}"/>
   <link rel="stylesheet" href="{{ asset('vendor/tabler-1.4.0/tabler.min.css') }}"/>
@@ -47,7 +48,7 @@
 <!-- Shared primitives, and the fetch wrapper that adds the CSRF token.
      Must load before any page script: reversing this strips CSRF from
      every call, silently. -->
-<script>window.IMAGE_GEN="{{ image_generation() }}";</script>
+<script src="{{ asset('image-gen.js') }}"></script>
 <script src="{{ asset('core.js') }}"></script>
 <script src="{{ asset('api.js') }}"></script>
 <script src="{{ asset('scroll-navigation.js') }}"></script>
