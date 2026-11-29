@@ -397,6 +397,17 @@ function _tpRender() {
   }
 }
 
+// The related rail shows up to six whole cards (pages.css, --rel-per-view) and
+// an arrow click moves one screenful. The loop rotates cards from one end to the
+// other, which needs a screenful of cards off screen: eight titles at six per
+// view could only step by two. So when a screenful cannot repeat a title (more
+// titles than the most that fit), the cards are rendered twice.
+const RELATED_MAX_PER_VIEW = 6;
+
+function _tpRelatedCards(related) {
+  return related.length > RELATED_MAX_PER_VIEW ? related.concat(related) : related;
+}
+
 function _tpRenderRelated() {
   const section = document.getElementById('th-related');
   const rail = document.getElementById('th-related-rail');
@@ -407,7 +418,7 @@ function _tpRenderRelated() {
   if (!related.length) { section.hidden = true; rail.replaceChildren(); return; }
   section.hidden = false;
   rail.replaceChildren();
-  renderResultCards(related, rail, 0, 'shelf-item');
+  renderResultCards(_tpRelatedCards(related), rail, 0, 'shelf-item');
   _wireShelfArrows(section);
 }
 

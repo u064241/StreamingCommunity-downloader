@@ -1232,6 +1232,28 @@
       font-size: 12px;
     }
     .th-related { margin-top: 24px; }
+    /* "Correlati" is laid out like the episode rail: a screenful is
+       --rel-per-view whole cards sized from the rail's own width, and the rail
+       has no side padding. The rail clips at its padding box, so the home
+       shelves' 28 px inset showed a slice of the neighbouring card on each side,
+       and fixed 190 px cards left the last one cut at the far edge. The arrows
+       sit in the wrap's 52 px gutters, outside the rail. */
+    .th-related .shelf-rail-wrap { container-type: inline-size; }
+    .th-related .shelf-rail {
+      --rel-per-view: 6;
+      --rel-gap: 12px;
+      gap: var(--rel-gap);
+      padding: 32px 0 20px;
+      scroll-padding-inline: 0;
+    }
+    @container (max-width: 1099.98px) { .th-related .shelf-rail { --rel-per-view: 5; } }
+    @container (max-width: 899.98px)  { .th-related .shelf-rail { --rel-per-view: 4; } }
+    @container (max-width: 679.98px)  { .th-related .shelf-rail { --rel-per-view: 3; } }
+    @container (max-width: 459.98px)  { .th-related .shelf-rail { --rel-per-view: 2; } }
+    .th-related .shelf-item {
+      flex: 0 0 calc((100% - (var(--rel-per-view) - 1) * var(--rel-gap)) / var(--rel-per-view));
+      width: auto;
+    }
     .th-crumbs .sep { color: var(--text-dim); }
 
     /* Stacked, not split. The actions used to float right into the artwork,

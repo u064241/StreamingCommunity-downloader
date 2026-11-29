@@ -337,3 +337,94 @@ test('fractional card widths still count six whole cards and step six', () => {
     }
   }
 });
+
+// ── "Correlati" (title page) as laid out by pages.css ─────────────────────────
+// The rail clips at its padding box, not its content box: a side padding shows
+// a slice of the neighbouring cards, and fixed-width cards leave a slice of the
+// last one at the far edge. The geometry is read from pages.css, so this checks
+// the real layout rather than a copy of it.
+const css = fs.readFileSync('app/static/css/pages.css', 'utf8').replace(/\r\n/g, '\n');
+function cssRule(selector) {
+  const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = css.match(new RegExp(`(?:^|\\n)\\s*${esc}\\s*\\{([^}]*)\\}`));
+  return m ? m[1] : '';
+}
+function sidePadding(body) {
+  const inline = body.match(/padding-inline:\s*([\d.]+)(?:px)?\s*;/);
+  if (inline) return Number(inline[1]);
+  const short = body.match(/(?:^|[\s;])padding:\s*([^;]+);/);
+  if (!short) return null;
+  const parts = short[1].trim().split(/\s+/).map(v => parseFloat(v) || 0);
+  return parts.length === 1 ? parts[0] : parts[1];
+}
+function relatedGeometry(inner) {
+  const pad = sidePadding(cssRule('.th-related .shelf-rail')) ?? sidePadding(cssRule('.shelf-rail'));
+  const perView = /per-view/.test(cssRule('.th-related .shelf-item'));
+  const gap = 12;
+  if (!perView) return {width: 190, gap, pad, view: inner + 2 * pad, fit: true};
+  // Same breakpoints as the episode rail (container widths of the rail).
+  const k = inner >= 1100 ? 6 : inner >= 900 ? 5 : inner >= 680 ? 4 : inner >= 460 ? 3 : 2;
+  return {width: (inner - (k - 1) * gap) / k, gap, pad, view: inner + 2 * pad, fit: true, k};
+}
+
+// Cards the title page renders in the related rail (page-title.js).
+const titleSource = fs.readFileSync('app/static/page-title.js', 'utf8').replace(/\r\n/g, '\n');
+function relatedCards(related) {
+  const fn = titleSource.indexOf('function _tpRelatedCards(');
+  if (fn < 0) return related;
+  // The function and the constant declared just above it.
+  const at = titleSource.lastIndexOf('const RELATED_MAX_PER_VIEW', fn);
+  const body = titleSource.slice(at, titleSource.indexOf('\n}\n', fn) + 3);
+  const ctx = vm.createContext({});
+  vm.runInContext(body + '\nthis.fn = _tpRelatedCards;', ctx);
+  return ctx.fn(related);
+}
+
+// Every card that shows any part inside the rail's clip box is whole.
+function cutCards(rail) {
+  return rail.children.filter(c => {
+    const r = c.getBoundingClientRect();
+    const visible = r.right > 0.5 && r.left < rail.clientWidth - 0.5;
+    const whole = r.left >= -0.5 && r.right <= rail.clientWidth + 0.5;
+    return visible && !whole;
+  }).map(c => c.id);
+}
+
+test('pages.css: the related rail has no side padding and sizes its cards per view', () => {
+  assert.equal(sidePadding(cssRule('.th-related .shelf-rail')), 0,
+    'a side padding shows slices of the neighbouring cards');
+  assert.match(cssRule('.th-related .shelf-item'), /per-view/,
+    'fixed-width cards leave a slice of the last one at the edge');
+});
+
+for (const inner of [1276, 1100, 950, 760, 560]) {
+  for (const titles of [7, 8]) {
+    test(`related rail ${inner}px, ${titles} titles: no card cut, one screenful per click`, () => {
+      const geo = relatedGeometry(inner);
+      const n = relatedCards(Array.from({length: titles}, (_, i) => i)).length;
+      for (const dir of [1, -1]) {
+        const {rail, next, prev: back, flush} = setup(n, 1, geo);
+        const arrow = dir > 0 ? next : back;
+        assert.deepEqual(cutCards(rail), [], 'cut card before any click');
+        const seen = new Set();
+        let first = wholeOnScreen(rail)[0];
+        for (let i = 0; i < 2 * titles; i++) {
+          arrow.listeners.click();
+          flush();
+          assert.deepEqual(cutCards(rail), [], `click ${i}: a card is cut at the edge`);
+          const whole = wholeOnScreen(rail);
+          whole.forEach(id => seen.add(id % titles));
+          const step = ((dir > 0 ? whole[0] - first : first - whole[0]) + n) % n;
+          assert.equal(step, whole.length, `click ${i}: moved ${step}, ${whole.length} fit whole`);
+          first = whole[0];
+        }
+        assert.equal(seen.size, titles, 'every related title must stop on screen');
+      }
+    });
+  }
+}
+
+test('related cards are doubled only when a screenful cannot repeat a title', () => {
+  assert.equal(relatedCards([1, 2, 3, 4, 5, 6]).length, 6);
+  assert.equal(relatedCards([1, 2, 3, 4, 5, 6, 7, 8]).length, 16);
+});
