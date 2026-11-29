@@ -239,15 +239,20 @@ function renderResultCards(items, container, baseIndex,
     const ribbonHtml = isMovie
       ? ''
       : `<div class="status-ribbon" data-ribbon-for="${escapeHtml(String(item.id))}"></div>`;
-    // Watch opens the source's own player page in the browser. Only the
-    // StreamingCommunity grid has it; the button sits inside the card, and the
+    // Watch opens the source's own player page in the browser (StreamingCommunity
+    // and RaiPlay cards only); the button sits inside the card, and the
     // click dispatch takes the nearest data-action, so the card does not open.
     // The card's source, not the page's: on "Tutte le fonti" (the default) the
     // page's source is 'all', and the shelves mix both sources.
     const cardSource = options?.source || item.source || currentSource;
+    // RaiPlay: Guarda opens the title's public page on www.raiplay.it, the
+    // address the catalogue already gave (page_url). Nothing else is resolved.
+    const raiPage = cardSource === 'raiplay' ? raiPlayPageUrl(item) : null;
     const watchHtml = (cardSource === 'streamingcommunity' && item.id != null)
       ? `<button type="button" class="card-watch" data-action="search:watch" data-title-id="${escapeHtml(String(item.id))}" title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"></i></button>`
-      : '';
+      : raiPage
+        ? `<button type="button" class="card-watch" data-action="search:watchPage" data-url="${escapeHtml(raiPage)}" title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"></i></button>`
+        : '';
     // Download from the card is for films only: a series or anime needs its
     // seasons and episodes, which the title page chooses. idx finds the item.
     const downloadHtml = (cardSource === 'streamingcommunity' && item.id != null && item.type === 'movie')
@@ -969,6 +974,7 @@ registerActions({
   'search:dub':    d => setDubOnly(d.on === '1'),
   'search:open':   d => openTitle(Number(d.idx)),
   'search:watch':  d => openWatch(d.titleId),
+  'search:watchPage': d => openRaiPlayPage(d.url),
   'search:download': d => downloadFromCard(Number(d.idx)),
 });
 
@@ -995,6 +1001,24 @@ async function openWatch(titleId, episodeId = null) {
     if (tab) tab.close();
     showToast(errText(err, 'Impossibile aprire la visione'), 'danger');
   }
+}
+
+// A RaiPlay card's public page, only when it is on www.raiplay.it over HTTPS.
+// page_url comes from the search and home payloads; video_page_url (a film's
+// own page) is the fallback.
+const RAIPLAY_PAGE_PREFIX = 'https://www.raiplay.it/';
+function raiPlayPageUrl(item) {
+  for (const url of [item?.page_url, item?.video_page_url]) {
+    if (typeof url === 'string' && url.startsWith(RAIPLAY_PAGE_PREFIX)) return url;
+  }
+  return null;
+}
+
+// Opens that page in a new tab. The address is checked again here: it comes
+// back from the card's data-url attribute.
+function openRaiPlayPage(url) {
+  if (typeof url !== 'string' || !url.startsWith(RAIPLAY_PAGE_PREFIX)) return;
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 

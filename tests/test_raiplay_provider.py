@@ -189,6 +189,17 @@ def test_home_keeps_only_catalogue_cards_and_safe_genres(provider):
     assert_no_stream(home)
 
 
+def test_home_and_search_cards_carry_their_public_raiplay_page(provider):
+    # The cards' "Guarda" opens this page and nothing else (page-search.js,
+    # raiPlayPageUrl): it must be on https://www.raiplay.it/.
+    home = provider.home().to_legacy()
+    cards = [i for s in home["shelves"] for i in s["items"]]
+    cards += [r.to_legacy() for r in provider.search("esempio")]
+    assert cards
+    for card in cards:
+        assert card["page_url"] == "https://www.raiplay.it/" + card["id"].replace(":", "/")
+
+
 # ── details ──────────────────────────────────────────────────────────────────
 
 def test_series_details_have_the_minimum_card_fields(provider):

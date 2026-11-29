@@ -42,7 +42,8 @@ function makeRail(n, opts = {}) {
       remove: c => classes.delete(c),
       contains: c => classes.has(c),
     },
-    get scrollWidth() { return 2 * pad + shown().length * pitch - (pad ? gap : 0); },
+    // A flex gap sits between cards only, never after the last one.
+    get scrollWidth() { return 2 * pad + Math.max(0, shown().length * pitch - gap); },
     get scrollLeft() { return this._left; },
     set scrollLeft(v) { this._left = Math.max(0, Math.min(this.scrollWidth - view, v)); },
     get firstChild() { return children[0]; },
@@ -374,19 +375,6 @@ function relatedGeometry(inner) {
   return {width: (inner - (k - 1) * gap) / k, gap, pad, view: inner + 2 * pad, fit: true, k};
 }
 
-// Cards the title page renders in the related rail (page-title.js).
-const titleSource = fs.readFileSync('app/static/page-title.js', 'utf8').replace(/\r\n/g, '\n');
-function relatedCards(related) {
-  const fn = titleSource.indexOf('function _tpRelatedCards(');
-  if (fn < 0) return related;
-  // The function and the constant declared just above it.
-  const at = titleSource.lastIndexOf('const RELATED_MAX_PER_VIEW', fn);
-  const body = titleSource.slice(at, titleSource.indexOf('\n}\n', fn) + 3);
-  const ctx = vm.createContext({});
-  vm.runInContext(body + '\nthis.fn = _tpRelatedCards;', ctx);
-  return ctx.fn(related);
-}
-
 // Every card that shows any part inside the rail's clip box is whole.
 function cutCards(rail) {
   return rail.children.filter(c => {
@@ -404,15 +392,20 @@ test('pages.css: the related rail has no side padding and sizes its cards per vi
     'fixed-width cards leave a slice of the last one at the edge');
 });
 
+// The rail holds the titles themselves, once each (no copy to fill the loop):
+// a screen never shows a title twice, no card is cut, the loop reaches every
+// title, and each click moves what fits or, past a short rail, the hidden ones.
 for (const inner of [1276, 1100, 950, 760, 560]) {
   for (const titles of [7, 8]) {
-    test(`related rail ${inner}px, ${titles} titles: no card cut, one screenful per click`, () => {
+    test(`related rail ${inner}px, ${titles} titles: one card per title, no card cut, full loop`, () => {
       const geo = relatedGeometry(inner);
-      const n = relatedCards(Array.from({length: titles}, (_, i) => i)).length;
+      const n = titles;
       for (const dir of [1, -1]) {
         const {rail, next, prev: back, flush} = setup(n, 1, geo);
         const arrow = dir > 0 ? next : back;
         assert.deepEqual(cutCards(rail), [], 'cut card before any click');
+        const fit = wholeOnScreen(rail).length;
+        const expected = Math.min(fit, n - fit);
         const seen = new Set();
         let first = wholeOnScreen(rail)[0];
         for (let i = 0; i < 2 * titles; i++) {
@@ -420,9 +413,11 @@ for (const inner of [1276, 1100, 950, 760, 560]) {
           flush();
           assert.deepEqual(cutCards(rail), [], `click ${i}: a card is cut at the edge`);
           const whole = wholeOnScreen(rail);
-          whole.forEach(id => seen.add(id % titles));
+          assert.equal(new Set(whole).size, whole.length, `click ${i}: a title is twice on screen`);
+          assert.equal(whole.length, fit, `click ${i}: ${whole.length} whole cards, ${fit} fit`);
+          whole.forEach(id => seen.add(id));
           const step = ((dir > 0 ? whole[0] - first : first - whole[0]) + n) % n;
-          assert.equal(step, whole.length, `click ${i}: moved ${step}, ${whole.length} fit whole`);
+          assert.equal(step, expected, `click ${i}: moved ${step}, expected ${expected}`);
           first = whole[0];
         }
         assert.equal(seen.size, titles, 'every related title must stop on screen');
@@ -431,10 +426,15 @@ for (const inner of [1276, 1100, 950, 760, 560]) {
   }
 }
 
-test('related cards are doubled only when a screenful cannot repeat a title', () => {
-  assert.equal(relatedCards([1, 2, 3, 4, 5, 6]).length, 6);
-  assert.equal(relatedCards([1, 2, 3, 4, 5, 6, 7, 8]).length, 16);
-});
+for (const titles of [5, 6]) {
+  test(`related rail of ${titles} titles at six per view shows no arrows`, () => {
+    const geo = relatedGeometry(1276);
+    assert.equal(geo.k, 6);
+    const {prev, next} = setup(titles, 1, geo);
+    assert.equal(prev.hidden, true);
+    assert.equal(next.hidden, true);
+  });
+}
 
 // The kind filter of the start page ("Film", "Serie TV") hides cards with
 // d-none and leaves them in the rail. The step was measured on the DOM children,
