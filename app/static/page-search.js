@@ -214,6 +214,33 @@ function cardArtworkUrl(value, item) {
   return value.startsWith('/') ? value : imageUrl(value);
 }
 
+// The card's own actions, shared by the card and its hover preview so both
+// dispatch the same data-action with the same data. Watch opens the source's
+// own player page in the browser (StreamingCommunity and RaiPlay cards only).
+// RaiPlay: Guarda opens the title's public page on www.raiplay.it, the
+// address the catalogue already gave (page_url). Nothing else is resolved.
+function _cardWatchAttrs(item, source) {
+  if (source === 'streamingcommunity' && item.id != null) {
+    return {action: 'search:watch', 'title-id': String(item.id)};
+  }
+  const raiPage = source === 'raiplay' ? raiPlayPageUrl(item) : null;
+  return raiPage ? {action: 'search:watchPage', url: raiPage} : null;
+}
+
+// Download from the card is for films only: a series or anime needs its
+// seasons and episodes, which the title page chooses. idx finds the item.
+function _cardDownloadAttrs(item, idx, source) {
+  return (source === 'streamingcommunity' && item.id != null && item.type === 'movie')
+    ? {action: 'search:download', idx: String(idx)} : null;
+}
+
+function _cardButtonHtml(attrs, cls, icon, label, extra = '') {
+  if (!attrs) return '';
+  const data = Object.entries(attrs)
+    .map(([key, value]) => ` data-${key}="${escapeHtml(value)}"`).join('');
+  return `<button type="button" class="${cls}"${data}${extra} title="${label}" aria-label="${label}"><i class="ti ${icon}"></i></button>`;
+}
+
 // Cards are rendered from a base index rather than from the array, so a page
 // appended later indexes into the same flat _searchResults and card n keeps
 // pointing at title n forever.
@@ -266,19 +293,9 @@ function renderResultCards(items, container, baseIndex,
     // The card's source when it carries one (a related title, a cached
     // result), otherwise the page's.
     const cardSource = options?.source || item.source || currentSource;
-    // RaiPlay: Guarda opens the title's public page on www.raiplay.it, the
-    // address the catalogue already gave (page_url). Nothing else is resolved.
-    const raiPage = cardSource === 'raiplay' ? raiPlayPageUrl(item) : null;
-    const watchHtml = (cardSource === 'streamingcommunity' && item.id != null)
-      ? `<button type="button" class="card-watch" data-action="search:watch" data-title-id="${escapeHtml(String(item.id))}" title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"></i></button>`
-      : raiPage
-        ? `<button type="button" class="card-watch" data-action="search:watchPage" data-url="${escapeHtml(raiPage)}" title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"></i></button>`
-        : '';
-    // Download from the card is for films only: a series or anime needs its
-    // seasons and episodes, which the title page chooses. idx finds the item.
-    const downloadHtml = (cardSource === 'streamingcommunity' && item.id != null && item.type === 'movie')
-      ? `<button type="button" class="card-download" data-action="search:download" data-idx="${idx}" title="Scarica" aria-label="Scarica"><i class="ti ti-download"></i></button>`
-      : '';
+    card.dataset.source = String(cardSource || '');
+    const watchHtml = _cardButtonHtml(_cardWatchAttrs(item, cardSource), 'card-watch', 'ti-player-play', 'Guarda');
+    const downloadHtml = _cardButtonHtml(_cardDownloadAttrs(item, idx, cardSource), 'card-download', 'ti-download', 'Scarica');
     card.innerHTML = `${rankHtml}
       <div class="result-card" ${options?.action ? `data-action="${escapeHtml(options.action)}"` : 'data-action="search:open"'} data-idx="${idx}"
            role="button" tabindex="0" aria-label="Apri ${escapeHtml(item.name)}">
@@ -378,10 +395,222 @@ function _onCardPointerOver(event) {
     card.style.transformOrigin = rect.left - growth < edge.left ? 'left 18%'
       : rect.right + growth > edge.right ? 'right 18%' : 'center 18%';
   }
+  // The same hover may open the larger preview (start page rails only).
+  _onCardPreviewOver(event);
 }
 
 if (typeof document.addEventListener === 'function') {
   document.addEventListener('pointerover', _onCardPointerOver);
+}
+
+// ── Hover preview on the start page rails ───────────────────────────────────
+// A mouse resting on a rail card opens a larger panel over it: the artwork the
+// card already shows, the title, the card's own buttons and one line of facts.
+// Mouse only: a keyboard keeps the card's own buttons (focus-within), a touch
+// screen has no hover. Built from the search/home payload alone, never from a
+// request: one request per hovered card is the kind of burst the source's
+// anti-bot protection reacts to. One panel for the page, created on the first
+// hover and reused, so rendering a rail adds nothing.
+const CARD_PREVIEW_MEDIA = '(hover: hover) and (pointer: fine)';
+const CARD_PREVIEW_DELAY = 380;   // a mouse crossing the rail opens nothing
+const CARD_PREVIEW_GROWTH = 1.5;  // panel width over card width
+let _cardPreviewEl = null;
+let _cardPreviewCard = null;      // the card the panel is open (or pending) for
+let _cardPreviewTimer = 0;
+// After a rail or the page scrolls under a resting mouse, nothing opens until
+// the mouse itself moves: the cards gliding under it are not a hover.
+let _cardPreviewHold = null;
+let _cardPreviewPointer = {x: 0, y: 0};
+// The card the mouse came back to from its own panel: it stays shut until left.
+let _cardPreviewQuiet = null;
+
+// The facts line, from payload fields only. Genres only when the payload
+// already carries them (AnimeUnity rows do; StreamingCommunity's do not, and
+// they are not fetched for a hover).
+function _cardPreviewFacts(item) {
+  const n = parseFloat(item?.score);
+  const date = String(item?.release_date || item?.last_air_date || '');
+  const count = Number(item?.seasons_count);
+  const age = parseInt(item?.age, 10);
+  const genres = Array.isArray(item?.genres)
+    ? item.genres.map(g => (typeof g === 'string' ? g : g?.name)).filter(Boolean).slice(0, 3)
+    : [];
+  return {
+    score: Number.isFinite(n) && n > 0 ? n.toFixed(1) : null,
+    year: /^\d{4}/.test(date) ? date.slice(0, 4) : null,
+    seasons: item?.type !== 'movie' && Number.isInteger(count) && count > 0
+      ? `${count} ${count === 1 ? 'stagione' : 'stagioni'}` : null,
+    age: Number.isInteger(age) && age > 0 ? `${age}+` : null,
+    genres,
+  };
+}
+
+function _cardPreviewMarkup(card) {
+  const idx = Number(card.dataset?.idx);
+  const item = _searchResults[idx];
+  if (!item) return '';
+  const holder = card.closest?.('.shelf-item');
+  const source = holder?.dataset?.source || item.source || currentSource;
+  const art = card.querySelector?.('.poster-main')?.getAttribute('src') || '';
+  const cover = !!card.querySelector?.('.poster-wrap.has-backdrop');
+  const facts = _cardPreviewFacts(item);
+  const off = ' tabindex="-1"';
+  const buttons =
+    _cardButtonHtml(_cardWatchAttrs(item, source), 'cp-btn cp-btn-play', 'ti-player-play-filled', 'Guarda', off) +
+    _cardButtonHtml(_cardDownloadAttrs(item, idx, source), 'cp-btn', 'ti-download', 'Scarica', off) +
+    // No list or favourite exists in the panel: a placeholder, inert.
+    `<button type="button" class="cp-btn" disabled${off} title="Non disponibile" aria-label="Non disponibile"><i class="ti ti-plus"></i></button>` +
+    `<span class="cp-spacer"></span>` +
+    _cardButtonHtml({action: card.getAttribute('data-action') || 'search:open', idx: String(idx)},
+      'cp-btn', 'ti-chevron-down', 'Apri scheda', off);
+  const line = [facts.year, facts.seasons].filter(Boolean).map(escapeHtml);
+  return `<div class="cp-art${cover ? ' is-cover' : ''}">` +
+      (art ? `<img src="${escapeHtml(art)}" alt="">` : '') + '</div>' +
+    '<div class="cp-body">' +
+      `<div class="cp-title">${escapeHtml(item.name || '')}</div>` +
+      `<div class="cp-actions">${buttons}</div>` +
+      '<div class="cp-facts">' +
+        (facts.score ? `<span class="cp-score">Valutazione ${escapeHtml(facts.score)}</span>` : '') +
+        line.map(text => `<span>${text}</span>`).join('') +
+        (facts.age ? `<span class="cp-age">${escapeHtml(facts.age)}</span>` : '') +
+      '</div>' +
+      (facts.genres.length
+        ? `<div class="cp-genres">${facts.genres.map(g => `<span>${escapeHtml(g)}</span>`).join('')}</div>` : '') +
+    '</div>';
+}
+
+function _cardPreviewAllowed(event) {
+  if (event?.pointerType && event.pointerType !== 'mouse') return false;
+  return !!window.matchMedia?.(CARD_PREVIEW_MEDIA)?.matches;
+}
+
+function _closeCardPreview() {
+  clearTimeout(_cardPreviewTimer);
+  _cardPreviewTimer = 0;
+  _cardPreviewCard = null;
+  if (_cardPreviewEl) {
+    _cardPreviewEl.classList.remove('is-open');
+    _cardPreviewEl.hidden = true;
+  }
+}
+
+function _cardPreviewElement() {
+  if (_cardPreviewEl) return _cardPreviewEl;
+  const el = document.createElement('div');
+  el.className = 'card-preview';
+  el.hidden = true;
+  // Mouse only, and a copy of the card: assistive technology reads the card.
+  el.setAttribute('aria-hidden', 'true');
+  el.addEventListener('pointerleave', event => {
+    const card = _cardPreviewCard;
+    if (card && card.contains(event.relatedTarget)) _cardPreviewQuiet = card;
+    _closeCardPreview();
+  });
+  // The click goes to the document's data-action dispatch first (the panel and
+  // its buttons carry the card's actions), then the panel closes.
+  el.addEventListener('click', () => setTimeout(_closeCardPreview, 0));
+  _cardPreviewEl = el;
+  return el;
+}
+
+// Over the card, inside its rail (so it never reaches the arrows in the
+// gutters) and inside the visible page.
+function _placeCardPreview(el, card) {
+  const wrap = card.closest('.shelf-rail-wrap');
+  const rail = card.closest('.shelf-rail');
+  const holder = card.closest('.shelf-item') || card;
+  const wrapBox = wrap.getBoundingClientRect();
+  const railBox = rail.getBoundingClientRect();
+  const holderBox = holder.getBoundingClientRect();
+  // Measured on the untransformed holder: the card itself is mid hover zoom.
+  const cardWidth = card.offsetWidth;
+  const cardLeft = holderBox.right - cardWidth;
+  const artHeight = card.querySelector('.poster-wrap')?.offsetHeight || cardWidth * 9 / 16;
+  const width = Math.min(Math.round(cardWidth * CARD_PREVIEW_GROWTH), Math.floor(railBox.width));
+  const left = Math.max(railBox.left, Math.min(railBox.right - width,
+    cardLeft + cardWidth / 2 - width / 2));
+  el.style.width = `${width}px`;
+  const height = el.offsetHeight;
+  const viewBottom = window.innerHeight || (holderBox.top + height + 8);
+  let top = holderBox.top - (width * 9 / 16 - artHeight) / 2;
+  top = Math.max(8, Math.min(viewBottom - 8 - height, top));
+  el.style.left = `${Math.round(left - wrapBox.left)}px`;
+  el.style.top = `${Math.round(top - wrapBox.top)}px`;
+}
+
+function _openCardPreview(card) {
+  if (!card?.isConnected) return;
+  const wrap = card.closest('.shelf-rail-wrap');
+  const markup = _cardPreviewMarkup(card);
+  if (!wrap || !markup) return;
+  const el = _cardPreviewElement();
+  el.innerHTML = markup;
+  el.setAttribute('data-action', card.getAttribute('data-action') || 'search:open');
+  el.dataset.idx = card.dataset.idx;
+  if (el.parentNode !== wrap) wrap.appendChild(el);
+  el.hidden = false;
+  _placeCardPreview(el, card);
+  el.classList.add('is-open');
+  _cardPreviewCard = card;
+}
+
+function _onCardPreviewOver(event) {
+  const card = event.target?.closest?.('#home-shelves .shelf-rail .result-card');
+  if (!card || card.contains(event.relatedTarget)) return;
+  if (card === _cardPreviewCard || card === _cardPreviewQuiet) return;
+  if (!_cardPreviewAllowed(event)) return;
+  _closeCardPreview();
+  _cardPreviewCard = card;
+  _cardPreviewTimer = setTimeout(() => {
+    _cardPreviewTimer = 0;
+    if (_cardPreviewCard !== card) return;
+    if (_cardPreviewHold || !card.matches?.(':hover')
+        || card.closest('.shelf-rail')?.classList.contains('is-gliding')) {
+      _cardPreviewCard = null;
+      return;
+    }
+    _openCardPreview(card);
+  }, CARD_PREVIEW_DELAY);
+}
+
+function _onCardPreviewOut(event) {
+  const card = event.target?.closest?.('#home-shelves .shelf-rail .result-card');
+  if (!card || card.contains(event.relatedTarget)) return;
+  if (card === _cardPreviewQuiet) _cardPreviewQuiet = null;
+  // Into its own open panel: the panel takes over (it closes on leave).
+  if (_cardPreviewEl && !_cardPreviewEl.hidden && _cardPreviewEl.contains(event.relatedTarget)) return;
+  if (card === _cardPreviewCard) _closeCardPreview();
+}
+
+function _holdCardPreview() {
+  _closeCardPreview();
+  _cardPreviewHold = {..._cardPreviewPointer};
+}
+
+if (typeof document.addEventListener === 'function') {
+  // pointerover: _onCardPointerOver above calls _onCardPreviewOver.
+  document.addEventListener('pointerout', _onCardPreviewOut);
+  document.addEventListener('pointermove', event => {
+    _cardPreviewPointer = {x: event.clientX, y: event.clientY};
+    const hold = _cardPreviewHold;
+    if (hold && Math.abs(event.clientX - hold.x) + Math.abs(event.clientY - hold.y) > 4) {
+      _cardPreviewHold = null;
+    }
+  }, {passive: true});
+  // An arrow press, a rail scroll or a page scroll: shut, and stay shut until
+  // the mouse moves (see _cardPreviewHold).
+  document.addEventListener('pointerdown', event => {
+    if (event.target?.closest?.('.shelf-arrow')) _holdCardPreview();
+  });
+  document.addEventListener('scroll', event => {
+    if (_cardPreviewCard || _cardPreviewTimer || event.target?.classList?.contains('shelf-rail')) {
+      _holdCardPreview();
+    }
+  }, {capture: true, passive: true});
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && _cardPreviewCard) _closeCardPreview();
+  });
+  window.addEventListener('resize', _closeCardPreview);
 }
 
 async function doSearch(options) {

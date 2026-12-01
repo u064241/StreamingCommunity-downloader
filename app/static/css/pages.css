@@ -270,8 +270,14 @@
        rank, a large outlined numeral. The item grows by a left gutter that
        holds the number; the card overlaps its right part, so the digit stays
        readable on the left and slides under the artwork. */
+    /* The numeral is outline only (transparent fill, stroke from the theme's
+       muted text, so it reads on Scuro, Blu, Grafite and Contrasto alike) and
+       stands as tall as the artwork, its foot on the artwork's lower edge:
+       --rank-art-h is the 16:9 artwork height of the card width. */
     .shelf-item.shelf-item-ranked {
       --rank-gutter: 62px;
+      --rank-art-h: calc(184px * 9 / 16);
+      --rank-stroke: color-mix(in srgb, var(--text-muted) 72%, transparent);
       position: relative;
       flex-basis: calc(184px + var(--rank-gutter));
       width: calc(184px + var(--rank-gutter));
@@ -280,15 +286,19 @@
     .shelf-item-ranked .rank-number {
       position: absolute;
       left: 0;
-      bottom: 0;
+      top: 0;
+      height: var(--rank-art-h);
+      display: flex;
+      align-items: flex-end;
       z-index: 0;
       font-family: var(--font-ui), system-ui, sans-serif;
-      font-size: 132px;
+      font-size: calc(var(--rank-art-h) * 1.25);
       font-weight: 900;
-      line-height: .78;
-      letter-spacing: -10px;
-      color: var(--bg-base);
-      -webkit-text-stroke: 3px rgba(208, 216, 230, .72);
+      line-height: .8;
+      letter-spacing: -.06em;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+      -webkit-text-stroke: 3px var(--rank-stroke);
       pointer-events: none;
       user-select: none;
       white-space: nowrap;
@@ -300,19 +310,116 @@
     @media (min-width: 992px) {
       .shelf-item.shelf-item-ranked {
         --rank-gutter: 72px;
+        --rank-art-h: calc(240px * 9 / 16);
         flex-basis: calc(240px + var(--rank-gutter));
         width: calc(240px + var(--rank-gutter));
       }
-      .shelf-item-ranked .rank-number { font-size: 150px; }
     }
     @media (max-width: 575.98px) {
       .shelf-item.shelf-item-ranked { --rank-gutter: 48px; }
-      .shelf-item-ranked .rank-number {
-        font-size: 104px;
-        letter-spacing: -7px;
-        -webkit-text-stroke-width: 2px;
-      }
+      .shelf-item-ranked .rank-number { -webkit-text-stroke-width: 2px; }
     }
+
+    /* Hover preview (page-search.js, _openCardPreview): one panel over the
+       hovered rail card, larger, kept inside the rail so it never covers the
+       arrows in the gutters (z-index below theirs, 10). Only where a fine
+       pointer can hover: on a touch screen it never shows. */
+    .card-preview { display: none; }
+    @media (hover: hover) and (pointer: fine) {
+      .card-preview {
+        display: block;
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 9;
+        overflow: hidden;
+        cursor: pointer;
+        border-radius: var(--radius);
+        background: var(--bg-surface);
+        border: 1px solid var(--border-strong);
+        box-shadow: 0 24px 60px rgba(0,0,0,.62);
+      }
+      .card-preview[hidden] { display: none; }
+      .card-preview.is-open { animation: card-preview-in .18s ease-out both; }
+    }
+    @keyframes card-preview-in {
+      from { opacity: 0; transform: scale(.94); }
+      to   { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card-preview.is-open { animation: none; }
+    }
+    .card-preview .cp-art {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: #080b12;
+    }
+    .card-preview .cp-art img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .card-preview .cp-art.is-cover img { object-fit: cover; }
+    .card-preview .cp-body { padding: 10px 14px 14px; }
+    .card-preview .cp-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 10px;
+    }
+    .card-preview .cp-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-preview .cp-spacer { flex: 1; }
+    .card-preview .cp-btn {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      border: 2px solid var(--border-strong);
+      background: transparent;
+      color: var(--text);
+      font-size: 18px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .card-preview .cp-btn:hover:not(:disabled) { border-color: var(--text); background: var(--bg-hover); }
+    .card-preview .cp-btn.cp-btn-play { background: var(--text); color: var(--bg-base); border-color: var(--text); }
+    .card-preview .cp-btn.cp-btn-play:hover { opacity: .85; background: var(--text); }
+    .card-preview .cp-btn:disabled { opacity: .4; cursor: default; }
+    .card-preview .cp-facts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 8px;
+      font-size: 13px;
+      color: var(--text-sub);
+    }
+    .card-preview .cp-score { color: var(--green, #46d369); font-weight: 700; }
+    .card-preview .cp-age {
+      padding: 0 5px;
+      border: 1px solid var(--text-muted);
+      border-radius: 3px;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .card-preview .cp-genres {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .card-preview .cp-genres span + span::before { content: " \2022 "; color: var(--text-muted); }
 
     /* ═══════════════════════════════════════════════════════
        RESULT CARDS

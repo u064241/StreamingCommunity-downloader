@@ -1,0 +1,251 @@
+// Top 10 numeral and hover preview of the start page rails.
+// (a) the Top 10 numeral is outline only: transparent fill, themed stroke;
+// (b) the preview is built from the payload fields alone and opening it makes
+//     no request (no fetch, no api call);
+// (c) rendering the cards creates no preview: it exists only after a hover;
+// (d) it shows only where a fine pointer can hover (CSS and script agree).
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+
+const css = fs.readFileSync('app/static/css/pages.css', 'utf8').replace(/\r\n/g, '\n');
+const HOVER_MEDIA = '@media (hover: hover) and (pointer: fine)';
+
+function rule(selector, text = css) {
+  const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = text.match(new RegExp(`(?:^|\\n)\\s*${esc}\\s*\\{([^}]*)\\}`));
+  return m ? m[1] : '';
+}
+
+function fakeElement() {
+  const classes = new Set();
+  const el = {
+    dataset: {}, innerHTML: '', style: {}, hidden: false, className: '',
+    attributes: {}, listeners: {}, offsetHeight: 260, parentNode: null,
+    classList: {
+      add: c => classes.add(c), remove: c => classes.delete(c),
+      contains: c => classes.has(c),
+    },
+    setAttribute(name, value) { el.attributes[name] = String(value); },
+    getAttribute(name) { return el.attributes[name] ?? null; },
+    addEventListener(type, fn) { el.listeners[type] = fn; },
+    contains: () => false,
+    appendChild(child) { return child; },
+    insertAdjacentHTML() {}, querySelector: () => null, querySelectorAll: () => [],
+  };
+  return el;
+}
+
+function create({hover = true} = {}) {
+  const calls = {fetch: 0, api: 0, createElement: 0};
+  const timers = [];
+  const escapeHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const context = vm.createContext({
+    URLSearchParams, AbortController,
+    location: {hash: ''}, history: {length: 1},
+    window: {
+      addEventListener() {}, innerHeight: 900,
+      matchMedia: query => ({matches: hover && query === '(hover: hover) and (pointer: fine)'}),
+    },
+    document: {
+      getElementById: () => null, querySelector: () => null,
+      createElement: () => { calls.createElement++; return fakeElement(); },
+    },
+    fetch: () => { calls.fetch++; return Promise.resolve({}); },
+    api: {get: () => { calls.api++; return Promise.resolve({}); },
+          post: () => { calls.api++; return Promise.resolve({}); }},
+    currentSource: 'streamingcommunity', currentDomain: 'example.test',
+    registerActions() {}, t: key => key, escapeHtml, itemYear: () => null,
+    imageUrl: name => `/api/image/${name}?g=0`,
+    setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {},
+  });
+  const run = code => vm.runInContext(code, context);
+  for (const file of ['router.js', 'page-search.js']) {
+    run(fs.readFileSync(`app/static/${file}`, 'utf8'));
+  }
+  run('loadRequestStatuses = () => {}; applyClientFilter = () => {}');
+  const flush = () => { while (timers.length) timers.shift()(); };
+  return {run, context, calls, timers, flush};
+}
+
+// One rail card as the hover handlers see it: the rail, its wrap, the card's
+// holder (.shelf-item) and the artwork the card shows.
+function fakeCard(idx, {source = 'streamingcommunity'} = {}) {
+  const wrap = fakeElement();
+  wrap.getBoundingClientRect = () => ({left: 0, right: 1000, top: 100, bottom: 400, width: 1000});
+  wrap.appendChild = child => { child.parentNode = wrap; return child; };
+  const rail = {
+    getBoundingClientRect: () => ({left: 52, right: 948, top: 100, bottom: 400, width: 896}),
+    classList: {contains: () => false},
+  };
+  const holder = {
+    dataset: {source},
+    getBoundingClientRect: () => ({left: 100, right: 340, top: 132, bottom: 320}),
+  };
+  const image = {getAttribute: name => (name === 'src' ? '/api/image/backdrop.jpg?g=0' : null)};
+  const card = {
+    dataset: {idx: String(idx)}, isConnected: true, offsetWidth: 240,
+    getAttribute: name => (name === 'data-action' ? 'search:open' : null),
+    contains: () => false,
+    matches: selector => selector === ':hover',
+    querySelector: selector => ({
+      '.poster-main': image, '.poster-wrap.has-backdrop': {}, '.poster-wrap': {offsetHeight: 135},
+    }[selector] || null),
+  };
+  card.closest = selector => ({
+    '.shelf-rail-wrap': wrap, '.shelf-rail': rail, '.shelf-item': holder,
+    '#home-shelves .shelf-rail .result-card': card,
+  }[selector] || null);
+  const event = {target: {closest: s => card.closest(s)}, relatedTarget: null, pointerType: 'mouse'};
+  return {card, wrap, event};
+}
+
+const series = {
+  id: 7, type: 'tv', name: 'Serie <prova>', score: '8.46', release_date: '2022-11-13',
+  last_air_date: '2025-01-01', seasons_count: 4, age: 18,
+  backdrop: 'backdrop.jpg', poster: 'poster.jpg', plot: 'TRAMA-NON-NEL-PANNELLO',
+};
+const movie = {id: 9, type: 'movie', name: 'Film', score: 7, last_air_date: '2019-03-01', age: 14};
+
+test('(a) the Top 10 numeral is outline only, stroked with a theme colour', () => {
+  const body = rule('.shelf-item-ranked .rank-number');
+  assert.match(body, /-webkit-text-fill-color:\s*transparent/);
+  assert.match(body, /(?:^|\n|;)\s*color:\s*transparent/);
+  assert.match(body, /-webkit-text-stroke:\s*\d+px\s+var\(--rank-stroke\)/);
+  // The stroke follows the theme's muted text, not a fixed colour.
+  assert.match(rule('.shelf-item.shelf-item-ranked'), /--rank-stroke:[^;]*var\(--text-muted\)/);
+  // Behind the card: the card paints over the numeral.
+  assert.match(body, /z-index:\s*0/);
+  assert.match(rule('.shelf-item-ranked .result-card'), /z-index:\s*1/);
+});
+
+test('(b) the preview holds only payload fields and opens without any request', () => {
+  const app = create();
+  app.context.list = [series];
+  app.run('_searchResults = list');
+  const {card, wrap, event} = fakeCard(0);
+  app.context.ev = event;
+  app.run('_onCardPreviewOver(ev)');
+  assert.equal(app.run('_cardPreviewEl'), null, 'nothing opens before the hover delay');
+  app.flush();
+  const panel = app.run('_cardPreviewEl');
+  assert.ok(panel, 'the preview opened after the delay');
+  assert.equal(panel.hidden, false);
+  assert.equal(panel.parentNode, wrap, 'the panel lives in the rail wrap');
+  const html = panel.innerHTML;
+  assert.match(html, /Valutazione 8\.5/);
+  assert.match(html, />2022</);
+  assert.match(html, />4 stagioni</);
+  assert.match(html, />18\+</);
+  assert.match(html, /Serie &lt;prova&gt;/);
+  assert.match(html, /src="\/api\/image\/backdrop\.jpg\?g=0"/, 'the artwork the card already shows');
+  assert.doesNotMatch(html, /TRAMA-NON-NEL-PANNELLO/);
+  assert.doesNotMatch(html, /cp-genres/, 'no genres in a StreamingCommunity row');
+  // Same actions as the card.
+  assert.equal(panel.getAttribute('data-action'), 'search:open');
+  assert.equal(panel.dataset.idx, '0');
+  assert.match(html, /data-action="search:watch" data-title-id="7"/);
+  assert.doesNotMatch(html, /search:download/, 'Scarica is for films only');
+  assert.match(html, /<button type="button" class="cp-btn" disabled/, 'inert placeholder');
+  // Inside the rail: never over the arrow gutters.
+  const left = parseFloat(panel.style.left), width = parseFloat(panel.style.width);
+  assert.ok(left >= 52 && left + width <= 948, `left ${left} width ${width}`);
+  assert.equal(app.calls.fetch, 0);
+  assert.equal(app.calls.api, 0);
+  // Leaving the card for elsewhere closes it.
+  app.context.out = {target: event.target, relatedTarget: null};
+  app.run('_closeCardPreview()');
+  assert.equal(panel.hidden, true);
+  assert.equal(card.isConnected, true);
+});
+
+test('(b) a film preview carries the card download and payload genres when present', () => {
+  const app = create();
+  app.context.list = [movie, {...series, id: 8, source: 'animeunity', type: 'anime',
+                              seasons_count: undefined, genres: ['Azione', 'Drammatico']}];
+  app.run('_searchResults = list');
+  const film = fakeCard(0);
+  app.context.ev = film.event;
+  app.run('_onCardPreviewOver(ev)');
+  app.flush();
+  let html = app.run('_cardPreviewEl.innerHTML');
+  assert.match(html, /data-action="search:download" data-idx="0"/);
+  assert.match(html, />2019</);
+  assert.doesNotMatch(html, /stagion/);
+  app.run('_closeCardPreview()');
+  const anime = fakeCard(1, {source: 'animeunity'});
+  app.context.ev = anime.event;
+  app.run('_onCardPreviewOver(ev)');
+  app.flush();
+  html = app.run('_cardPreviewEl.innerHTML');
+  assert.match(html, /cp-genres"><span>Azione<\/span><span>Drammatico<\/span>/);
+  assert.doesNotMatch(html, /search:watch|search:download/);
+  assert.equal(app.calls.fetch + app.calls.api, 0);
+});
+
+test('(c) rendering cards creates no preview', () => {
+  const app = create();
+  const cards = [];
+  app.context.rail = {appendChild: card => cards.push(card)};
+  app.context.list = Array.from({length: 10}, (_, i) => ({...series, id: i + 1}));
+  app.run("_searchResults = list; renderResultCards(list, rail, 0, 'shelf-item', {ranked: true})");
+  app.run("renderResultCards(list, rail, 10, 'shelf-item')");
+  assert.equal(cards.length, 20);
+  assert.equal(app.calls.createElement, 20, 'one element per card, no preview');
+  assert.equal(app.run('_cardPreviewEl'), null);
+  cards.forEach(card => {
+    assert.doesNotMatch(card.innerHTML, /card-preview|cp-/);
+    assert.equal(card.dataset.source, 'streamingcommunity');
+  });
+  assert.equal(app.calls.fetch + app.calls.api, 0);
+});
+
+test('(d) the preview shows only with a fine pointer that can hover', () => {
+  // CSS: hidden by default, shown only inside the hover/fine media query.
+  assert.match(rule('.card-preview'), /display:\s*none/);
+  const media = css.indexOf(HOVER_MEDIA);
+  assert.ok(media >= 0, 'hover media query missing');
+  assert.match(rule('.card-preview', css.slice(media)), /display:\s*block/);
+  // Script: the same query gates the opening.
+  const app = create({hover: false});
+  assert.equal(app.run('CARD_PREVIEW_MEDIA'), '(hover: hover) and (pointer: fine)');
+  app.context.list = [series];
+  app.run('_searchResults = list');
+  app.context.ev = fakeCard(0).event;
+  app.run('_onCardPreviewOver(ev)');
+  app.flush();
+  assert.equal(app.timers.length, 0);
+  assert.equal(app.run('_cardPreviewEl'), null, 'no hover: no preview');
+  // A touch or pen pointer opens nothing even on a hover-capable screen.
+  const touch = create();
+  touch.context.list = [series];
+  touch.run('_searchResults = list');
+  const {event} = fakeCard(0);
+  touch.context.ev = {...event, pointerType: 'touch'};
+  touch.run('_onCardPreviewOver(ev)');
+  touch.flush();
+  assert.equal(touch.run('_cardPreviewEl'), null);
+});
+
+test('a scroll under a resting mouse keeps the preview shut until it moves', () => {
+  const app = create();
+  app.context.list = [series];
+  app.run('_searchResults = list');
+  const {event} = fakeCard(0);
+  app.context.ev = event;
+  app.run('_onCardPreviewOver(ev)');
+  app.run('_holdCardPreview()');        // what a rail scroll or an arrow press does
+  app.flush();
+  assert.equal(app.run('_cardPreviewEl'), null, 'opened during a scroll');
+  // A gliding rail never opens one either.
+  app.run('_cardPreviewHold = null');
+  const gliding = fakeCard(0);
+  gliding.card.closest = (inner => s => (s === '.shelf-rail'
+    ? {classList: {contains: c => c === 'is-gliding'}} : inner(s)))(gliding.card.closest);
+  app.context.ev = gliding.event;
+  app.run('_onCardPreviewOver(ev)');
+  app.flush();
+  assert.equal(app.run('_cardPreviewEl'), null, 'opened on a gliding rail');
+});
