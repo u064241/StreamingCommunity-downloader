@@ -106,5 +106,7 @@ test('RaiPlay is in the source selector and sends no type filter', () => {
   const search = fs.readFileSync('app/static/page-search.js', 'utf8');
   assert.match(search, /raiplay: \[\['', 'catalog\.all'\]\]/);
   assert.match(search, /media_type: \(currentSource !== 'raiplay' && _kindFilter\) \|\| undefined/);
-  assert.match(search, /\['all', 'streamingcommunity', 'animeunity', 'raiplay'\]\.includes\(params\.src\)/);
+  // "Tutte le fonti" is retired: the address accepts the three panel sources.
+  assert.match(search, /const PANEL_SOURCES = \['streamingcommunity', 'animeunity', 'raiplay'\];/);
+  assert.match(search, /_panelSource\(params\.src\)/);
 });

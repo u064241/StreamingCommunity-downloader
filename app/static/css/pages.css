@@ -251,13 +251,15 @@
 
     /* Grid cards are sized by their Bootstrap column; a rail item has to bring
        its own width. Everything inside the card reuses unchanged. */
+    /* Wider than the old 166/190 px: on the source a row holds fewer, larger
+       landscape cards (about five to six on a desktop screen). */
     .shelf-item {
-      flex: 0 0 166px;
-      width: 166px;
+      flex: 0 0 184px;
+      width: 184px;
       scroll-snap-align: start;
     }
     @media (min-width: 992px) {
-      .shelf-item { flex-basis: 190px; width: 190px; }
+      .shelf-item { flex-basis: 240px; width: 240px; }
     }
 
     /* "Top 10 di oggi": as on the source, each title stands in front of its
@@ -267,8 +269,8 @@
     .shelf-item.shelf-item-ranked {
       --rank-gutter: 62px;
       position: relative;
-      flex-basis: calc(166px + var(--rank-gutter));
-      width: calc(166px + var(--rank-gutter));
+      flex-basis: calc(184px + var(--rank-gutter));
+      width: calc(184px + var(--rank-gutter));
       padding-left: var(--rank-gutter);
     }
     .shelf-item-ranked .rank-number {
@@ -294,8 +296,8 @@
     @media (min-width: 992px) {
       .shelf-item.shelf-item-ranked {
         --rank-gutter: 72px;
-        flex-basis: calc(190px + var(--rank-gutter));
-        width: calc(190px + var(--rank-gutter));
+        flex-basis: calc(240px + var(--rank-gutter));
+        width: calc(240px + var(--rank-gutter));
       }
       .shelf-item-ranked .rank-number { font-size: 150px; }
     }
@@ -322,8 +324,11 @@
       flex-direction: column;
     }
 
+    /* A contained zoom, as on the source: 1.24 doubled the card's area and
+       spilled over its neighbours. page-search.js (_onCardPointerOver) keeps
+       an edge card inside its rail by half of this growth. */
     .result-card:hover {
-      transform: translateY(-12px) scale(1.24) !important;
+      transform: translateY(-6px) scale(1.12) !important;
       box-shadow: 0 28px 68px rgba(0,0,0,.68), 0 0 0 1px rgba(93,145,255,.24) !important;
       border-color: var(--border-strong) !important;
       position: relative;

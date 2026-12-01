@@ -3,7 +3,7 @@
 // ── State ──────────────────────────────────────────────────────────────────────
 let currentDomain = '';
 let currentVersion = '';
-let currentSource = 'all'; // 'all' (default) | 'streamingcommunity' | 'animeunity' | 'raiplay'
+let currentSource = 'streamingcommunity'; // 'streamingcommunity' (default) | 'animeunity' | 'raiplay'
 let _searchResults = [];
 let _libraries = [];
 let _jobPhases = {};      // job_id → current phase string
@@ -155,7 +155,7 @@ async function _refreshDomainViews() {
       sessionStorage.setItem('sc.search.return', JSON.stringify(saved));
     }
   } catch (_) { /* unavailable browser storage is harmless */ }
-  if (currentSource === 'streamingcommunity' || currentSource === 'all') {
+  if (currentSource === 'streamingcommunity') {
     if (typeof _searchAbort !== 'undefined') _searchAbort?.abort();
     if (typeof _cancelCatalogWork === 'function') _cancelCatalogWork();
     _searchResults = []; _requestStatus = {};

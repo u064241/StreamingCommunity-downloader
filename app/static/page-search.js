@@ -28,13 +28,19 @@ function kindBadge(item) {
 
 // ── Source selector ────────────────────────────────────────────────────────────
 
+// The panel's own sources, each with its own view. "Tutte le fonti" is gone:
+// anything else (an old address or bookmark with src=all, a missing src)
+// opens StreamingCommunity, the default.
+const PANEL_SOURCES = ['streamingcommunity', 'animeunity', 'raiplay'];
+function _panelSource(src) { return PANEL_SOURCES.includes(src) ? src : 'streamingcommunity'; }
+
 function setSource(src) {
+  src = _panelSource(src);
   _catalogSection = null;
   _cancelCatalogWork();
   currentSource = src;
   _rpGenre = null;
   if (typeof resetAnimeBrowse === 'function') resetAnimeBrowse();
-  document.getElementById('src-all')?.classList.toggle('active', src === 'all');
   document.getElementById('src-sc').classList.toggle('active', src === 'streamingcommunity');
   document.getElementById('src-au').classList.toggle('active', src === 'animeunity');
   document.getElementById('src-rai')?.classList.toggle('active', src === 'raiplay');
@@ -127,7 +133,7 @@ const KIND_FILTERS = {
 // request statuses, no domain, and their cards open read-only.
 const DOWNLOAD_SOURCES = ['streamingcommunity', 'animeunity'];
 // Whether the source needs the StreamingCommunity domain to be configured.
-function _sourceNeedsDomain(src) { return src === 'streamingcommunity' || src === 'all'; }
+function _sourceNeedsDomain(src) { return src === 'streamingcommunity'; }
 
 function renderSearchFilters() {
   const bar = document.getElementById('search-filters');
@@ -257,8 +263,8 @@ function renderResultCards(items, container, baseIndex,
     // Watch opens the source's own player page in the browser (StreamingCommunity
     // and RaiPlay cards only); the button sits inside the card, and the
     // click dispatch takes the nearest data-action, so the card does not open.
-    // The card's source, not the page's: on "Tutte le fonti" (the default) the
-    // page's source is 'all', and the shelves mix both sources.
+    // The card's source when it carries one (a related title, a cached
+    // result), otherwise the page's.
     const cardSource = options?.source || item.source || currentSource;
     // RaiPlay: Guarda opens the title's public page on www.raiplay.it, the
     // address the catalogue already gave (page_url). Nothing else is resolved.
@@ -368,7 +374,7 @@ function _onCardPointerOver(event) {
   if (bounds) {
     const edge = bounds.getBoundingClientRect();
     const rect = card.getBoundingClientRect();
-    const growth = card.offsetWidth * .12;
+    const growth = card.offsetWidth * .06; // half of the 1.12 hover zoom (pages.css)
     card.style.transformOrigin = rect.left - growth < edge.left ? 'left 18%'
       : rect.right + growth > edge.right ? 'right 18%' : 'center 18%';
   }
@@ -393,7 +399,7 @@ async function doSearch(options) {
   if (_sourceNeedsDomain(currentSource)) {
     await ensureDomain();
     if (generation !== _catalogGeneration || source !== currentSource) return;
-    if (!currentDomain && currentSource !== 'all') { openSettings(); return; }
+    if (!currentDomain) { openSettings(); return; }
   }
   if (append && (_loadingMore || _searchExhausted)) return;
 
@@ -586,8 +592,6 @@ async function showStartPage() {
     // A 409 with no domain configured throws like any other refusal, and
     // lands in the catch below, which leaves the same bare search box.
     let stamp = null;
-    // "Tutte le fonti": /api/home?source=all stacks StreamingCommunity's
-    // shelves, then AnimeUnity's, each tagged with its source.
     const body = await api.get('/api/home', genre ? {source, genre} : {source}, {signal: _homeAbort.signal,
                                                        onHeaders: h => { stamp = _cacheStamp(h); }});
     if (homeGeneration !== _catalogGeneration || _homeKey() !== cacheKey || _catalogSection || document.getElementById('search-input')?.value.trim()) return;
@@ -629,14 +633,7 @@ function _isTop10Shelf(shelf) {
   return !!shelf && (shelf.key === 'top10' || shelf.title === 'Top 10 di oggi');
 }
 
-// A shelf of "Tutte le fonti" carries its source and the unprefixed title:
-// the source's name stays as sent, the rest is translated like any shelf.
-// Elsewhere the title is the shelf's own.
 function _shelfTitleMarkup(shelf) {
-  if (currentSource === 'all' && shelf.source && shelf.base_title) {
-    const prefix = String(shelf.title || '').split(' · ')[0];
-    return `${escapeHtml(prefix)} · ${catalogLabelMarkup(shelf.base_title)}`;
-  }
   return catalogLabelMarkup(shelf.title);
 }
 
@@ -1259,10 +1256,9 @@ registerPageHash('search', {
     // Not setSource(): that clears the grid and re-runs the search, which is
     // the opposite of restoring one. Only the parts that are state.
     // The catalogue browse is StreamingCommunity only; otherwise the address
-    // names the source, and an address without one opens "Tutte le fonti".
-    currentSource = _catalogSection ? 'streamingcommunity'
-      : (['all', 'streamingcommunity', 'animeunity', 'raiplay'].includes(params.src) ? params.src : 'all');
-    document.getElementById('src-all')?.classList.toggle('active', currentSource === 'all');
+    // names the source; an address without one, or with the retired src=all,
+    // opens StreamingCommunity.
+    currentSource = _catalogSection ? 'streamingcommunity' : _panelSource(params.src);
     document.getElementById('src-sc')?.classList.toggle('active', currentSource === 'streamingcommunity');
     document.getElementById('src-au')?.classList.toggle('active', currentSource === 'animeunity');
     document.getElementById('src-rai')?.classList.toggle('active', currentSource === 'raiplay');
