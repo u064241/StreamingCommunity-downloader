@@ -774,15 +774,19 @@ function _wireShelfArrows(section) {
   const GLIDE_MS = 520;
   let glideState = null;
 
-  function stopGlide() {
+  function stopGlide(keepGliding) {
     if (!glideState) return;
     cancelAnimationFrame(glideState.frame);
     glideState = null;
-    rail.classList.remove('is-gliding');
+    if (!keepGliding) rail.classList.remove('is-gliding');
   }
 
   function glideTo(to) {
-    stopGlide();
+    // Snap stays off from the click to the end of the glide. Switched back on
+    // between two glides, even just for the read below, it let the browser
+    // snap the rail to a card mid-way and the cards jumped.
+    stopGlide(true);
+    rail.classList.add('is-gliding');
     const from = rail.scrollLeft;
     const change = to - from;
     if (Math.abs(change) < 1) { rail.scrollLeft = to; rail.classList.remove('is-gliding'); return; }
@@ -837,7 +841,31 @@ function _wireShelfArrows(section) {
       const shift = rotate(direction > 0 ? 1 : -1, count) || 0;
       position = room ? position + shift : rail.scrollLeft;
     }
-    glideTo(Math.max(0, Math.min(max, position + direction * distance)));
+    glideTo(restOnCard(Math.max(0, Math.min(max, position + direction * distance)), position, direction, max));
+  }
+
+  // Scroll position at which `card` starts on the rail's padding edge: its snap
+  // position too, since the snap inset equals the side padding (pages.css).
+  function restingPlace(card) {
+    const edge = rail.getBoundingClientRect().left + (rail.clientLeft || 0)
+      + (parseFloat(getComputedStyle(rail).paddingLeft) || 0);
+    return rail.scrollLeft + card.getBoundingClientRect().left - edge;
+  }
+
+  // The click comes to rest on the card nearest the target, ahead of `from` in
+  // the click's direction. A target that adds distances drifts off the cards:
+  // scrollLeft holds whole pixels while fractional cards (Correlati, episodes)
+  // make a fractional step, and a wheel can leave the rail between two cards.
+  // A rest on a card is also where the snap puts it, so nothing moves after.
+  function restOnCard(target, from, direction, max) {
+    let best = target;
+    let off = Infinity;
+    for (const card of shownCards()) {
+      const stop = restingPlace(card);
+      if (stop < -SLACK || stop > max + SLACK || (stop - from) * direction <= SLACK) continue;
+      if (Math.abs(stop - target) < off) { off = Math.abs(stop - target); best = stop; }
+    }
+    return Math.max(0, Math.min(max, best));
   }
 
   function sync() {

@@ -164,10 +164,14 @@
       overflow-y: hidden;
       scroll-snap-type: x proximity;
       scroll-behavior: smooth;
-      scroll-padding-inline: 28px;
-      /* Leave room for the enlarged card and preserve the leading inset when
-         scroll snapping. Otherwise the first title can slide under the edge. */
-      padding: 32px 28px 20px;
+      /* No side inset: the rail clips at its padding box, so a 28 px inset
+         showed a slice of the card before the leading one after every arrow
+         click. The arrows sit in the wrap's 52 px gutters, outside the rail,
+         and page-search.js (_onCardPointerOver) keeps an enlarged edge card
+         inside the rail. The snap inset matches: a card snaps where the arrows
+         stop it (_wireShelfArrows). Top and bottom leave room for the zoom. */
+      scroll-padding-inline: 0;
+      padding: 32px 0 20px;
       margin: 0;
       scrollbar-width: thin;
     }
@@ -1239,9 +1243,9 @@
     .th-related { margin-top: 24px; }
     /* "Correlati" is laid out like the episode rail: a screenful is
        --rel-per-view whole cards sized from the rail's own width, and the rail
-       has no side padding. The rail clips at its padding box, so the home
-       shelves' 28 px inset showed a slice of the neighbouring card on each side,
-       and fixed 190 px cards left the last one cut at the far edge. The arrows
+       has no side padding (as every .shelf-rail). The rail clips at its padding
+       box, so a 28 px inset showed a slice of the neighbouring card on each
+       side, and fixed 190 px cards left the last one cut at the far edge. The arrows
        sit in the wrap's 52 px gutters, outside the rail. */
     .th-related .shelf-rail-wrap { container-type: inline-size; }
     .th-related .shelf-rail {

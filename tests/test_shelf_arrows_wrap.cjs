@@ -27,7 +27,13 @@ const N = 31;
 function makeRail(n, opts = {}) {
   // hidden: ids of cards the kind filter hides (applyClientFilter, class
   // d-none). Such a card takes no room and its box is all zeros, as in the DOM.
-  const {width = 132, gap = 12, pad = 0, view = VIEW, hidden = new Set()} = opts;
+  // snap: models CSS scroll snapping (pages.css: scroll-snap-type, switched off
+  // by .is-gliding). Once the class is gone, the next layout read or rendered
+  // frame moves the rail to the nearest snap position: a card's start less
+  // snapPad (scroll-padding-inline). round: scrollLeft holds whole pixels, as
+  // at a device pixel ratio of 1.
+  const {width = 132, gap = 12, pad = 0, view = VIEW, hidden = new Set(),
+    snap = false, snapPad = pad, round = false} = opts;
   const pitch = width + gap;
   const children = Array.from({length: n}, (_, id) => ({
     id, offsetWidth: hidden.has(id) ? 0 : width,
@@ -35,17 +41,30 @@ function makeRail(n, opts = {}) {
   }));
   const shown = () => children.filter(c => !hidden.has(c.id));
   const classes = new Set();
+  let unsnapped = false;
+  const clamp = v => Math.max(0, Math.min(rail.scrollWidth - view, round ? Math.round(v) : v));
+  function settle() {
+    if (!snap || !unsnapped || classes.has('is-gliding')) return;
+    unsnapped = false;
+    const points = shown().map((_, i) => clamp(pad + i * pitch - snapPad));
+    rail._left = points.reduce((best, p) => (Math.abs(p - rail._left) < Math.abs(best - rail._left) ? p : best), points[0]);
+  }
   const rail = {
-    children, clientWidth: view, _left: 0, pad,
+    children, clientWidth: view, clientLeft: 0, _left: 0, pad, settle,
     classList: {
-      add: c => classes.add(c),
-      remove: c => classes.delete(c),
+      add: c => { classes.add(c); if (c === 'is-gliding') unsnapped = false; },
+      remove: c => { if (classes.delete(c) && c === 'is-gliding') unsnapped = true; },
       contains: c => classes.has(c),
     },
     // A flex gap sits between cards only, never after the last one.
     get scrollWidth() { return 2 * pad + Math.max(0, shown().length * pitch - gap); },
-    get scrollLeft() { return this._left; },
-    set scrollLeft(v) { this._left = Math.max(0, Math.min(this.scrollWidth - view, v)); },
+    get scrollLeft() { settle(); return this._left; },
+    set scrollLeft(v) {
+      settle();
+      this._left = clamp(v);
+      if (!classes.has('is-gliding')) unsnapped = true;
+    },
+    getBoundingClientRect() { return {left: 0, right: view}; },
     get firstChild() { return children[0]; },
     appendChild(node) { children.splice(children.indexOf(node), 1); children.push(node); return node; },
     insertBefore(node, ref) {
@@ -104,8 +123,16 @@ function setup(n, wirings = 1, opts = {}) {
       frames = [];
       pending.forEach(fn => fn && fn(clock));
     }
+    rail.settle();                                 // the frame is rendered
   };
-  return {rail, prev, next, flush};
+  // One animation frame `ms` into the glide, which then is still running.
+  const frame = ms => {
+    clock += ms;
+    const pending = frames;
+    frames = [];
+    pending.forEach(fn => fn && fn(clock));
+  };
+  return {rail, prev, next, flush, frame};
 }
 
 // Id of the first card that is at least half on screen.
@@ -486,3 +513,133 @@ for (const dir of [1, -1]) {
     assert.equal(seen.size, total, 'every shown title must come on screen');
   });
 }
+
+// ── Where a click comes to rest, on the real rail geometry ────────────────────
+// The rails above stop on the arithmetic of their own model. In the browser the
+// rail clips at its padding box, snaps to its cards when .is-gliding goes, and
+// holds whole pixels. The side padding and the snap inset are read from
+// pages.css; the card widths are the ones pages.css gives a shelf item (184 px,
+// 240 px from 992 px wide, a Top 10 item adds its rank gutter of 62 or 72 px).
+function cssLength(body, prop) {
+  const m = body.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([\\d.]+)(?:px)?\\s*;`));
+  return m ? Number(m[1]) : null;
+}
+function railCss(selector) {
+  const own = cssRule(selector);
+  const base = cssRule('.shelf-rail');
+  return {
+    pad: sidePadding(own) ?? sidePadding(base),
+    snapPad: cssLength(own, 'scroll-padding-inline') ?? cssLength(base, 'scroll-padding-inline') ?? 0,
+  };
+}
+
+// A card is cut when part of it shows inside the clip box and part does not.
+function cutAtEitherEdge(rail) {
+  return rail.children.filter(c => {
+    const r = c.getBoundingClientRect();
+    const visible = r.right > 0.5 && r.left < rail.clientWidth - 0.5;
+    return visible && (r.left < -0.5 || r.right > rail.clientWidth + 0.5);
+  }).map(c => c.id);
+}
+// A card cut on the leading (left) edge of the rail: what a click must not leave.
+function cutAtLeft(rail) {
+  return rail.children.filter(c => {
+    const r = c.getBoundingClientRect();
+    return r.right > 0.5 && r.left < -0.5;
+  }).map(c => c.id);
+}
+// Left edge of the first card whose start is inside the clip box.
+function leadLeft(rail) {
+  return Math.min(...rail.children.map(c => c.getBoundingClientRect().left).filter(x => x >= -0.5));
+}
+
+test('pages.css: the shelf rail snaps where the arrows stop, with no side inset', () => {
+  for (const selector of ['.shelf-rail', '.th-related .shelf-rail', '.th-episode-rail']) {
+    const {pad, snapPad} = railCss(selector);
+    // The clip box is the padding box: an inset shows a slice of the card
+    // before the leading one after every click.
+    assert.equal(pad, 0, `${selector}: a side padding of ${pad}px leaves a slice of a card at the edge`);
+    assert.equal(snapPad, pad, `${selector}: the snap inset must match where the arrows stop`);
+  }
+});
+
+const HOME_RAILS = [
+  ['home, 240 px cards', {width: 240, view: 1316}, 30],
+  ['home, 184 px cards', {width: 184, view: 830}, 30],
+  ['search row, 240 px cards', {width: 240, view: 1600}, 30],
+  ['Top 10, 312 px items', {width: 312, view: 1316}, 10],
+  ['Top 10, 246 px items', {width: 246, view: 900}, 10],
+];
+for (const [name, geo, n] of HOME_RAILS) {
+  test(`${name}: every click rests with whole cards aligned to the rail edge`, () => {
+    for (const dir of [1, -1]) {
+      const opts = {...geo, ...railCss('.shelf-rail'), snap: true, round: true};
+      const {rail, next, prev: back, flush} = setup(n, 1, opts);
+      const arrow = dir > 0 ? next : back;
+      for (let i = 0; i < 2 * n; i++) {
+        arrow.listeners.click();
+        flush();
+        assert.deepEqual(cutAtLeft(rail), [], `click ${i}: a card is cut at the left edge`);
+        assert.ok(Math.abs(leadLeft(rail) - opts.pad) < 0.5, `click ${i}: the first card starts at ${leadLeft(rail)}`);
+      }
+    }
+  });
+}
+
+// Correlati and episodes size their cards as a fraction of the rail, so a step
+// is fractional while scrollLeft holds whole pixels. Adding the step to the
+// rounded position each click let the error grow until a card showed cut.
+for (const [selector, inner] of [['.th-related .shelf-rail', 1276.4], ['.th-related .shelf-rail', 777.7],
+  ['.th-episode-rail', 1033.3], ['.th-episode-rail', 561.6]]) {
+  for (const snap of [false, true]) {
+    test(`${selector} at ${inner}px (snap ${snap ? 'on' : 'off'}): no drift, never a cut card`, () => {
+      const k = inner >= 1100 ? 6 : inner >= 900 ? 5 : inner >= 680 ? 4 : inner >= 460 ? 3 : 2;
+      const {pad, snapPad} = railCss(selector);
+      const opts = {width: (inner - (k - 1) * 12) / k, gap: 12, pad, snapPad, view: inner + 2 * pad,
+        fit: true, snap, round: true};
+      for (const dir of [1, -1]) {
+        const {rail, next, prev: back, flush} = setup(20, 1, opts);
+        const arrow = dir > 0 ? next : back;
+        for (let i = 0; i < 40; i++) {
+          arrow.listeners.click();
+          flush();
+          assert.deepEqual(cutAtEitherEdge(rail), [], `click ${i}: a card is cut`);
+          assert.equal(wholeOnScreen(rail).length, k, `click ${i}: ${k} cards must be whole on screen`);
+        }
+      }
+    });
+  }
+}
+
+// The rail can be left anywhere by a wheel or a touchpad (proximity snapping
+// lets a position far from a card stand). The next click still comes to rest
+// on a card, not at the same distance off it.
+test('a click from a position left by the wheel rests on a card', () => {
+  for (const dir of [1, -1]) {
+    const opts = {width: 240, view: 1316, ...railCss('.shelf-rail'), round: true};
+    const {rail, next, prev: back, flush} = setup(30, 1, opts);
+    rail.scrollLeft = 1000;                        // 1000 = 3 * 252 + 244: off any card
+    (dir > 0 ? next : back).listeners.click();
+    flush();
+    assert.deepEqual(cutAtLeft(rail), [], 'a card is cut at the left edge');
+    assert.ok(Math.abs(leadLeft(rail) - opts.pad) < 0.5, `the first card starts at ${leadLeft(rail)}`);
+  }
+});
+
+// A second click during a glide must not let the browser snap the rail: the
+// snap switched back on for a moment between the two glides, and reading the
+// position there made the cards jump to the nearest snap point mid-way.
+test('a click during a glide does not let the rail snap mid-way', () => {
+  const opts = {width: 240, view: 1316, ...railCss('.shelf-rail'), snap: true};
+  const {rail, next, flush, frame} = setup(30, 1, opts);
+  next.listeners.click();
+  frame(0);
+  frame(170);                                      // a third of the glide
+  const before = new Map(rail.children.map(c => [c.id, c.getBoundingClientRect().left]));
+  next.listeners.click();
+  for (const card of rail.children) {
+    assert.equal(card.getBoundingClientRect().left, before.get(card.id), `card ${card.id} jumped`);
+  }
+  flush();
+  assert.deepEqual(cutAtLeft(rail), [], 'a card is cut at the left edge');
+});

@@ -131,8 +131,10 @@ test('layout keeps artwork contained and reserves rail snap/hover space', () => 
   const rule = selector => css.slice(css.indexOf(selector)).split('}')[0];
   assert.match(rule('.poster-wrap img {'), /position: absolute/);
   assert.match(rule('.poster-wrap img {'), /object-fit: contain/);
-  assert.match(rule('.shelf-rail {'), /scroll-padding-inline: 28px/);
-  assert.match(rule('.shelf-rail {'), /padding: 32px 28px 20px/);
+  // No side inset: the rail clips at its padding box, and an inset showed a
+  // slice of the previous card after every arrow click (test_shelf_arrows_wrap).
+  assert.match(rule('.shelf-rail {'), /scroll-padding-inline: 0;/);
+  assert.match(rule('.shelf-rail {'), /padding: 32px 0 20px/);
   assert.match(rule('.shelf-rail-wrap {'), /margin-inline: 0/);
   assert.doesNotMatch(css, /\.th-related \.shelf-rail\s*\{[^}]*padding-left: 0/);
 });
