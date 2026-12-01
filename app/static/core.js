@@ -282,8 +282,12 @@ function imageUrl(name) {
 // which is why it must not be hardcoded anywhere.
 function posterUrl(item) {
   const p = item && item.poster;
-  if (!p) return '';
-  return p.startsWith('http') ? p : imageUrl(p);
+  if (!p || typeof p !== 'string') return '';
+  if (/^https?:\/\//i.test(p)) return p;
+  // An anime value that is not absolute is not a StreamingCommunity file name:
+  // /api/image would ask the wrong site for it.
+  if (item.type === 'anime' || item.source === 'animeunity') return '';
+  return imageUrl(p);
 }
 
 

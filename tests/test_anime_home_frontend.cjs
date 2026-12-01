@@ -36,14 +36,14 @@ test('AnimeUnity cards use available wide artwork and retain full escaped titles
   const app = create();
   app.context.renderResultCards([{
     id: 1, name: 'A long anime title <special>', type: 'anime', media_type: 'Movie',
-    poster: 'https://images.test/poster.jpg', backdrop: '/images/banner.jpg',
+    poster: 'https://images.test/poster.jpg', backdrop: 'https://images.test/banner.jpg',
   }], app.host, 7, 'shelf-item');
   const card = app.host.children[0];
   assert.equal(card.dataset.idx, '7');
   assert.equal(card.className, 'shelf-item');
   assert.match(card.innerHTML, /poster-wrap has-backdrop/);
-  assert.match(card.innerHTML, /src="\/images\/banner.jpg"/);
-  assert.doesNotMatch(card.innerHTML, /poster-backdrop|\/api\/image\/\/images/);
+  assert.match(card.innerHTML, /src="https:\/\/images.test\/banner.jpg"/);
+  assert.doesNotMatch(card.innerHTML, /poster-backdrop|\/api\/image/);
   assert.match(card.innerHTML, /A long anime title &lt;special>/);
   assert.match(card.innerHTML, /catalog.movie/);
 });

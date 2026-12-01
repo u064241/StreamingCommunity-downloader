@@ -196,6 +196,18 @@ function _setMoreVisible(on) {
   if (wrap) wrap.style.display = on ? '' : 'none';
 }
 
+// The URL a card can load for one artwork value. Absolute URLs are used as
+// they are. AnimeUnity sends only absolute URLs (img.animeunity.cx), so an
+// anime value that is not absolute is unusable: /api/image would ask the
+// StreamingCommunity host for it and a root-relative path would hit the panel.
+// Other sources keep their bare file names (/api/image) and local paths.
+function cardArtworkUrl(value, item) {
+  if (!value || typeof value !== 'string') return '';
+  if (/^https?:\/\//i.test(value) || value.startsWith('//')) return value;
+  if (item && (item.type === 'anime' || item.source === 'animeunity')) return '';
+  return value.startsWith('/') ? value : imageUrl(value);
+}
+
 // Cards are rendered from a base index rather than from the array, so a page
 // appended later indexes into the same flat _searchResults and card n keeps
 // pointing at title n forever.
@@ -219,10 +231,13 @@ function renderResultCards(items, container, baseIndex,
     // poster inside a 16:9 frame is forced through object-fit:cover and loses
     // too much artwork; the poster remains the fallback for sources without a
     // backdrop (and for the compact result views).
-    const artwork = item.backdrop || item.poster;
-    const posterUrl = artwork
-      ? (artwork.startsWith('http') || artwork.startsWith('/') ? artwork : imageUrl(artwork))
-      : '';
+    const backdropUrl = cardArtworkUrl(item.backdrop, item);
+    const mainPosterUrl = cardArtworkUrl(item.poster, item);
+    const hasBackdrop = !!backdropUrl;
+    const posterUrl = backdropUrl || mainPosterUrl;
+    // A backdrop that fails to load gives way to the poster (posterError).
+    const fallbackAttr = hasBackdrop && mainPosterUrl && mainPosterUrl !== backdropUrl
+      ? ` data-fallback="${escapeHtml(mainPosterUrl)}"` : '';
     const card = document.createElement('div');
     card.className = ranked ? `${wrapperClass} shelf-item-ranked` : wrapperClass;
     card.dataset.idx = String(idx);
@@ -230,7 +245,7 @@ function renderResultCards(items, container, baseIndex,
       ? `<span class="rank-number" aria-hidden="true">${escapeHtml(String(i + 1))}</span>`
       : '';
     const posterHtml = posterUrl
-      ? `${!item.backdrop ? `<img class="poster-backdrop" src="${escapeHtml(posterUrl)}" alt="" aria-hidden="true" loading="lazy" onerror="this.remove()">` : ''}<img class="poster-main" src="${escapeHtml(posterUrl)}" alt="" loading="lazy" onerror="posterError(this)">`
+      ? `${!hasBackdrop ? `<img class="poster-backdrop" src="${escapeHtml(posterUrl)}" alt="" aria-hidden="true" loading="lazy" onerror="this.remove()">` : ''}<img class="poster-main" src="${escapeHtml(posterUrl)}"${fallbackAttr} alt="" loading="lazy" onerror="posterError(this)">`
       : '';
     // Movie cards carry no status ribbon: a movie can be requested again
     // freely (denied/failed/cancelled never block it), so a "richiesto" chip
@@ -261,7 +276,7 @@ function renderResultCards(items, container, baseIndex,
     card.innerHTML = `${rankHtml}
       <div class="result-card" ${options?.action ? `data-action="${escapeHtml(options.action)}"` : 'data-action="search:open"'} data-idx="${idx}"
            role="button" tabindex="0" aria-label="Apri ${escapeHtml(item.name)}">
-        <div class="poster-wrap ${item.backdrop ? 'has-backdrop' : 'poster-fallback'}">
+        <div class="poster-wrap ${hasBackdrop ? 'has-backdrop' : 'poster-fallback'}">
           ${posterHtml}
           <div class="poster-noimg" style="${posterUrl?'display:none':''}">&#127916;</div>
           <div class="poster-overlay"></div>
@@ -293,6 +308,14 @@ function renderResultCards(items, container, baseIndex,
 function posterError(image) {
   if (!image) return;
   const wrap = image.closest('.poster-wrap');
+  const fallback = image.dataset && image.dataset.fallback;
+  if (fallback) {
+    delete image.dataset.fallback;
+    wrap?.classList.remove('has-backdrop');
+    wrap?.classList.add('poster-fallback');
+    image.src = fallback;
+    return;
+  }
   image.remove();
   wrap?.querySelector('.poster-backdrop')?.remove();
   const placeholder = wrap?.querySelector('.poster-noimg');

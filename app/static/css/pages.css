@@ -1767,7 +1767,18 @@ html[data-theme="graphite"] .btn-ghost-primary {
   box-shadow: 0 2px 10px rgba(0,0,0,.32) !important;
 }
 html[data-theme="graphite"] .btn-primary:hover,
-html[data-theme="graphite"] .btn-ghost-primary:hover { background: #6e7b89 !important; }
+html[data-theme="graphite"] .btn-ghost-primary:hover { background: #4a535e !important; }
+/* Grafite: l'accento chiaro (#d2d8e2) con testo bianco scende a 1.4:1. Le
+   superfici piene che negli altri temi usano var(--accent) qui prendono la
+   grafite scura del primario (bianco 6.1:1). Successo e avviso tornano alle
+   superfici piene di base.css (5.8:1 e 8.5:1). */
+html[data-theme="graphite"] aside.navbar .nav-link.active { background: #58636f !important; box-shadow: 0 3px 12px rgba(0,0,0,.32); }
+html[data-theme="graphite"] .sc-searchbar .sc-search-btn,
+html[data-theme="graphite"] .th-season-pill.active,
+html[data-theme="graphite"] .notif-badge,
+html[data-theme="graphite"] .page-scroll button:hover:not(:disabled) { background: #58636f; }
+html[data-theme="graphite"] .btn-success { background: #16734e !important; border-color: #5ad09b !important; }
+html[data-theme="graphite"] .btn-warning { background: #e1ad3c !important; border-color: #f4d27a !important; }
 html[data-theme="blue"] .source-btn, html[data-theme="blue"] .queue-filter { background:#174b70; }
 html[data-theme="graphite"] .source-btn, html[data-theme="graphite"] .queue-filter { background:#3a414b; }
 html[data-theme="contrast"] .source-btn, html[data-theme="contrast"] .queue-filter { background:#252525; border-color:#aaa; }
