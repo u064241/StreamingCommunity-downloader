@@ -734,7 +734,10 @@ function _tpRenderEpisodes() {
     // still that failed and false of AnimeUnity, whose episode records carry
     // no image field at all - there, reserving the slot just draws the same
     // empty box down the whole list.
-    const episodeImage = ep.still || ep.image || ep.imageurl || ep.thumbnail || ep.image_url || null;
+    // AnimeUnity episodes carry no picture at all: the series' wide artwork
+    // (the one behind the title's hero) stands in, the same on every episode.
+    const seriesArt = _tp.type === 'anime' ? (_tp.meta?.backdrop || null) : null;
+    const episodeImage = ep.still || ep.image || ep.imageurl || ep.thumbnail || ep.image_url || seriesArt || null;
     const still = episodeImage
       ? thumbHtml(episodeImage, 'th-ep-still')
       : `<div class="th-ep-still th-ep-placeholder" aria-hidden="true"><i class="ti ti-player-play-filled"></i></div>`;
