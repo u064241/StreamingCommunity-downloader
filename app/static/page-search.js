@@ -249,10 +249,17 @@ function _cardButtonHtml(attrs, cls, icon, label, extra = '') {
 // archive), whose indices are not into _searchResults.
 // options.ranked: the source's "Top 10 di oggi" shelf. Each card carries its
 // position as a large outlined number behind the artwork, as on the original.
+// options.portrait: a vertical 2:3 poster instead of the 16:9 backdrop (the
+// backdrop is kept for the hover preview). options.bare: no title or badges
+// under the card, as on the source's rows; the hover preview shows them.
+// options.label: an i18n key shown as a strip at the foot of the artwork.
 function renderResultCards(items, container, baseIndex,
                            wrapperClass = 'col-6 col-sm-4 col-md-3 col-lg-2',
                            options = {}) {
   const ranked = !!(options && options.ranked);
+  const portrait = !!(options && options.portrait);
+  const bare = !!(options && options.bare);
+  const label = (options && options.label) || '';
   items.forEach((item, i) => {
     // Old search snapshots may predate server-side availability checks.
     const idx = Number.isInteger(item._searchIndex) ? item._searchIndex : baseIndex + i;
@@ -266,19 +273,25 @@ function renderResultCards(items, container, baseIndex,
     // backdrop (and for the compact result views).
     const backdropUrl = cardArtworkUrl(item.backdrop, item);
     const mainPosterUrl = cardArtworkUrl(item.poster, item);
-    const hasBackdrop = !!backdropUrl;
-    const posterUrl = backdropUrl || mainPosterUrl;
-    // A backdrop that fails to load gives way to the poster (posterError).
-    const fallbackAttr = hasBackdrop && mainPosterUrl && mainPosterUrl !== backdropUrl
-      ? ` data-fallback="${escapeHtml(mainPosterUrl)}"` : '';
+    // fillUrl is the artwork that fills the frame (cover): the backdrop in a
+    // 16:9 card, the vertical poster in a portrait one.
+    const fillUrl = portrait ? mainPosterUrl : backdropUrl;
+    const otherUrl = portrait ? backdropUrl : mainPosterUrl;
+    const hasBackdrop = !!fillUrl;
+    const posterUrl = fillUrl || otherUrl;
+    // An artwork that fails to load gives way to the other one (posterError).
+    const fallbackAttr = hasBackdrop && otherUrl && otherUrl !== fillUrl
+      ? ` data-fallback="${escapeHtml(otherUrl)}"` : '';
+    const wideAttr = portrait && backdropUrl ? ` data-wide="${escapeHtml(backdropUrl)}"` : '';
     const card = document.createElement('div');
-    card.className = ranked ? `${wrapperClass} shelf-item-ranked` : wrapperClass;
+    card.className = [wrapperClass, ranked && 'shelf-item-ranked', portrait && 'shelf-item-portrait']
+      .filter(Boolean).join(' ');
     card.dataset.idx = String(idx);
     const rankHtml = ranked
       ? `<span class="rank-number" aria-hidden="true">${escapeHtml(String(i + 1))}</span>`
       : '';
     const posterHtml = posterUrl
-      ? `${!hasBackdrop ? `<img class="poster-backdrop" src="${escapeHtml(posterUrl)}" alt="" aria-hidden="true" loading="lazy" onerror="this.remove()">` : ''}<img class="poster-main" src="${escapeHtml(posterUrl)}"${fallbackAttr} alt="" loading="lazy" onerror="posterError(this)">`
+      ? `${!hasBackdrop ? `<img class="poster-backdrop" src="${escapeHtml(posterUrl)}" alt="" aria-hidden="true" loading="lazy" onerror="this.remove()">` : ''}<img class="poster-main" src="${escapeHtml(posterUrl)}"${fallbackAttr}${wideAttr} alt="" loading="lazy" onerror="posterError(this)">`
       : '';
     // Movie cards carry no status ribbon: a movie can be requested again
     // freely (denied/failed/cancelled never block it), so a "richiesto" chip
@@ -299,15 +312,16 @@ function renderResultCards(items, container, baseIndex,
     card.innerHTML = `${rankHtml}
       <div class="result-card" ${options?.action ? `data-action="${escapeHtml(options.action)}"` : 'data-action="search:open"'} data-idx="${idx}"
            role="button" tabindex="0" aria-label="Apri ${escapeHtml(item.name)}">
-        <div class="poster-wrap ${hasBackdrop ? 'has-backdrop' : 'poster-fallback'}">
+        <div class="poster-wrap ${portrait ? 'is-portrait ' : ''}${hasBackdrop ? 'has-backdrop' : 'poster-fallback'}${label ? ' has-label' : ''}">
           ${posterHtml}
           <div class="poster-noimg" style="${posterUrl?'display:none':''}">&#127916;</div>
           <div class="poster-overlay"></div>
+          ${label ? `<div class="poster-label">${searchLabel(label)}</div>` : ''}
           ${ribbonHtml}
           <div class="poster-play"><i class="ti ti-player-play-filled" style="font-size:16px"></i></div>
           ${watchHtml}${downloadHtml}
         </div>
-        <div class="card-meta">
+        ${bare ? '' : `<div class="card-meta">
           <div class="card-title-text" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
           <div class="card-badges">
             <span class="badge ${kind.cls}">${searchLabel(KIND_BADGES[String(item.media_type || item.type || '').toLowerCase()]?.label, kind.label)}</span>
@@ -316,7 +330,7 @@ function renderResultCards(items, container, baseIndex,
             ${score?`<span class="badge bg-yellow-lt">★ ${score}</span>`:''}
             ${year?`<span style="font-size:10px;color:var(--text-muted)">${year}</span>`:''}
           </div>
-        </div>
+        </div>`}
       </div>`;
     container.appendChild(card);
     // Do not hydrate every card during render: that creates a burst of
@@ -451,8 +465,11 @@ function _cardPreviewMarkup(card) {
   if (!item) return '';
   const holder = card.closest?.('.shelf-item');
   const source = holder?.dataset?.source || item.source || currentSource;
-  const art = card.querySelector?.('.poster-main')?.getAttribute('src') || '';
-  const cover = !!card.querySelector?.('.poster-wrap.has-backdrop');
+  // A portrait card keeps its landscape backdrop for the 16:9 panel.
+  const image = card.querySelector?.('.poster-main');
+  const wide = image?.getAttribute('data-wide') || '';
+  const art = wide || image?.getAttribute('src') || '';
+  const cover = !!wide || !!card.querySelector?.('.poster-wrap.has-backdrop');
   const facts = _cardPreviewFacts(item);
   const off = ' tabindex="-1"';
   const buttons =
@@ -526,7 +543,10 @@ function _placeCardPreview(el, card) {
   const cardWidth = card.offsetWidth;
   const cardLeft = holderBox.right - cardWidth;
   const artHeight = card.querySelector('.poster-wrap')?.offsetHeight || cardWidth * 9 / 16;
-  const width = Math.min(Math.round(cardWidth * CARD_PREVIEW_GROWTH), Math.floor(railBox.width));
+  // A portrait card is narrower than it is tall: its height is the 16:9
+  // card width, so the panel keeps the size it has on the other rails.
+  const width = Math.min(Math.round(Math.max(cardWidth, artHeight) * CARD_PREVIEW_GROWTH),
+    Math.floor(railBox.width));
   const left = Math.max(railBox.left, Math.min(railBox.right - width,
     cardLeft + cardWidth / 2 - width / 2));
   el.style.width = `${width}px`;
@@ -862,6 +882,12 @@ function _isTop10Shelf(shelf) {
   return !!shelf && (shelf.key === 'top10' || shelf.title === 'Top 10 di oggi');
 }
 
+// StreamingCommunity's "recently added" shelf: vertical posters with a label.
+function _isLatestShelf(shelf) {
+  return !!shelf && (shelf.source || currentSource) === 'streamingcommunity'
+    && (shelf.key === 'latest' || shelf.title === 'Aggiunti di recente');
+}
+
 function _shelfTitleMarkup(shelf) {
   return catalogLabelMarkup(shelf.title);
 }
@@ -903,8 +929,13 @@ function renderShelves() {
     }
     const ranked = _isTop10Shelf(shelf);
     if (ranked) section.className = 'shelf shelf-ranked';
+    const latest = !ranked && _isLatestShelf(shelf);
     renderResultCards(shelf.items, section.querySelector('.shelf-rail'),
-                      _searchResults.length, 'shelf-item', {ranked, source: shelf.source || currentSource});
+                      _searchResults.length, 'shelf-item', {
+                        ranked, bare: true, portrait: ranked || latest,
+                        label: latest ? 'catalog.recentlyAdded' : '',
+                        source: shelf.source || currentSource,
+                      });
     _searchResults = _searchResults.concat(shelf.items);
     shelf.items.forEach(i => { if (i.type !== 'movie') ribbonIds.push(String(i.id)); });
     host.appendChild(section);
@@ -1423,7 +1454,8 @@ async function loadHomeSections() {
       `<i class="ti ti-chevron-left"></i></button>` +
       `<div class="shelf-rail"></div><button class="shelf-arrow shelf-arrow-next" hidden data-i18n-aria-label="catalog.next" aria-label="${t('catalog.next')}">` +
       `<i class="ti ti-chevron-right"></i></button></div>`;
-    renderResultCards(data.items.slice(0, 30), section.querySelector('.shelf-rail'), _searchResults.length, 'shelf-item');
+    renderResultCards(data.items.slice(0, 30), section.querySelector('.shelf-rail'), _searchResults.length,
+                      'shelf-item', {bare: true});
     _searchResults.push(...data.items.slice(0, 30));
     if (!data.items.length) section.insertAdjacentHTML('beforeend', `<p class="text-muted">${searchLabel('catalog.empty')}</p>`);
     document.getElementById('home-extra-rows').appendChild(section);

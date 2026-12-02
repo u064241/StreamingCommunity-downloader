@@ -330,6 +330,7 @@
     "catalog.next": {it: "Titoli successivi", en: "Next titles"},
     "catalog.trending": {it: "Di tendenza", en: "Trending"},
     "catalog.latest": {it: "Aggiunti di recente", en: "Recently added"},
+    "catalog.recentlyAdded": {it: "Aggiunto di recente", en: "Recently added"},
     "catalog.top10": {it: "Top 10 di oggi", en: "Today's top 10"},
     "catalog.latestEpisodes": {it: "Ultimi episodi", en: "Latest episodes"},
     "catalog.featured": {it: "In evidenza", en: "Featured"},

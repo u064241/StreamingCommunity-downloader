@@ -37,9 +37,18 @@ test('rail cards are wider than before (desktop >= 230 px, small screens >= 180 
   assert.ok(wide >= 230, `desktop ${wide}`);
 });
 
-test('the Top 10 card keeps the width of the other rail cards', () => {
-  const base = rule('.shelf-item').match(/width:\s*(\d+)px/)[1];
-  const wide = rule('.shelf-item', desktop).match(/width:\s*(\d+)px/)[1];
-  assert.match(rule('.shelf-item.shelf-item-ranked'), new RegExp(`width: calc\\(${base}px \\+ var\\(--rank-gutter\\)\\)`));
-  assert.match(css.slice(desktop), new RegExp(`width: calc\\(${wide}px \\+ var\\(--rank-gutter\\)\\)`));
+// Top 10 and "Aggiunti di recente" show a vertical 2:3 poster (2026-12-02).
+// Kept at the 16:9 card width it would stand 1.5x that width (276/360 px) and
+// make its row far taller than the others; it is two thirds as wide instead,
+// so the poster is exactly as tall as the 16:9 card is wide.
+test('the vertical poster stands as tall as the 16:9 card is wide', () => {
+  const sizes = from => {
+    const body = rule('.shelf-item', from);
+    return {card: Number(body.match(/width:\s*(\d+)px/)[1]),
+            poster: Number(body.match(/--shelf-poster-w:\s*(\d+)px/)[1])};
+  };
+  for (const {card, poster} of [sizes(0), sizes(desktop)]) {
+    assert.ok(Math.abs(poster * 1.5 - card) <= 3, `poster ${poster}px for card ${card}px`);
+  }
+  assert.match(rule('.shelf-item.shelf-item-ranked'), /width: calc\(var\(--shelf-poster-w\) \+ var\(--rank-gutter\)\)/);
 });

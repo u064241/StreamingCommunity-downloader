@@ -161,6 +161,29 @@ test('(b) the preview holds only payload fields and opens without any request', 
   assert.equal(card.isConnected, true);
 });
 
+// A portrait card (Top 10, "Aggiunti di recente": 160 x 240 px poster) opens
+// the same size of panel as a 16:9 card, on its landscape backdrop.
+test('(b) a portrait card opens a full-size preview on its backdrop', () => {
+  const app = create();
+  app.context.list = [series];
+  app.run('_searchResults = list');
+  const {card, event} = fakeCard(0);
+  card.offsetWidth = 160;
+  const image = {getAttribute: name => ({src: '/api/image/poster.jpg?g=0',
+    'data-wide': '/api/image/backdrop.jpg?g=0'}[name] ?? null)};
+  card.querySelector = selector => ({
+    '.poster-main': image, '.poster-wrap.has-backdrop': {}, '.poster-wrap': {offsetHeight: 240},
+  }[selector] || null);
+  app.context.ev = event;
+  app.run('_onCardPreviewOver(ev)');
+  app.flush();
+  const panel = app.run('_cardPreviewEl');
+  assert.equal(parseFloat(panel.style.width), 360, 'as wide as on a 240 px card');
+  assert.match(panel.innerHTML, /class="cp-art is-cover"><img src="\/api\/image\/backdrop\.jpg\?g=0"/);
+  const left = parseFloat(panel.style.left);
+  assert.ok(left >= 52 && left + 360 <= 948, `left ${left}`);
+});
+
 test('(b) a film preview carries the card download and payload genres when present', () => {
   const app = create();
   app.context.list = [movie, {...series, id: 8, source: 'animeunity', type: 'anime',

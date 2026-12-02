@@ -69,7 +69,10 @@ for (const name of ['_wireShelfArrows', '_unwireShelfArrows', 'applyClientFilter
 
 const cardsOf = list => list.map(card => {
   const html = card.innerHTML;
-  const name = (html.match(/class="card-title-text" title="([^"]*)"/) || [])[1];
+  // Start page cards carry no title under the artwork (2026-12-02): their name
+  // is the card's accessible name, "Apri <title>".
+  const name = (html.match(/class="card-title-text" title="([^"]*)"/)
+             || html.match(/aria-label="Apri ([^"]*)"/) || [])[1];
   const button = html.match(/<button type="button" class="card-watch" data-action="([^"]+)"(?: data-url="([^"]*)")?/);
   return {name, action: button && button[1], url: button && button[2] != null ? unescape(button[2]) : null};
 });

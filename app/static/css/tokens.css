@@ -44,6 +44,9 @@
          readable AS text on a dark surface (4.7:1); this one is tuned to
          carry white text ON it (4.6:1), which the lighter red fails at 3.9. */
       --danger-solid:  #E02A42;
+      /* The "Aggiunto di recente" strip on a poster. Not a failure colour:
+         its own red, dark enough to carry white text (5.4:1) on any theme. */
+      --label-new:     #D3121F;
 
       /* Status and category colours. --blue is lighter and less saturated
          than --accent so a "Film" badge cannot be mistaken for a button. */

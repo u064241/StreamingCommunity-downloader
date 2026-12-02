@@ -257,14 +257,49 @@
        its own width. Everything inside the card reuses unchanged. */
     /* Wider than the old 166/190 px: on the source a row holds fewer, larger
        landscape cards (about five to six on a desktop screen). */
+    /* --shelf-poster-w: the width of a vertical 2:3 poster (Top 10, "Aggiunti
+       di recente"). Two thirds of the 16:9 card, so the poster stands as tall
+       as the 16:9 card is wide (184 / 240 px): a full-width 2:3 poster would
+       make its row 276 / 360 px tall. */
     .shelf-item {
+      --shelf-poster-w: 124px;
       flex: 0 0 184px;
       width: 184px;
       scroll-snap-align: start;
     }
     @media (min-width: 992px) {
-      .shelf-item { flex-basis: 240px; width: 240px; }
+      .shelf-item { --shelf-poster-w: 160px; flex-basis: 240px; width: 240px; }
     }
+    .shelf-item.shelf-item-portrait {
+      flex-basis: var(--shelf-poster-w);
+      width: var(--shelf-poster-w);
+    }
+    .shelf-item .poster-wrap.is-portrait { aspect-ratio: 2 / 3; }
+    /* Nothing under a start page card (options.bare): the artwork is the card. */
+    .shelf-item .result-card > .poster-wrap:last-child { border-radius: var(--radius); }
+
+    /* "Aggiunto di recente": a red strip across the foot of the poster, as on
+       the source. Fixed red and white text on every theme (--label-new). The
+       card's Guarda/Scarica buttons move above it. */
+    .poster-label {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1;
+      padding: 4px 8px;
+      background: var(--label-new);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+    .poster-wrap.has-label .card-watch,
+    .poster-wrap.has-label .card-download { bottom: 32px; }
 
     /* "Top 10 di oggi": as on the source, each title stands in front of its
        rank, a large outlined numeral. The item grows by a left gutter that
@@ -273,14 +308,14 @@
     /* The numeral is outline only (transparent fill, stroke from the theme's
        muted text, so it reads on Scuro, Blu, Grafite and Contrasto alike) and
        stands as tall as the artwork, its foot on the artwork's lower edge:
-       --rank-art-h is the 16:9 artwork height of the card width. */
+       --rank-art-h is the height of the vertical 2:3 poster. */
     .shelf-item.shelf-item-ranked {
-      --rank-gutter: 62px;
-      --rank-art-h: calc(184px * 9 / 16);
+      --rank-gutter: 84px;
+      --rank-art-h: calc(var(--shelf-poster-w) * 3 / 2);
       --rank-stroke: color-mix(in srgb, var(--text-muted) 72%, transparent);
       position: relative;
-      flex-basis: calc(184px + var(--rank-gutter));
-      width: calc(184px + var(--rank-gutter));
+      flex-basis: calc(var(--shelf-poster-w) + var(--rank-gutter));
+      width: calc(var(--shelf-poster-w) + var(--rank-gutter));
       padding-left: var(--rank-gutter);
     }
     .shelf-item-ranked .rank-number {
@@ -308,15 +343,10 @@
       z-index: 1;
     }
     @media (min-width: 992px) {
-      .shelf-item.shelf-item-ranked {
-        --rank-gutter: 72px;
-        --rank-art-h: calc(240px * 9 / 16);
-        flex-basis: calc(240px + var(--rank-gutter));
-        width: calc(240px + var(--rank-gutter));
-      }
+      .shelf-item.shelf-item-ranked { --rank-gutter: 108px; }
     }
     @media (max-width: 575.98px) {
-      .shelf-item.shelf-item-ranked { --rank-gutter: 48px; }
+      .shelf-item.shelf-item-ranked { --rank-gutter: 64px; }
       .shelf-item-ranked .rank-number { -webkit-text-stroke-width: 2px; }
     }
 
@@ -430,7 +460,7 @@
       background: var(--bg-surface) !important;
       border: 1px solid var(--border) !important;
       overflow: hidden !important;
-      transition: transform .22s cubic-bezier(.34,1.56,.64,1), box-shadow .22s, border-color .22s !important;
+      transition: transform .2s cubic-bezier(.22,.61,.36,1), box-shadow .2s, border-color .2s !important;
       display: flex;
       flex-direction: column;
     }
