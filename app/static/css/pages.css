@@ -261,8 +261,12 @@
        di recente"). Two thirds of the 16:9 card, so the poster stands as tall
        as the 16:9 card is wide (184 / 240 px): a full-width 2:3 poster would
        make its row 276 / 360 px tall. */
+    /* --shelf-latest-w: the narrower poster of "Aggiunti di recente" only
+       (.shelf-latest, page-search.js renderShelves): 65% of the Top 10 poster
+       (81 / 104 px), so more cards fit on screen. Change the factor here. */
     .shelf-item {
       --shelf-poster-w: 124px;
+      --shelf-latest-w: calc(var(--shelf-poster-w) * .65);
       flex: 0 0 184px;
       width: 184px;
       scroll-snap-align: start;
@@ -273,6 +277,10 @@
     .shelf-item.shelf-item-portrait {
       flex-basis: var(--shelf-poster-w);
       width: var(--shelf-poster-w);
+    }
+    .shelf-latest .shelf-item.shelf-item-portrait {
+      flex-basis: var(--shelf-latest-w);
+      width: var(--shelf-latest-w);
     }
     .shelf-item .poster-wrap.is-portrait { aspect-ratio: 2 / 3; }
     /* Nothing under a start page card (options.bare): the artwork is the card. */
@@ -300,6 +308,14 @@
     }
     .poster-wrap.has-label .card-watch,
     .poster-wrap.has-label .card-download { bottom: 32px; }
+    /* On the narrower "Aggiunti di recente" poster the label may take two
+       short lines rather than lose its end to an ellipsis. */
+    .shelf-latest .poster-label {
+      padding: 3px 5px;
+      font-size: 11px;
+      line-height: 1.2;
+      white-space: normal;
+    }
 
     /* "Top 10 di oggi": as on the source, each title stands in front of its
        rank, a large outlined numeral. The item grows by a left gutter that
@@ -460,21 +476,35 @@
       background: var(--bg-surface) !important;
       border: 1px solid var(--border) !important;
       overflow: hidden !important;
-      transition: transform .2s cubic-bezier(.22,.61,.36,1), box-shadow .2s, border-color .2s !important;
+      transition: transform .18s cubic-bezier(.22,.61,.36,1), box-shadow .18s, border-color .18s !important;
       display: flex;
       flex-direction: column;
+      /* Origin and positioning are set before the hover, not by it: changing
+         them on :hover re-laid the card out on the frame the zoom should start,
+         and on leaving the shrinking card jumped back to the default origin. */
+      position: relative;
+      transform-origin: center 18%;
+    }
+    /* A rail card at a visible edge grows inward, so the zoom stays inside the
+       rail. The class is set by page-search.js (_wireShelfArrows, markEdges)
+       after a scroll or resize, never on hover. A grid card keeps the centre. */
+    .result-card.zoom-from-left { transform-origin: left 18%; }
+    .result-card.zoom-from-right { transform-origin: right 18%; }
+    /* The row under the pointer gets its card layers ready before a card is
+       hovered, so the first zoom frame does not wait for one. Rails only (at
+       most 30 cards); a catalogue grid holds hundreds. */
+    @media (hover: hover) and (pointer: fine) {
+      .shelf-rail:hover .result-card { will-change: transform; }
     }
 
     /* A contained zoom, as on the source: 1.24 doubled the card's area and
-       spilled over its neighbours. page-search.js (_onCardPointerOver) keeps
-       an edge card inside its rail by half of this growth. */
+       spilled over its neighbours. One rule for the start page rails and the
+       catalogue grid ("Sfoglia tutti", #search-results). */
     .result-card:hover {
       transform: translateY(-6px) scale(1.12) !important;
       box-shadow: 0 28px 68px rgba(0,0,0,.68), 0 0 0 1px rgba(93,145,255,.24) !important;
       border-color: var(--border-strong) !important;
-      position: relative;
       z-index: 5;
-      transform-origin: center 18%;
     }
 
     .result-card:focus-visible {
@@ -487,9 +517,10 @@
 
     /* A hovered shelf card becomes the same visual focus as the original
        catalogue: wider artwork with a connected dark caption panel. */
+    /* Background only: a padding change here re-laid out the whole grid row
+       on every hover in the catalogue, where cards keep their caption. */
     .result-card:hover .card-meta {
       background: linear-gradient(180deg, var(--bg-surface) 0%, #0b0e16 100%);
-      padding-top: 11px;
     }
 
     .poster-wrap {

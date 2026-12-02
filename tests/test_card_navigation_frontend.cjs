@@ -104,20 +104,23 @@ test('AnimeUnity uses its wide artwork and falls back to a complete poster', () 
   assert.match(cards[1].innerHTML, /poster-main[^>]*src="https:\/\/img.test\/poster"/);
 });
 
+// 2026-12-02: the edge origin is no longer measured on hover (that layout read
+// delayed the zoom). The rail marks its edge cards with zoom-from-left/right
+// after a scroll or resize (_wireShelfArrows, markEdges), including after
+// horizontal scrolling: tests/test_card_zoom_latest_frontend.cjs. The hover
+// itself must leave the card's style alone.
 test('hover enlarges edge cards inward, including after horizontal scrolling', () => {
   const app = create();
-  const rail = {getBoundingClientRect: () => ({left: 100, right: 900})};
+  const rail = {getBoundingClientRect: () => { throw new Error('layout read on hover'); }};
   const card = {
     dataset: {}, style: {}, offsetWidth: 190, contains: () => false,
     closest: selector => selector === '.shelf-rail' ? rail : null,
+    getBoundingClientRect: () => { throw new Error('layout read on hover'); },
   };
-  for (const [left, right, expected] of [
-    [105,295,'left 18%'], [705,895,'right 18%'], [400,590,'center 18%'],
-  ]) {
-    card.getBoundingClientRect = () => ({left, right});
-    app.events.pointerover({target: {closest: () => card}, relatedTarget: null});
-    assert.equal(card.style.transformOrigin, expected);
-  }
+  app.events.pointerover({target: {closest: () => card}, relatedTarget: null});
+  assert.deepEqual(card.style, {});
+  const js = fs.readFileSync('app/static/page-search.js', 'utf8');
+  assert.match(js, /classList\.toggle\('zoom-from-left', fromLeft\)/);
 });
 
 test('wide AnimeUnity backdrops fill the 16:9 artwork frame', () => {

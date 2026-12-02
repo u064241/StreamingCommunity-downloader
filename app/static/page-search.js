@@ -220,6 +220,8 @@ function cardArtworkUrl(value, item) {
 // RaiPlay: Guarda opens the title's public page on www.raiplay.it, the
 // address the catalogue already gave (page_url). Nothing else is resolved.
 function _cardWatchAttrs(item, source) {
+  // "In arrivo" titles have nothing to play yet.
+  if (item.coming_soon) return null;
   if (source === 'streamingcommunity' && item.id != null) {
     return {action: 'search:watch', 'title-id': String(item.id)};
   }
@@ -230,7 +232,7 @@ function _cardWatchAttrs(item, source) {
 // Download from the card is for films only: a series or anime needs its
 // seasons and episodes, which the title page chooses. idx finds the item.
 function _cardDownloadAttrs(item, idx, source) {
-  return (source === 'streamingcommunity' && item.id != null && item.type === 'movie')
+  return (!item.coming_soon && source === 'streamingcommunity' && item.id != null && item.type === 'movie')
     ? {action: 'search:download', idx: String(idx)} : null;
 }
 
@@ -393,22 +395,18 @@ async function hydrateShelfArtwork(card, item) {
   } catch (_) { /* the poster remains a valid fallback */ }
 }
 
-// Hover: the card grows (zoom) and keeps its growth inside the rail. No trailer,
-// no metadata request on hover. Guarded so the file also loads under a minimal DOM (the
-// Node tests in tests/*.cjs give `document` no addEventListener); a browser
-// always has it, so nothing changes there.
+// Hover: the zoom is pure CSS (pages.css, .result-card:hover), so it starts on
+// the very frame the pointer arrives. Nothing here reads the layout or writes a
+// style: measuring the card and setting its origin on pointerover forced a
+// synchronous layout and a style change in the same frame, and the zoom waited
+// for it. A rail card at a visible edge already carries its origin class
+// (_wireShelfArrows, markEdges); a grid card keeps the centre origin.
+// No trailer, no metadata request on hover. Guarded so the file also loads
+// under a minimal DOM (the Node tests in tests/*.cjs give `document` no
+// addEventListener); a browser always has it, so nothing changes there.
 function _onCardPointerOver(event) {
   const card = event.target.closest?.('.result-card');
   if (!card || card.contains(event.relatedTarget)) return;
-  // Keep the enlarged card inside its scrolling rail (or the result grid).
-  const bounds = card.closest('.shelf-rail') || card.closest('#search-results');
-  if (bounds) {
-    const edge = bounds.getBoundingClientRect();
-    const rect = card.getBoundingClientRect();
-    const growth = card.offsetWidth * .06; // half of the 1.12 hover zoom (pages.css)
-    card.style.transformOrigin = rect.left - growth < edge.left ? 'left 18%'
-      : rect.right + growth > edge.right ? 'right 18%' : 'center 18%';
-  }
   // The same hover may open the larger preview (start page rails only).
   _onCardPreviewOver(event);
 }
@@ -930,6 +928,12 @@ function renderShelves() {
     const ranked = _isTop10Shelf(shelf);
     if (ranked) section.className = 'shelf shelf-ranked';
     const latest = !ranked && _isLatestShelf(shelf);
+    // "Aggiunti di recente": narrower posters (pages.css, --shelf-latest-w), so
+    // more fit on screen, and each arrow click moves every card that fits.
+    if (latest) {
+      section.className = 'shelf shelf-latest';
+      section.dataset.shelfStep = 'fit';
+    }
     renderResultCards(shelf.items, section.querySelector('.shelf-rail'),
                       _searchResults.length, 'shelf-item', {
                         ranked, bare: true, portrait: ranked || latest,
@@ -1128,12 +1132,41 @@ function _wireShelfArrows(section) {
     return Math.max(0, Math.min(max, best));
   }
 
+  // Which cards sit at the rail's visible edges: their hover zoom grows inward
+  // (pages.css, .zoom-from-left / .zoom-from-right) so it stays inside the
+  // rail. Measured here, once the rail has settled after a scroll, a resize or
+  // an image load, never on hover: the hover must not wait for a layout read.
+  // The holder (.shelf-item) is measured, not the card, which may be mid zoom;
+  // the card sits at the holder's right end (a Top 10 numeral fills the left).
+  function markEdges() {
+    const box = rail.getBoundingClientRect?.();
+    if (!box) return;
+    for (const item of [...rail.children]) {
+      const card = item.querySelector?.('.result-card');
+      if (!card?.classList || !item.getBoundingClientRect) continue;
+      const right = item.getBoundingClientRect().right;
+      const left = right - card.offsetWidth;
+      const growth = card.offsetWidth * .06; // half of the 1.12 hover zoom (pages.css)
+      const fromLeft = left - growth < box.left;
+      card.classList.toggle('zoom-from-left', fromLeft);
+      card.classList.toggle('zoom-from-right', !fromLeft && right + growth > box.right);
+    }
+  }
+  // A scroll fires every frame of a glide: the marks wait for it to settle.
+  let edgeTimer = 0;
+  function scheduleEdges() {
+    if (typeof setTimeout !== 'function') return;
+    clearTimeout(edgeTimer);
+    edgeTimer = setTimeout(markEdges, 90);
+  }
+
   function sync() {
     const max = rail.scrollWidth - rail.clientWidth;
     const scrollable = max > 4;   // a couple of pixels of rounding is not overflow
     // Never hidden at an end: the arrows wrap, so both are always usable here.
     prev.hidden = !scrollable;
     next.hidden = !scrollable;
+    scheduleEdges();
   }
 
   prev.addEventListener('click', () => scrollByCards(-1), {signal});
@@ -1150,6 +1183,7 @@ function _wireShelfArrows(section) {
   }
   signal.addEventListener('abort', () => {
     stopGlide();
+    if (edgeTimer) clearTimeout(edgeTimer);
     if (observer) observer.disconnect();
   });
   sync();
