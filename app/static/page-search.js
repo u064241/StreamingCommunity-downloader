@@ -928,15 +928,12 @@ function renderShelves() {
     const ranked = _isTop10Shelf(shelf);
     if (ranked) section.className = 'shelf shelf-ranked';
     const latest = !ranked && _isLatestShelf(shelf);
-    // "Aggiunti di recente": narrower posters (pages.css, --shelf-latest-w), so
-    // more fit on screen, and each arrow click moves every card that fits.
-    if (latest) {
-      section.className = 'shelf shelf-latest';
-      section.dataset.shelfStep = 'fit';
-    }
+    // "Aggiunti di recente": landscape cards, six to a screen (pages.css,
+    // .shelf-latest), and each arrow click moves six, as on the source.
+    if (latest) section.className = 'shelf shelf-latest';
     renderResultCards(shelf.items, section.querySelector('.shelf-rail'),
                       _searchResults.length, 'shelf-item', {
-                        ranked, bare: true, portrait: ranked || latest,
+                        ranked, bare: true, portrait: ranked,
                         label: latest ? 'catalog.recentlyAdded' : '',
                         source: shelf.source || currentSource,
                       });

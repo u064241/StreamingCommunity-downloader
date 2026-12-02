@@ -261,12 +261,8 @@
        di recente"). Two thirds of the 16:9 card, so the poster stands as tall
        as the 16:9 card is wide (184 / 240 px): a full-width 2:3 poster would
        make its row 276 / 360 px tall. */
-    /* --shelf-latest-w: the narrower poster of "Aggiunti di recente" only
-       (.shelf-latest, page-search.js renderShelves): 65% of the Top 10 poster
-       (81 / 104 px), so more cards fit on screen. Change the factor here. */
     .shelf-item {
       --shelf-poster-w: 124px;
-      --shelf-latest-w: calc(var(--shelf-poster-w) * .65);
       flex: 0 0 184px;
       width: 184px;
       scroll-snap-align: start;
@@ -278,9 +274,11 @@
       flex-basis: var(--shelf-poster-w);
       width: var(--shelf-poster-w);
     }
-    .shelf-latest .shelf-item.shelf-item-portrait {
-      flex-basis: var(--shelf-latest-w);
-      width: var(--shelf-latest-w);
+    /* "Aggiunti di recente": six landscape cards to a screen, as on the source.
+       Six widths plus five gaps fill the rail's content box exactly. */
+    .shelf-latest .shelf-item {
+      flex: 0 0 calc((100% - 5 * 12px) / 6);
+      width: calc((100% - 5 * 12px) / 6);
     }
     .shelf-item .poster-wrap.is-portrait { aspect-ratio: 2 / 3; }
     /* Nothing under a start page card (options.bare): the artwork is the card. */

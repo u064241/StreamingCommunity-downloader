@@ -191,20 +191,16 @@ function renderHome() {
 test('(c) only the latest row steps by every card that fits and is marked as such', () => {
   const [trending, top10, latest] = renderHome();
   assert.match(latest.className, /\bshelf-latest\b/);
-  assert.equal(latest.dataset.shelfStep, 'fit');
+  assert.equal(latest.dataset.shelfStep, undefined);
   for (const other of [trending, top10]) {
     assert.doesNotMatch(other.className, /shelf-latest/);
-    assert.notEqual(other.dataset.shelfStep, 'fit');
   }
 });
 
-test('(c) the latest row posters are narrower than the Top 10 posters (60-70 %)', () => {
-  const item = rule('.shelf-latest .shelf-item.shelf-item-portrait');
-  assert.match(item, /flex-basis:\s*var\(--shelf-latest-w\)/);
-  assert.match(item, /width:\s*var\(--shelf-latest-w\)/);
-  const m = rule('.shelf-item').match(/--shelf-latest-w:\s*calc\(var\(--shelf-poster-w\) \* ([\d.]+)\)/);
-  assert.ok(m, 'the --shelf-latest-w variable');
-  assert.ok(Number(m[1]) >= 0.6 && Number(m[1]) <= 0.7, `factor ${m[1]}`);
+test('(c) the latest row: landscape cards, six to a screen', () => {
+  const [, , latest] = renderHome();
+  assert.doesNotMatch(latest.querySelector('.shelf-item').className, /shelf-item-portrait/);
+  assert.match(rule('.shelf-latest .shelf-item'), /width:\s*calc\(\(100% - 5 \* 12px\) \/ 6\)/);
   // The other portrait rows (Top 10) keep the full poster width.
   assert.match(rule('.shelf-item.shelf-item-portrait'), /width:\s*var\(--shelf-poster-w\)/);
 });

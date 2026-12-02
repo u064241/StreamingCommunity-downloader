@@ -149,13 +149,14 @@ test('(b) trending and genre rows keep 16:9 artwork with no text under the card'
   assert.match(preview, /2024/);
 });
 
-test('(c) "Aggiunti di recente" shows a vertical poster with a red label', () => {
+test('(c) "Aggiunti di recente" shows a landscape card with a red label', () => {
   const {latest} = renderHome();
   assert.equal(latest.length, 3);
   latest.forEach(card => {
-    assert.match(card.className, /\bshelf-item-portrait\b/);
+    assert.doesNotMatch(card.className, /shelf-item-portrait/);
     assert.doesNotMatch(card.className, /shelf-item-ranked/);
-    assert.match(card.innerHTML, /class="poster-wrap is-portrait has-backdrop has-label"/);
+    assert.doesNotMatch(card.innerHTML, /is-portrait/);
+    assert.match(card.innerHTML, /has-label/);
     const label = card.innerHTML.match(/<div class="poster-label">(.*?)<\/div>/);
     assert.ok(label, 'label missing');
     assert.match(label[1], /data-i18n="catalog\.recentlyAdded"/);

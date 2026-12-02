@@ -240,6 +240,18 @@ def _backdrop(images) -> str | None:
     return None
 
 
+def _genre_names(value) -> list[str]:
+    """Genre names from a list of dicts or strings; anything else gives []."""
+    if not isinstance(value, list):
+        return []
+    names = []
+    for g in value:
+        name = g.get("name") if isinstance(g, dict) else g
+        if isinstance(name, str) and name.strip():
+            names.append(name.strip())
+    return names
+
+
 def normalize_title(t: dict) -> dict | None:
     """One raw title into the shape the panel renders, or None if unusable.
 
@@ -261,6 +273,9 @@ def normalize_title(t: dict) -> dict | None:
         "type": t.get("type"),
         "id": t["id"],
         "slug": t.get("slug", ""),
+        # Names only, when the source sends them with the title: the hover
+        # preview shows them, and nothing is fetched to get them.
+        "genres": _genre_names(t.get("genres")),
         "score": t.get("score"),
         "release_date": t.get("release_date"),
         "last_air_date": t.get("last_air_date"),
