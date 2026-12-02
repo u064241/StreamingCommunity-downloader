@@ -595,6 +595,54 @@ async function loadGeneralSettings() {
   const data = await _loadAppSettings();
   const input = document.getElementById('setting-confirmations-enabled');
   if (input) input.checked = data?.confirmations_enabled !== false;
+  await loadTmdbKeyStatus();
+}
+
+// The TMDB key is shown only as its last four characters; the field is never filled back in.
+function _renderTmdbKeyStatus(status) {
+  _settingsText(document.getElementById('tmdb-key-status'), status.configured
+    ? t('settings.tmdb.configured', {hint: status.hint})
+    : t('settings.tmdb.notConfigured'));
+  document.getElementById('tmdb-clear-btn').style.display = status.configured ? '' : 'none';
+}
+
+async function loadTmdbKeyStatus() {
+  const input = document.getElementById('setting-tmdb-key');
+  if (input) input.placeholder = t('settings.tmdb.placeholder');
+  try {
+    _renderTmdbKeyStatus(await api.get('/api/tmdb/key'));
+  } catch (e) {
+    _feedback('tmdb-feedback', _settingsError(e, t('settings.failed.to.load')), 'danger');
+  }
+}
+
+async function saveTmdbKey() {
+  const input = document.getElementById('setting-tmdb-key');
+  const value = input.value.trim();
+  if (!value) {
+    _feedback('tmdb-feedback', t('settings.tmdb.empty'), 'danger');
+    return;
+  }
+  _feedback('tmdb-feedback', t('settings.saving'));
+  try {
+    const status = await api.put('/api/tmdb/key', {api_key: value});
+    input.value = '';
+    _renderTmdbKeyStatus(status);
+    _feedback('tmdb-feedback', t('settings.saved'), 'success');
+    showToast(t('settings.setting.saved'), 'success');
+  } catch (e) {
+    _feedback('tmdb-feedback', _settingsError(e, t('settings.failed.to.save')), 'danger');
+  }
+}
+
+async function clearTmdbKey() {
+  if (!await scConfirm(t('settings.tmdb.confirmRemove'))) return;
+  try {
+    _renderTmdbKeyStatus(await api.del('/api/tmdb/key'));
+    _feedback('tmdb-feedback', t('settings.tmdb.removed'), 'success');
+  } catch (e) {
+    _feedback('tmdb-feedback', _settingsError(e, t('settings.failed.to.save')), 'danger');
+  }
 }
 
 async function saveGeneralSettings() {
@@ -1651,6 +1699,8 @@ registerActions({
   'cfg:copyMcpToken':     () => _copyWithToast(document.getElementById('mcp-token-display').value, 'Token'),
   'cfg:copyMcpSnippet':   () => _copyWithToast(document.getElementById('mcp-config-snippet').textContent, t('settings.configuration')),
   'cfg:regenerateMcpToken': () => regenerateMcpToken(),
+  'cfg:saveTmdbKey':      () => saveTmdbKey(),
+  'cfg:clearTmdbKey':     () => clearTmdbKey(),
   'cfg:revokeMcpToken':   () => revokeMcpToken(),
 });
 

@@ -129,7 +129,8 @@ async function loadTitlePage(route) {
 
   let metaReady = Promise.resolve();
   if (route.type !== 'anime') {
-    const q = { slug: route.slug, version: currentVersion || '', source: _tp.source };
+    const q = { slug: route.slug, version: currentVersion || '', source: _tp.source,
+      lang: scLanguage.current() === 'en' ? 'en' : 'it' };
     // Metadata and the track list are independent: one reads the title page,
     // the other reaches the stream host. Neither waits on the other.
     metaReady = api.get(`/api/metadata/${route.type}/${route.id}`, q)
@@ -1221,6 +1222,18 @@ registerPageHash('detail', {
     params: { src: _tp.source, s: _tp.season !== _tpSeasons()[0] ? _tp.season : null,
       lang: _tp.type === 'anime' ? _tp.animeLanguage : null },
   } : {}),
+});
+
+// The synopsis follows the panel language: fetch it again when the language changes.
+window.addEventListener('sc:language-changed', () => {
+  if (!_tp || _tp.comingSoon || _tp.type === 'anime' || _tp.source !== 'streamingcommunity') return;
+  const token = _tpToken;
+  api.get(`/api/metadata/${_tp.type}/${_tp.id}`, {
+    slug: _tp.slug || '', version: currentVersion || '', source: _tp.source,
+    lang: scLanguage.current() === 'en' ? 'en' : 'it',
+  })
+    .then(meta => { if (token === _tpToken) { _tpApplyMeta(meta); _tpRender(); } })
+    .catch(() => {});
 });
 
 // Translate interface labels without changing the title's selected tracks or tab.

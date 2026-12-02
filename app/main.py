@@ -28,7 +28,7 @@ from app.routers import (
     domain, search, home, tv, downloads, progress, files, images, anime, notification_channels,
     metadata as metadata_router, download_hooks, library as library_router, mcp as mcp_router,
     updates as updates_router,
-    softether as softether_router, titles as titles_router,
+    softether as softether_router, titles as titles_router, tmdb as tmdb_router,
 )
 
 logging.basicConfig(
@@ -192,6 +192,7 @@ app.include_router(requests_router.router)
 app.include_router(requests_router.notifications_router)
 app.include_router(domain.router)
 app.include_router(metadata_router.router)
+app.include_router(tmdb_router.router)
 app.include_router(notification_channels.router)
 app.include_router(download_hooks.router)
 app.include_router(library_router.router)

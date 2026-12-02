@@ -68,6 +68,20 @@
           <div id="general-settings-feedback" class="form-text"></div>
         </div>
         <div class="settings-section">
+          <p class="settings-section-label" data-i18n="settings.tmdb.title">Trame in inglese (TMDB)</p>
+          <p class="settings-section-hint" data-i18n="settings.tmdb.hint">Con la lingua inglese le trame vengono da TMDB. Serve una chiave API gratuita, da creare su themoviedb.org. Senza chiave resta la trama italiana.</p>
+          <p class="settings-section-hint" id="tmdb-key-status"></p>
+          <div class="input-group">
+            <input type="password" id="setting-tmdb-key" class="form-control font-monospace" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="settings-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-action="cfg:saveTmdbKey" data-i18n="settings.tmdb.save">Salva chiave</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-action="cfg:clearTmdbKey" id="tmdb-clear-btn" style="display:none" data-i18n="settings.tmdb.remove">Rimuovi</button>
+            <div id="tmdb-feedback" class="form-text"></div>
+          </div>
+        </div>
+
+        <div class="settings-section">
           <p class="settings-section-label">Diagnostica e configurazione</p>
           <p class="settings-section-hint">Controlla lo stato locale del portale e salva le impostazioni applicative in un file. Il backup non include password, token o canali notifiche.</p>
           <div class="settings-actions">

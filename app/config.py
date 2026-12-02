@@ -34,6 +34,8 @@ _DATA_DIR = default_data_dir()
 # script and Docker set them, and nothing is migrated in that case.
 DATA_FILE = Path(os.getenv("DATA_FILE") or _DATA_DIR / "data.json")
 SCHEDULE_FILE = Path(os.getenv("SCHEDULE_FILE") or _DATA_DIR / "schedule.json")
+# The user's TMDB key, alone in its own file: see app/core/tmdb.py.
+TMDB_KEY_FILE = Path(os.getenv("TMDB_KEY_FILE") or _DATA_DIR / "tmdb.json")
 TMP_DIR = Path(os.getenv("TMP_DIR", "tmp"))
 
 # Last known compatible wheel for Pascal/R580 (FFmpeg 7.1). Updates still try
@@ -48,7 +50,7 @@ DB_FILE = Path(os.getenv("DB_FILE") or _DATA_DIR / "panel.db")
 # Files and folders that live beside data.json and move with it. They are the
 # state of the panel and the binaries it manages (see app/core/*_update.py).
 LEGACY_DATA_NAMES = (
-    "data.json", "schedule.json", "panel.db", "source_fields.json",
+    "data.json", "schedule.json", "tmdb.json", "panel.db", "source_fields.json",
     "source_history.json", "source_version.json", "aria2", "yt-dlp", "ffmpeg",
 )
 

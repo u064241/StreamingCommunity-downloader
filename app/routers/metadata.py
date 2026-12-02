@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 from app.auth.deps import require
 from app.auth.permissions import Permission
-from app.core import metadata
+from app.core import metadata, tmdb
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/metadata", tags=["metadata"])
@@ -28,6 +28,7 @@ async def get_title_metadata(
     slug: str = Query("", max_length=200),
     version: str = Query("", max_length=200),
     source: Literal["streamingcommunity"] = "streamingcommunity",
+    lang: Literal["it", "en"] = "it",
 ):
     """Plot, genres, artwork and a trailer, from whichever provider answered.
 
@@ -41,9 +42,15 @@ async def get_title_metadata(
         raise HTTPException(status_code=400, detail="Identificativo non valido")
 
     try:
-        return await asyncio.to_thread(
+        result = await asyncio.to_thread(
             metadata.title_metadata, media_type, title_id, slug, version, source=source
         )
     except Exception:
         logger.exception("Metadata lookup failed for %s/%s", media_type, title_id)
         return {**metadata.EMPTY, "provider": source, "external_id": str(title_id)}
+    if lang == "en" and result.get("tmdb_id"):
+        # Only the synopsis is replaced; the rest still comes from the site.
+        english = await asyncio.to_thread(tmdb.english_overview, media_type, result["tmdb_id"])
+        if english:
+            result = {**result, "plot": english}
+    return result

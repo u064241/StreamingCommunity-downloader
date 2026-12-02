@@ -11,6 +11,11 @@ title, a logo on another, and 1100 characters of plot on a third. Paying an API
 key to fetch a worse copy of data already in hand is a bad trade, and the
 "three providers" this module started with are now honestly one.
 
+One exception, on the user's request: with the panel in English and a TMDB key
+set in Impostazioni, the synopsis alone is replaced by TMDB's English text. It is
+added in the router (``app.routers.metadata``), not here, so this module and its
+cache stay as they were. See ``app.core.tmdb``.
+
 ``tmdb_id`` is still read and still exposed: it is free here, and it is the
 identifier a fallback stream provider would resolve against (see
 ``app.core._shared.resolve_stream``).
