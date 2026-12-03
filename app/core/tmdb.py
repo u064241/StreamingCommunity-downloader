@@ -33,7 +33,7 @@ _MAX_ENTRIES = 512
 # v3 keys are 32 hex characters; v4 read tokens are JWTs (dots, dashes, underscores).
 _KEY_SHAPE = re.compile(r"^[A-Za-z0-9._\-]{20,300}$")
 
-_cache: dict[tuple, tuple[float, str | None]] = {}
+_cache: dict[tuple, tuple[float, dict]] = {}
 _lock = threading.Lock()
 
 
@@ -72,32 +72,35 @@ def clear_key() -> dict:
     return status()
 
 
-def _fresh(key: tuple, now: float) -> tuple[bool, str | None]:
+NOTHING: dict = {"title": None, "overview": None}
+
+
+def _fresh(key: tuple, now: float) -> tuple[bool, dict]:
     with _lock:
         entry = _cache.get(key)
     if entry is None or now >= entry[0]:
-        return False, None
+        return False, NOTHING
     return True, entry[1]
 
 
-def _store(key: tuple, value: str | None, ttl: float) -> None:
+def _store(key: tuple, value: dict, ttl: float) -> None:
     with _lock:
         if len(_cache) >= _MAX_ENTRIES:
             _cache.pop(next(iter(_cache)))
         _cache[key] = (time.time() + ttl, value)
 
 
-def english_overview(media_type: str, tmdb_id) -> str | None:
-    """The English synopsis of a title, or None: no key, no id, no text, or TMDB unreachable."""
+def english_details(media_type: str, tmdb_id) -> dict:
+    """The English title and synopsis of a title. Each is None when missing: no key, no id, no text, or TMDB unreachable."""
     if media_type not in ("movie", "tv"):
-        return None
+        return NOTHING
     try:
         tid = int(tmdb_id)
     except (TypeError, ValueError):
-        return None
+        return NOTHING
     api_key = _read_key()
     if not api_key:
-        return None
+        return NOTHING
 
     cache_key = (media_type, tid)
     hit, value = _fresh(cache_key, time.time())
@@ -117,13 +120,20 @@ def english_overview(media_type: str, tmdb_id) -> str | None:
             # A wrong key is not a missing synopsis: nothing is remembered, so a
             # corrected key works at once.
             logger.warning("TMDB refused the key (401): check it in Impostazioni")
-            return None
+            return NOTHING
         if response.status_code != 200:
-            _store(cache_key, None, _TTL_MISS)
-            return None
-        overview = (response.json().get("overview") or "").strip() or None
-    except Exception as exc:  # network, timeout, bad JSON: the Italian plot stays
-        logger.info("TMDB synopsis not fetched for %s/%s: %s", media_type, tid, type(exc).__name__)
-        return None
-    _store(cache_key, overview, _TTL_HIT if overview else _TTL_MISS)
-    return overview
+            _store(cache_key, NOTHING, _TTL_MISS)
+            return NOTHING
+        payload = response.json()
+        # A movie names its title "title", a series "name".
+        title_field = "title" if media_type == "movie" else "name"
+        value = {
+            "title": (payload.get(title_field) or "").strip() or None,
+            "overview": (payload.get("overview") or "").strip() or None,
+        }
+    except Exception as exc:  # network, timeout, bad JSON: the Italian text stays
+        logger.info("TMDB details not fetched for %s/%s: %s", media_type, tid, type(exc).__name__)
+        return NOTHING
+    found = bool(value["title"] or value["overview"])
+    _store(cache_key, value, _TTL_HIT if found else _TTL_MISS)
+    return value

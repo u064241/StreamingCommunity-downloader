@@ -49,8 +49,10 @@ async def get_title_metadata(
         logger.exception("Metadata lookup failed for %s/%s", media_type, title_id)
         return {**metadata.EMPTY, "provider": source, "external_id": str(title_id)}
     if lang == "en" and result.get("tmdb_id"):
-        # Only the synopsis is replaced; the rest still comes from the site.
-        english = await asyncio.to_thread(tmdb.english_overview, media_type, result["tmdb_id"])
-        if english:
-            result = {**result, "plot": english}
+        # Only the title and the synopsis are replaced; the rest still comes from the site.
+        english = await asyncio.to_thread(tmdb.english_details, media_type, result["tmdb_id"])
+        if english["title"]:
+            result = {**result, "name": english["title"]}
+        if english["overview"]:
+            result = {**result, "plot": english["overview"]}
     return result

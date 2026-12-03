@@ -36,7 +36,7 @@ def key_file(tmp_path, monkeypatch):
 class _Response:
     def __init__(self, status=200, payload=None):
         self.status_code = status
-        self._payload = payload if payload is not None else {"overview": "A chemistry teacher."}
+        self._payload = payload if payload is not None else {"name": "Breaking English", "title": "Breaking English", "overview": "A chemistry teacher."}
 
     def json(self):
         return self._payload
@@ -128,13 +128,13 @@ def test_a_user_without_the_settings_permission_is_refused(client, monkeypatch):
 # ── The English synopsis ─────────────────────────────────────────────────────
 
 def test_without_a_key_tmdb_is_never_asked(tmdb_calls):
-    assert tmdb.english_overview("tv", 1396) is None
+    assert tmdb.english_details("tv", 1396)["overview"] is None
     assert tmdb_calls == []
 
 
 def test_a_v3_key_goes_in_the_query_string_in_english(tmdb_calls):
     tmdb.save_key(V3_KEY)
-    assert tmdb.english_overview("tv", 1396) == "A chemistry teacher."
+    assert tmdb.english_details("tv", 1396)["overview"] == "A chemistry teacher."
     call = tmdb_calls[0]
     assert call["url"] == "https://api.themoviedb.org/3/tv/1396"
     assert call["params"] == {"language": "en-US", "api_key": V3_KEY}
@@ -143,7 +143,7 @@ def test_a_v3_key_goes_in_the_query_string_in_english(tmdb_calls):
 
 def test_a_v4_token_goes_in_the_header(tmdb_calls):
     tmdb.save_key(V4_TOKEN)
-    tmdb.english_overview("movie", 603)
+    tmdb.english_details("movie", 603)["overview"]
     call = tmdb_calls[0]
     assert call["headers"]["authorization"] == f"Bearer {V4_TOKEN}"
     assert "api_key" not in call["params"]
@@ -151,23 +151,23 @@ def test_a_v4_token_goes_in_the_header(tmdb_calls):
 
 def test_a_second_lookup_costs_nothing(tmdb_calls):
     tmdb.save_key(V3_KEY)
-    tmdb.english_overview("tv", 1396)
-    tmdb.english_overview("tv", 1396)
+    tmdb.english_details("tv", 1396)["overview"]
+    tmdb.english_details("tv", 1396)["overview"]
     assert len(tmdb_calls) == 1
 
 
 def test_an_empty_overview_is_no_overview(monkeypatch):
     tmdb.save_key(V3_KEY)
     monkeypatch.setattr(tmdb.requests, "get", lambda *a, **k: _Response(payload={"overview": "  "}))
-    assert tmdb.english_overview("tv", 1) is None
+    assert tmdb.english_details("tv", 1)["overview"] is None
 
 
 def test_a_refused_key_is_not_remembered(monkeypatch):
     tmdb.save_key(V3_KEY)
     answers = iter([_Response(status=401), _Response()])
     monkeypatch.setattr(tmdb.requests, "get", lambda *a, **k: next(answers))
-    assert tmdb.english_overview("tv", 1396) is None
-    assert tmdb.english_overview("tv", 1396) == "A chemistry teacher."
+    assert tmdb.english_details("tv", 1396)["overview"] is None
+    assert tmdb.english_details("tv", 1396)["overview"] == "A chemistry teacher."
 
 
 def test_a_network_error_gives_no_overview_and_no_key_in_the_log(monkeypatch, caplog):
@@ -179,14 +179,14 @@ def test_a_network_error_gives_no_overview_and_no_key_in_the_log(monkeypatch, ca
 
     monkeypatch.setattr(tmdb.requests, "get", boom)
     with caplog.at_level(logging.DEBUG):
-        assert tmdb.english_overview("tv", 1396) is None
+        assert tmdb.english_details("tv", 1396)["overview"] is None
     assert V3_KEY not in caplog.text
 
 
 def test_only_movies_and_series_are_looked_up(tmdb_calls):
     tmdb.save_key(V3_KEY)
-    assert tmdb.english_overview("anime", 1) is None
-    assert tmdb.english_overview("tv", "not-a-number") is None
+    assert tmdb.english_details("anime", 1)["overview"] is None
+    assert tmdb.english_details("tv", "not-a-number")["overview"] is None
     assert tmdb_calls == []
 
 
@@ -200,17 +200,25 @@ def title(monkeypatch):
     })
 
 
-def test_english_takes_the_english_synopsis(client, title, tmdb_calls):
+def test_english_takes_the_english_title_and_synopsis(client, title, tmdb_calls):
     tmdb.save_key(V3_KEY)
     data = client.get("/api/metadata/tv/1?slug=s&version=v1&lang=en").json()
     assert data["plot"] == "A chemistry teacher."
-    assert data["name"] == "Scontrarsi"
+    assert data["name"] == "Breaking English"
+
+
+def test_a_movie_takes_its_english_title_from_the_title_field(monkeypatch):
+    tmdb.save_key(V3_KEY)
+    monkeypatch.setattr(tmdb.requests, "get", lambda *a, **k: _Response(
+        payload={"title": "In a Holidaze", "name": "ignored", "overview": "A time loop."}))
+    assert tmdb.english_details("movie", 9) == {"title": "In a Holidaze", "overview": "A time loop."}
 
 
 def test_italian_never_asks_tmdb(client, title, tmdb_calls):
     tmdb.save_key(V3_KEY)
     data = client.get("/api/metadata/tv/1?slug=s&version=v1&lang=it").json()
     assert data["plot"] == "Un professore di chimica."
+    assert data["name"] == "Scontrarsi"
     assert tmdb_calls == []
 
 

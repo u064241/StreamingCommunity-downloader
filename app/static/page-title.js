@@ -232,7 +232,8 @@ function _tpApplyMeta(meta) {
   if (!meta) return;
   _tp.meta = meta;
   if (typeof meta.coming_soon === 'boolean') _tp.comingSoon = meta.coming_soon;
-  _tp.name = _tp.name || meta.name || '';
+  // The page's own name is authoritative, so a language change can bring the Italian back.
+  _tp.name = meta.name || _tp.name || '';
   _tp.plot = meta.plot || _tp.plot;
   _tp.genres = meta.genres?.length ? meta.genres : _tp.genres;
   _tp.score = _tp.score || (meta.rating ? String(meta.rating) : null);
