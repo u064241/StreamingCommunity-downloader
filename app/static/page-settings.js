@@ -270,7 +270,7 @@ async function refreshPosters() {
   try {
     const result = await softetherApi.refreshImages();
     window.IMAGE_GEN = String(result.generation);
-    _feedback('images-feedback', `Locandine svuotate dalla cache (${result.cleared}). Ricarico la pagina…`, 'success');
+    _feedback('images-feedback', t('settings.images.cleared', { count: result.cleared }), 'success');
     window.setTimeout(() => window.location.reload(), 800);
   } catch (error) {
     _feedback('images-feedback', _softetherError(error), 'danger');

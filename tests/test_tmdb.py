@@ -17,6 +17,7 @@ import requests
 
 from app.auth.permissions import ALL_PERMISSIONS
 from app.core import metadata, tmdb, tv
+from app.routers import tv as tv_router
 from tests.conftest import do_setup, make_user, session_for
 
 V3_KEY = "0123456789abcdef0123456789abcdef"
@@ -230,3 +231,48 @@ def test_english_without_a_key_keeps_the_italian_synopsis(client, title, tmdb_ca
 
 def test_an_unknown_language_is_refused(client, title):
     assert client.get("/api/metadata/tv/1?slug=s&version=v1&lang=fr").status_code == 422
+
+
+# ── The English captions of episodes ─────────────────────────────────────────
+
+def test_a_season_costs_one_request_and_keeps_only_real_captions(monkeypatch):
+    tmdb.save_key(V3_KEY)
+    calls = []
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        calls.append(url)
+        return _Response(payload={"episodes": [
+            {"episode_number": 1, "overview": "The pilot."},
+            {"episode_number": 2, "overview": "   "},
+            {"episode_number": 3, "overview": None},
+        ]})
+
+    monkeypatch.setattr(tmdb.requests, "get", fake_get)
+    assert tmdb.english_episode_plots(1396, 1) == {1: "The pilot."}
+    assert tmdb.english_episode_plots(1396, 1) == {1: "The pilot."}
+    assert calls == ["https://api.themoviedb.org/3/tv/1396/season/1"]
+
+
+def test_english_episodes_take_their_captions_from_tmdb(client, monkeypatch, tmdb_calls):
+    tmdb.save_key(V3_KEY)
+    monkeypatch.setattr(metadata, "cached_tmdb_id", lambda *a, **k: 1396)
+    monkeypatch.setattr(tv_router, "get_info_season", lambda *a, **k: [
+        {"id": 10, "n": 1, "name": "Pilota", "plot": "Il pilota italiano.", "duration": 40, "still": None},
+        {"id": 11, "n": 2, "name": "Due", "plot": "Italiano.", "duration": 40, "still": None},
+    ])
+    monkeypatch.setattr(tmdb.requests, "get", lambda *a, **k: _Response(payload={
+        "episodes": [{"episode_number": 1, "overview": "The pilot."}]}))
+    rows = client.get("/api/tv/1396/seasons/1/episodes?slug=s&version=v1&token=t&lang=en").json()
+    assert rows[0]["plot"] == "The pilot."
+    assert rows[1]["plot"] == "Italiano."
+
+
+def test_italian_episodes_never_ask_tmdb(client, monkeypatch, tmdb_calls):
+    tmdb.save_key(V3_KEY)
+    monkeypatch.setattr(metadata, "cached_tmdb_id", lambda *a, **k: 1396)
+    monkeypatch.setattr(tv_router, "get_info_season", lambda *a, **k: [
+        {"id": 10, "n": 1, "name": "Pilota", "plot": "Il pilota italiano.", "duration": 40, "still": None},
+    ])
+    rows = client.get("/api/tv/1396/seasons/1/episodes?slug=s&version=v1&token=t&lang=it").json()
+    assert rows[0]["plot"] == "Il pilota italiano."
+    assert tmdb_calls == []

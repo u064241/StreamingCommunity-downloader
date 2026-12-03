@@ -90,6 +90,55 @@ def _store(key: tuple, value: dict, ttl: float) -> None:
         _cache[key] = (time.time() + ttl, value)
 
 
+def _auth(api_key: str) -> tuple[dict, dict]:
+    params = {"language": "en-US"}
+    headers = {"accept": "application/json"}
+    if api_key.startswith("eyJ"):
+        headers["authorization"] = f"Bearer {api_key}"
+    else:
+        params["api_key"] = api_key
+    return params, headers
+
+
+def english_episode_plots(tmdb_id, season) -> dict:
+    """English synopses of one season's episodes, keyed by episode number. One request per season."""
+    try:
+        tid = int(tmdb_id)
+        number = int(season)
+    except (TypeError, ValueError):
+        return {}
+    api_key = _read_key()
+    if not api_key:
+        return {}
+
+    cache_key = ("season", tid, number)
+    hit, value = _fresh(cache_key, time.time())
+    if hit:
+        return value["plots"]
+
+    params, headers = _auth(api_key)
+    try:
+        response = requests.get(f"{API}/tv/{tid}/season/{number}", params=params,
+                                headers=headers, timeout=TIMEOUT)
+        if response.status_code == 401:
+            logger.warning("TMDB refused the key (401): check it in Impostazioni")
+            return {}
+        if response.status_code != 200:
+            _store(cache_key, {"plots": {}}, _TTL_MISS)
+            return {}
+        plots = {}
+        for episode in response.json().get("episodes") or []:
+            text = (episode.get("overview") or "").strip()
+            episode_number = episode.get("episode_number")
+            if text and isinstance(episode_number, int):
+                plots[episode_number] = text
+    except Exception as exc:  # network, timeout, bad JSON: the Italian text stays
+        logger.info("TMDB season not fetched for %s/%s: %s", tid, number, type(exc).__name__)
+        return {}
+    _store(cache_key, {"plots": plots}, _TTL_HIT if plots else _TTL_MISS)
+    return plots
+
+
 def english_details(media_type: str, tmdb_id) -> dict:
     """The English title and synopsis of a title. Each is None when missing: no key, no id, no text, or TMDB unreachable."""
     if media_type not in ("movie", "tv"):

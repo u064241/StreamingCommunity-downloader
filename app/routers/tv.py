@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.auth.deps import require
 from app.auth.permissions import Permission
 from app.config import configured_domain
+from app.core import metadata, tmdb
 from app.core.tv import get_season_numbers, get_info_season, get_token, get_tv_languages
 
 logger = logging.getLogger(__name__)
@@ -112,6 +113,7 @@ async def fetch_episodes(
     title: str = Query("", max_length=200),
     year: str = Query("", max_length=10),
     source: Literal["streamingcommunity"] = "streamingcommunity",
+    lang: Literal["it", "en"] = "it",
 ):
     try:
         episodes = await asyncio.to_thread(
@@ -121,6 +123,16 @@ async def fetch_episodes(
         raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=str(e))
+
+    if lang == "en":
+        # The id was cached by the title's own metadata, which the page awaits first.
+        tmdb_id = metadata.cached_tmdb_id("tv", tv_id, source=source)
+        if tmdb_id:
+            plots = await asyncio.to_thread(tmdb.english_episode_plots, tmdb_id, season)
+            for episode in episodes:
+                text = plots.get(episode.get("n"))
+                if text:
+                    episode["plot"] = text
 
     # Stats a filesystem that may be an asleep NFS mount, so it goes off the
     # loop like the fetch above. Skipped when the caller sends no title, since

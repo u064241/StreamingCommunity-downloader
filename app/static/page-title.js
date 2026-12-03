@@ -133,9 +133,7 @@ async function loadTitlePage(route) {
       lang: scLanguage.current() === 'en' ? 'en' : 'it' };
     // Metadata and the track list are independent: one reads the title page,
     // the other reaches the stream host. Neither waits on the other.
-    metaReady = api.get(`/api/metadata/${route.type}/${route.id}`, q)
-      .then(meta => { if (token === _tpToken) { _tpApplyMeta(meta); _tpRender(); } })
-      .catch(() => {});
+    metaReady = _tpFetchMeta(route, q, token, 0);
 
     metaReady.then(() => {
       if (token !== _tpToken || _tp.comingSoon) return {audio: [], subtitles: []};
@@ -228,6 +226,34 @@ async function _tpLoadMetadataOnly(token) {
   if (token === _tpToken) _tpRender();
 }
 
+// The first answer can come back empty (the source was paused or out of budget,
+// which the server answers with no details and does not remember) or fail. A
+// legitimately empty title is remembered by the server, so a retry costs nothing
+// for it; only a real miss is asked again, a few times, a little later.
+const _TP_META_RETRY_MS = [2000, 5000];
+
+function _tpFetchMeta(route, q, token, attempt) {
+  return api.get(`/api/metadata/${route.type}/${route.id}`, q)
+    .then(meta => {
+      if (token !== _tpToken) return;
+      const empty = !meta || meta.source === 'none';
+      if (empty && attempt < _TP_META_RETRY_MS.length) {
+        return new Promise(resolve => setTimeout(resolve, _TP_META_RETRY_MS[attempt]))
+          .then(() => (token === _tpToken ? _tpFetchMeta(route, q, token, attempt + 1) : undefined));
+      }
+      _tpApplyMeta(meta);
+      _tpRender();
+    })
+    .catch(err => {
+      if (token !== _tpToken) return;
+      if (attempt < _TP_META_RETRY_MS.length) {
+        return new Promise(resolve => setTimeout(resolve, _TP_META_RETRY_MS[attempt]))
+          .then(() => (token === _tpToken ? _tpFetchMeta(route, q, token, attempt + 1) : undefined));
+      }
+      console.warn('Metadati del titolo non caricati', err);
+    });
+}
+
 function _tpApplyMeta(meta) {
   if (!meta) return;
   _tp.meta = meta;
@@ -270,6 +296,7 @@ async function tpLoadSeason(n, token = _tpToken) {
       slug: _tp.slug, version: currentVersion || '', token: tk.token,
       title: _tp.name, year: _tp.year || '',
       source: _tp.source,
+      lang: scLanguage.current() === 'en' ? 'en' : 'it',
     });
     if (token !== _tpToken) return;
     _tp.episodes = eps;
@@ -1229,6 +1256,8 @@ registerPageHash('detail', {
 window.addEventListener('sc:language-changed', () => {
   if (!_tp || _tp.comingSoon || _tp.type === 'anime' || _tp.source !== 'streamingcommunity') return;
   const token = _tpToken;
+  // The episode captions come with the season, so the list is asked again in the new language.
+  if (_tp.type === 'tv' && Array.isArray(_tp.episodes) && _tp.episodes.length) tpLoadSeason(_tp.season, token);
   api.get(`/api/metadata/${_tp.type}/${_tp.id}`, {
     slug: _tp.slug || '', version: currentVersion || '', source: _tp.source,
     lang: scLanguage.current() === 'en' ? 'en' : 'it',
