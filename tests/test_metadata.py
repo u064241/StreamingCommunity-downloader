@@ -383,3 +383,20 @@ def test_the_endpoint_carries_the_year(client, admin, monkeypatch):
     data = client.get("/api/metadata/tv/1?slug=test-series&version=v1").json()
 
     assert data["year"] == "2016"
+
+
+def test_a_failed_lookup_is_remembered_only_briefly(monkeypatch):
+    monkeypatch.setattr(metadata, "configured_domain", lambda: "example.test")
+
+    def timeout(*a, **k):
+        raise TimeoutError("connect timed out")
+
+    monkeypatch.setattr(tv, "get_title_props", timeout)
+    result = metadata.title_metadata("tv", 9553, "slug", "v1")
+    assert result["source"] == "none"
+
+    key = metadata._cache_key("tv", 9553)
+    entry = metadata._cache.entry(key)
+    assert entry is not None
+    # Jittered, so compare with the miss TTL it replaces rather than an exact value.
+    assert entry.expires_at - metadata._cache.now() < metadata._TTL_MISS / 2

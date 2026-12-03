@@ -41,6 +41,9 @@ logger = logging.getLogger(__name__)
 # title the most expensive one in the panel.
 _TTL_HIT = 24 * 60 * 60
 _TTL_MISS = 10 * 60
+# A lookup that failed (timeout, unreadable page) is not a missing title: it is
+# remembered only briefly, so a retry a few seconds later can still succeed.
+_TTL_FAILED = 60
 _MAX_ENTRIES = 512
 
 
@@ -258,7 +261,7 @@ def title_metadata(media_type: str, title_id, slug: str, version: str,
         # The page could not be read and there is no older copy to fall back
         # on: remembered as a miss, as it always was.
         result = {**EMPTY, **identity}
-        _store(key, result)
+        _cache.put(key, result, host=key[1], ttl=_TTL_FAILED)
     return result
 
 
