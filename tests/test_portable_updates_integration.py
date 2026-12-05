@@ -39,6 +39,8 @@ def runtime(tmp_path, monkeypatch):
     yield exe
     state = service._prepared or (service._running[1] if service._running else None)
     if state:
+        if state.get("timer"):
+            state["timer"].cancel()
         state["folder"].cleanup()
 
 
@@ -234,9 +236,12 @@ def test_apply_waits_for_helper_ready_and_is_single_use(runtime, release, monkey
         # The helper from the verified package, not the one beside the EXE.
         assert args[0] == str(service._prepared["helper"])
         assert Path(args[0]).read_bytes() == b"new helper"
+        # Writable folder: the helper itself restarts the app, no UAC.
+        assert args[1] == "apply" and args[-2:] == ["--cleanup", "--restart"]
         Path(args[args.index("--ready-file") + 1]).write_text("ready")
         return SimpleNamespace(poll=lambda: None)
     monkeypatch.setattr(service.subprocess, "Popen", launch)
+    monkeypatch.setattr(service, "_shell_execute", lambda *a: pytest.fail("UAC used"))
     result = service.apply(17, prepared["token"])
     assert result["status"] == "restarting"
     assert runtime.read_bytes() == b"old executable"
@@ -244,12 +249,14 @@ def test_apply_waits_for_helper_ready_and_is_single_use(runtime, release, monkey
         service.apply(17, prepared["token"])
 
 
-def test_failed_helper_leaves_app_running_and_retryable(runtime, release, monkeypatch):
+def test_failed_helper_leaves_app_running_and_removes_staging(runtime, release, monkeypatch):
     prepared = service.prepare(17)
+    root = Path(service._prepared["folder"].name)
     monkeypatch.setattr(service.subprocess, "Popen", lambda *a, **kw: SimpleNamespace(poll=lambda: 1))
     with pytest.raises(UpdateDownloadError, match="non pronto"):
         service.apply(17, prepared["token"])
-    assert service._prepared
+    # A retry prepares again; nothing is left in the temp folder.
+    assert service._prepared is None and not root.exists()
     assert runtime.read_bytes() == b"old executable"
 
 
@@ -263,8 +270,8 @@ def test_pending_work_blocks_update(monkeypatch, status):
         service._idle()
 
 
-def test_installed_source_unknown_refused(monkeypatch):
-    for mode in ("installed", "source", "unknown"):
+def test_source_unknown_refused(monkeypatch):
+    for mode in ("source", "unknown"):
         monkeypatch.setattr(distribution, "mode", lambda: mode)
         with pytest.raises(UpdateDownloadError, match="solo"):
             service._runtime()
@@ -395,3 +402,324 @@ def test_helper_ready_only_after_staging_before_process_exit(tmp_path, monkeypat
         sha256=hashlib.sha256(b"new").hexdigest(), ready_file=ready)
     assert exe.read_bytes() == b"new"
     assert backup.read_bytes() == b"old"
+
+
+# --- Installed (Program Files) mode, elevation and staging cleanup ---------
+
+def test_installed_mode_allowed(tmp_path, monkeypatch):
+    import sys
+    exe = tmp_path / service.EXE
+    exe.write_bytes(b"app")
+    (tmp_path / service.HELPER).write_bytes(b"helper")
+    monkeypatch.setattr(sys, "executable", str(exe))
+    for mode in ("portable", "installed"):
+        monkeypatch.setattr(distribution, "mode", lambda: mode)
+        assert service._runtime()[0] == exe.resolve()
+    other = tmp_path / "Other.exe"
+    other.write_bytes(b"x")
+    monkeypatch.setattr(sys, "executable", str(other))
+    with pytest.raises(UpdateDownloadError, match="non riconosciuto"):
+        service._runtime()
+
+
+def test_writable_folder_needs_no_elevation(tmp_path):
+    folder = tmp_path / "app"
+    folder.mkdir()
+    assert service._needs_elevation(folder) is False
+    assert list(folder.iterdir()) == []  # probe removed
+
+
+def test_unwritable_folder_needs_elevation(tmp_path, monkeypatch):
+    def denied(**kwargs):
+        raise PermissionError("Access is denied")
+    monkeypatch.setattr(service.tempfile, "mkstemp", denied)
+    assert service._needs_elevation(tmp_path) is True
+
+
+@pytest.fixture
+def elevated(runtime, release, monkeypatch):
+    """apply() as in Program Files: UAC for the helper, non-elevated restarter."""
+    monkeypatch.setattr(service, "_needs_elevation", lambda folder: True)
+    calls = SimpleNamespace(shell=[], popen=[], terminated=[])
+
+    def popen(args, **kwargs):
+        calls.popen.append((args, kwargs))
+        process = SimpleNamespace(poll=lambda: None, wait=lambda timeout=None: 0)
+        process.terminate = lambda: calls.terminated.append(args[1])
+        return process
+    monkeypatch.setattr(service.subprocess, "Popen", popen)
+    return calls
+
+
+def test_unwritable_folder_starts_helper_through_uac_with_fixed_args(elevated, runtime, monkeypatch):
+    prepared = service.prepare(17)
+    state = service._prepared
+    helper = str(state["helper"])
+
+    def shell(file, parameters, directory):
+        elevated.shell.append((file, parameters, directory))
+        ready = parameters.split('--ready-file ')[1].split(' ')[0].strip('"')
+        Path(ready).write_text("ready")
+        return SimpleNamespace(poll=lambda: None)
+    monkeypatch.setattr(service, "_shell_execute", shell)
+    assert service.apply(17, prepared["token"])["status"] == "restarting"
+    (file, parameters, directory), = elevated.shell
+    assert file == helper and directory == str(runtime.parent)
+    root = Path(state["folder"].name)
+    import os
+    expected = ["apply", "--pid", str(os.getpid()), "--exe", str(runtime),
+                "--asset", str(state["asset"]), "--backup", parameters.split("--backup ")[1].split(" ")[0],
+                "--sha256", state["sha256"], "--timeout", str(service.HELPER_TIMEOUT),
+                "--ready-file", parameters.split("--ready-file ")[1].split(" ")[0],
+                "--result-file", parameters.split("--result-file ")[1].split(" ")[0], "--cleanup"]
+    assert parameters == subprocess.list2cmdline(expected)
+    # The elevated helper never restarts the app: it would inherit admin rights.
+    assert "--restart" not in parameters
+    (restart_args, kwargs), = elevated.popen
+    assert restart_args[:2] == [helper, "relaunch"] and "shell" not in kwargs
+    assert restart_args[restart_args.index("--result-file") + 1] == expected[-2]
+    assert Path(expected[-2]).parent == root
+    assert runtime.read_bytes() == b"old executable"
+
+
+@pytest.mark.skipif(__import__("os").name != "nt", reason="Windows command-line parsing")
+def test_uac_parameters_round_trip_through_windows_parsing(tmp_path):
+    import ctypes
+    from ctypes import wintypes
+    args = ["apply", "--exe", r"C:\Program Files\Streaming Community\App.exe",
+            "--asset", r"C:\Users\A B\AppData\Local\Temp\sc-portable-update-x\payload\App.exe",
+            "--sha256", "a" * 64, "--cleanup"]
+    shell32 = ctypes.WinDLL("shell32")
+    shell32.CommandLineToArgvW.restype = ctypes.POINTER(wintypes.LPWSTR)
+    shell32.CommandLineToArgvW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+    count = ctypes.c_int()
+    argv = shell32.CommandLineToArgvW("helper.exe " + subprocess.list2cmdline(args), ctypes.byref(count))
+    try:
+        assert [argv[i] for i in range(1, count.value)] == args
+    finally:
+        ctypes.windll.kernel32.LocalFree(argv)
+
+
+def test_uac_declined_leaves_app_untouched_and_removes_staging(elevated, runtime, monkeypatch):
+    prepared = service.prepare(17)
+    root = Path(service._prepared["folder"].name)
+
+    def declined(*args):
+        raise UpdateDownloadError("Autorizzazione amministratore (UAC) negata: nessun file modificato")
+    monkeypatch.setattr(service, "_shell_execute", declined)
+    with pytest.raises(UpdateDownloadError, match="UAC"):
+        service.apply(17, prepared["token"])
+    assert elevated.terminated == ["relaunch"]  # our own restarter only
+    assert service._prepared is None and service._running is None
+    assert not root.exists()
+    assert runtime.read_bytes() == b"old executable"
+
+
+def test_restarter_start_failure_prevents_uac_prompt(elevated, runtime, monkeypatch):
+    prepared = service.prepare(17)
+    root = Path(service._prepared["folder"].name)
+
+    def broken(*args, **kwargs):
+        raise OSError("blocked")
+    monkeypatch.setattr(service.subprocess, "Popen", broken)
+    monkeypatch.setattr(service, "_shell_execute", lambda *a: pytest.fail("UAC prompt shown"))
+    with pytest.raises(OSError):
+        service.apply(17, prepared["token"])
+    assert service._prepared is None and not root.exists()
+
+
+class _FakeDll:
+    def __init__(self, **functions):
+        for name, function in functions.items():
+            setattr(self, name, function)
+
+
+def _fake_windows(monkeypatch, shell_execute):
+    import ctypes
+    calls = []
+    dlls = dict(
+        shell32=_FakeDll(ShellExecuteExW=shell_execute),
+        kernel32=_FakeDll(WaitForSingleObject=lambda h, ms: 258, GetExitCodeProcess=lambda h, c: 1,
+                          TerminateProcess=lambda h, c: 0),
+        user32=_FakeDll(GetForegroundWindow=lambda: None),
+        ole32=_FakeDll(CoInitializeEx=lambda r, f: calls.append("init") or 0,
+                       CoUninitialize=lambda: calls.append("uninit")),
+    )
+    for dll in dlls.values():
+        for name in vars(dll).copy():
+            # ctypes attributes are assigned on the function objects.
+            setattr(dll, name, _wrap(getattr(dll, name)))
+    monkeypatch.setattr(service, "_win", lambda name: dlls[name])
+    return calls, ctypes
+
+
+def _wrap(function):
+    def wrapper(*args):
+        return function(*args)
+    return wrapper
+
+
+def test_shell_execute_uses_runas_and_reports_declined_uac(monkeypatch):
+    import ctypes
+    seen = []
+
+    def shell_execute(pointer):
+        info = pointer._obj
+        seen.append((info.lpVerb, info.lpFile, info.lpParameters, info.lpDirectory,
+                     info.nShow, info.fMask))
+        ctypes.set_last_error(service.ERROR_CANCELLED)
+        return 0
+    calls, _ = _fake_windows(monkeypatch, shell_execute)
+    with pytest.raises(UpdateDownloadError, match="UAC"):
+        service._shell_execute(r"C:\T\helper.exe", '--exe "C:\\P F\\a.exe"', r"C:\P F")
+    (verb, file, parameters, directory, show, mask), = seen
+    assert (verb, file, directory, show) == ("runas", r"C:\T\helper.exe", r"C:\P F", 0)
+    assert parameters == '--exe "C:\\P F\\a.exe"'
+    assert mask & 0x40 and mask & 0x100  # process handle returned, synchronous
+    assert calls == ["init", "uninit"]
+
+
+def test_shell_execute_failure_other_than_decline(monkeypatch):
+    import ctypes
+
+    def shell_execute(pointer):
+        ctypes.set_last_error(2)
+        return 0
+    _fake_windows(monkeypatch, shell_execute)
+    with pytest.raises(UpdateDownloadError, match="amministratore non riuscito"):
+        service._shell_execute("helper.exe", "", "C:\\")
+
+
+def test_shell_execute_returns_process_handle(monkeypatch):
+    def shell_execute(pointer):
+        pointer._obj.hProcess = 1234
+        return 1
+    _fake_windows(monkeypatch, shell_execute)
+    process = service._shell_execute("helper.exe", "", "C:\\")
+    assert process.poll() is None  # WaitForSingleObject -> WAIT_TIMEOUT
+
+
+def test_preparation_removed_when_it_expires_or_is_replaced(runtime, release):
+    first = service.prepare(17)
+    first_root = Path(service._prepared["folder"].name)
+    service.prepare(17)
+    assert not first_root.exists()  # replaced preparation removed at once
+    state = service._prepared
+    root = Path(state["folder"].name)
+    service._expire(first["token"])  # stale timer of the replaced one: no effect
+    assert root.exists()
+    service._expire(state["token"])
+    assert service._prepared is None and not root.exists()
+
+
+def test_staging_sweep_removes_only_finished_or_stale_folders(tmp_path, monkeypatch):
+    import os
+    import time as clock
+    now = clock.time()
+    def folder(name, age=0, result=False):
+        path = tmp_path / name
+        (path / "payload").mkdir(parents=True)
+        (path / "payload" / service.HELPER).write_bytes(b"helper")
+        if result:
+            (path / "result-1").write_text("ok")
+        for item in (path / "payload" / service.HELPER, path / "payload", path):
+            os.utime(item, (now - age, now - age))
+        return path
+    stale = folder("sc-portable-update-stale", age=2 * 3600)
+    finished = folder("sc-portable-update-finished", result=True)
+    fresh = folder("sc-portable-update-fresh", age=60)
+    active = folder("sc-portable-update-active", age=2 * 3600)
+    foreign = folder("other-stale", age=2 * 3600)
+    monkeypatch.setattr(service, "_prepared", dict(folder=SimpleNamespace(name=str(active))))
+    monkeypatch.setattr(service, "_running", None)
+    removed = service.sweep_stale_staging(tmp_path, now=now)
+    assert sorted(removed) == sorted([stale, finished])
+    assert fresh.exists() and active.exists() and foreign.exists()
+
+
+def test_staging_sweep_only_for_frozen_distributions(monkeypatch):
+    monkeypatch.setattr(distribution, "mode", lambda: "source")
+    monkeypatch.setattr(service, "sweep_stale_staging", lambda *a: pytest.fail("swept"))
+    assert service.start_staging_sweep() is None
+
+
+def _helper_files(tmp_path):
+    exe, backup = tmp_path / "app.exe", tmp_path / "old.exe"
+    staging = tmp_path / "sc-portable-update-x"
+    (staging / "payload").mkdir(parents=True)
+    asset = staging / "payload" / "new.exe"
+    exe.write_bytes(b"old")
+    asset.write_bytes(b"new")
+    return exe, asset, backup, staging
+
+
+@pytest.mark.parametrize("correct", [True, False])
+def test_helper_cleans_staged_files_and_writes_result(tmp_path, monkeypatch, correct):
+    from app import portable_update as helper
+    exe, asset, backup, staging = _helper_files(tmp_path)
+    ready, result = staging / "ready-1", staging / "result-1"
+    @contextmanager
+    def process(pid, target):
+        yield lambda timeout: None
+    monkeypatch.setattr(helper, "_process", process)
+    restarted = []
+    monkeypatch.setattr(helper, "_restart", restarted.append)
+    digest = hashlib.sha256(b"new" if correct else b"other").hexdigest()
+    argv = ["apply", "--pid", "123", "--exe", str(exe), "--asset", str(asset),
+            "--backup", str(backup), "--sha256", digest, "--ready-file", str(ready),
+            "--result-file", str(result), "--cleanup", "--restart"]
+    if correct:
+        assert helper.main(argv) == 0
+    else:
+        with pytest.raises(SystemExit) as exit_info:
+            helper.main(argv)
+        assert exit_info.value.code == 1
+    assert result.read_text() == ("ok" if correct else "failed")
+    assert not asset.exists() and not ready.exists()
+    assert exe.read_bytes() == (b"new" if correct else b"old")
+    assert restarted == ([exe.resolve()] if correct else [])
+    # The folder is now marked finished: the next sweep removes it.
+    assert service.sweep_stale_staging(tmp_path) == [staging]
+
+
+@pytest.mark.parametrize("outcome,current,restarts", [
+    ("ok", b"new", True), ("failed", b"old", True), ("ok", b"tampered", False)])
+def test_relaunch_restarts_non_elevated_after_result(tmp_path, monkeypatch, outcome, current, restarts):
+    from app import portable_update as helper
+    exe = tmp_path / "app.exe"
+    exe.write_bytes(current)
+    result = tmp_path / "result-1"
+    result.write_text(outcome)
+    waits = []
+    @contextmanager
+    def process(pid, target):
+        yield waits.append
+    monkeypatch.setattr(helper, "_process", process)
+    restarted = []
+    monkeypatch.setattr(helper, "_restart", restarted.append)
+    call = lambda: helper.relaunch_after(pid=123, exe=exe, sha256=hashlib.sha256(b"new").hexdigest(),
+                                         result_file=result, timeout=5)
+    if restarts:
+        assert call() == outcome
+        assert restarted == [exe.resolve()] and waits == [60]
+    else:
+        with pytest.raises(helper.PortableUpdateError, match="mismatch"):
+            call()
+        assert restarted == []
+
+
+def test_relaunch_without_result_never_restarts(tmp_path, monkeypatch):
+    from app import portable_update as helper
+    exe = tmp_path / "app.exe"
+    exe.write_bytes(b"old")
+    @contextmanager
+    def process(pid, target):
+        yield lambda timeout: pytest.fail("waited")
+    monkeypatch.setattr(helper, "_process", process)
+    monkeypatch.setattr(helper, "_restart", lambda exe: pytest.fail("restarted"))
+    monkeypatch.setattr(helper.time, "sleep", lambda s: None)
+    ticks = iter([0, 1, 100])
+    monkeypatch.setattr(helper.time, "monotonic", lambda: next(ticks))
+    with pytest.raises(helper.PortableUpdateError, match="No result"):
+        helper.relaunch_after(pid=123, exe=exe, sha256="a" * 64,
+                              result_file=tmp_path / "result-1", timeout=10)

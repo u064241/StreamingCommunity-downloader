@@ -123,6 +123,10 @@ async def lifespan(app: FastAPI):
     # Jobs live in memory, so the staging directories of a previous run belong
     # to nobody now. After the check above, which is what vouches for TMP_DIR.
     job_manager.purge_stale_temp()
+    # Staging folders of an earlier in-app update (the helper that ran from
+    # one cannot delete it itself). Background thread, frozen builds only.
+    from app import portable_updates
+    portable_updates.start_staging_sweep()
     db.run_migrations()
     requests_service.register_job_listener()
     # Second listener, registered after the request one so a request's own row is

@@ -28,6 +28,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 
 
 class PortableUpdateError(RuntimeError):
@@ -226,33 +227,104 @@ def _restart(exe: Path) -> None:
                      close_fds=True, env=environment)
 
 
+def relaunch_after(*, pid: int, exe: str | Path, sha256: str,
+                   result_file: str | Path, timeout: float = 600) -> str:
+    """Non-elevated restarter for an elevated "apply".
+
+    Pins the application PID while it is still running, waits for the result
+    file of the elevated helper, then for the application to be gone, and
+    starts the EXE again. Nothing is started while the application is still
+    running, without a result, or when "ok" is reported but the EXE is not
+    the verified one. After a failed update the (restored) old EXE restarts.
+    """
+    if not math.isfinite(timeout) or not 0 < timeout <= 3600:
+        raise PortableUpdateError("Timeout must be in (0, 3600] seconds")
+    expected = _hash(sha256)
+    target = _path(exe)
+    result = _path(result_file, exists=False)
+    try:
+        with _process(pid, target) as wait:
+            deadline = time.monotonic() + timeout
+            while not result.is_file():
+                if time.monotonic() > deadline:
+                    raise PortableUpdateError("No result from the update helper")
+                time.sleep(0.5)
+            outcome = result.read_text(encoding="ascii", errors="replace").strip()
+            wait(60)  # never start a second instance next to the old one
+        target = _path(exe)
+        if outcome == "ok" and _digest(target) != expected:
+            raise PortableUpdateError("Installed EXE SHA256 mismatch")
+        _restart(target)
+    except OSError as exc:
+        raise PortableUpdateError(f"Relaunch failed: {exc}") from exc
+    return outcome
+
+
+def _discard(*paths: str | None) -> None:
+    """Best-effort removal of the staged files this helper was given."""
+    for value in paths:
+        if not value:
+            continue
+        try:
+            path = _path(value, exists=False)
+            if path.is_file():
+                path.unlink()
+        except (OSError, PortableUpdateError):
+            pass
+
+
+def _write_result(value: str, outcome: str) -> None:
+    try:
+        with _path(value, exists=False).open("x", encoding="ascii") as stream:
+            stream.write(outcome)
+    except (OSError, PortableUpdateError):
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("apply", "rollback"))
+    parser.add_argument("operation", choices=("apply", "rollback", "relaunch"))
     parser.add_argument("--pid", required=True, type=int)
     parser.add_argument("--exe", required=True)
-    parser.add_argument("--backup", required=True)
+    parser.add_argument("--backup")
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--timeout", type=float, default=60)
     parser.add_argument("--asset")
     parser.add_argument("--ready-file")
+    parser.add_argument("--result-file")
+    parser.add_argument("--cleanup", action="store_true")
     parser.add_argument("--backup-sha256")
     parser.add_argument("--failed-backup")
     parser.add_argument("--restart", action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.operation == "apply":
-            if not args.asset:
-                parser.error("apply requires --asset")
-            target = Path(args.exe).resolve()
-            replace_portable(pid=args.pid, exe=target, asset=args.asset,
-                             backup=args.backup, sha256=args.sha256, timeout=args.timeout,
-                             ready_file=args.ready_file)
-            if args.restart:
-                _restart(target)
+            if not args.asset or not args.backup:
+                parser.error("apply requires --asset and --backup")
+            outcome = "failed"
+            try:
+                target = Path(args.exe).resolve()
+                replace_portable(pid=args.pid, exe=target, asset=args.asset,
+                                 backup=args.backup, sha256=args.sha256, timeout=args.timeout,
+                                 ready_file=args.ready_file)
+                outcome = "ok"
+                if args.restart:
+                    _restart(target)
+            finally:
+                if args.cleanup:
+                    _discard(args.asset, args.ready_file)
+                if args.result_file:
+                    # Last: a result file marks the staging folder as finished.
+                    _write_result(args.result_file, outcome)
+        elif args.operation == "relaunch":
+            if not args.result_file:
+                parser.error("relaunch requires --result-file")
+            if relaunch_after(pid=args.pid, exe=args.exe, sha256=args.sha256,
+                              result_file=args.result_file, timeout=args.timeout) != "ok":
+                parser.exit(1, "Update failed; previous version restarted\n")
         else:
-            if not args.backup_sha256 or not args.failed_backup:
-                parser.error("rollback requires --backup-sha256 and --failed-backup")
+            if not args.backup or not args.backup_sha256 or not args.failed_backup:
+                parser.error("rollback requires --backup, --backup-sha256 and --failed-backup")
             rollback_portable(pid=args.pid, exe=args.exe, backup=args.backup,
                               failed_backup=args.failed_backup, current_sha256=args.sha256,
                               backup_sha256=args.backup_sha256, timeout=args.timeout)

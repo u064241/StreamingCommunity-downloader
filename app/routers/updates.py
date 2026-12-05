@@ -78,9 +78,12 @@ def _run(operation, *args):
 @router.get("/portable", dependencies=[MANAGE, Depends(_local)])
 def portable_status():
     mode = distribution.mode()
-    # Offered only when prepare() can succeed: portable build, a newer stable
-    # release, and its manifest records the EXE and helper hashes of the setup.
-    return {"mode": mode, "available": mode == "portable" and portable_updates.update_offer(),
+    # Offered only when prepare() can succeed: portable or installed build, a
+    # newer stable release, and its manifest records the EXE and helper hashes
+    # of the setup. "elevation": the update will show the Windows UAC prompt.
+    available = mode in portable_updates.MODES and portable_updates.update_offer()
+    return {"mode": mode, "available": available,
+            "elevation": available and portable_updates.elevation_required(),
             "token": _local_token}
 
 

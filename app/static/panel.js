@@ -56,16 +56,20 @@ async function loadPortableUpdate() {
   if (!can('MANAGE_SETTINGS')) return;
   try {
     _portableStatus = await api.get('/api/updates/portable');
+    const installed = _portableStatus.mode === 'installed';
     button.hidden = !_portableStatus.available;
-    message.textContent = _portableStatus.available
-      ? window.t("dynamic.ui79")
-      : window.t("dynamic.ui80");
+    if (installed) button.textContent = window.t("dynamic.updateInstalledButton");
+    message.textContent = !_portableStatus.available ? window.t("dynamic.ui80")
+      : _portableStatus.elevation ? window.t("dynamic.updateUacHint")
+      : installed ? window.t("dynamic.updateInstalledHint")
+      : window.t("dynamic.ui79");
   } catch (_) { message.textContent = window.t("dynamic.ui81"); }
 }
 
 async function installPortableUpdate() {
   if (_portableBusy || !_portableStatus?.available) return;
-  if (!await scConfirm(window.t("dynamic.ui82"))) return;
+  const installed = _portableStatus.mode === 'installed';
+  if (!await scConfirm(window.t(installed ? "dynamic.updateInstalledAsk" : "dynamic.ui82"))) return;
   _portableBusy = true;
   const button = document.getElementById('portable-update-button');
   const message = document.getElementById('portable-update-message');
@@ -87,6 +91,8 @@ async function installPortableUpdate() {
       message.textContent = window.t("dynamic.ui85");
       return;
     }
+    // Installed in Program Files: Windows asks for administrator consent now.
+    if (_portableStatus.elevation) message.textContent = window.t("dynamic.updateUacWaiting");
     const result = await post('/api/updates/portable/apply', { token: prepared.token, confirmed: true });
     message.textContent = result.message;
     button.hidden = true;

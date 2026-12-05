@@ -132,11 +132,31 @@ def test_network_error_hides_offer_without_caching_it(offer, monkeypatch):
     assert portable_updates._offers == {}
 
 
-@pytest.mark.parametrize("mode", ["installed", "source", "unknown"])
-def test_offer_only_for_portable_builds(monkeypatch, mode):
+@pytest.mark.parametrize("mode", ["source", "unknown"])
+def test_offer_only_for_portable_or_installed_builds(monkeypatch, mode):
     monkeypatch.setattr(distribution, "mode", lambda: mode)
     monkeypatch.setattr(portable_updates.updates, "check", lambda **kw: pytest.fail("no check"))
-    assert routes.portable_status()["available"] is False
+    status = routes.portable_status()
+    assert status["available"] is False and status["elevation"] is False
+
+
+@pytest.mark.parametrize("elevation", [True, False])
+def test_installed_build_is_offered_the_in_app_update(offer, monkeypatch, elevation):
+    monkeypatch.setattr(distribution, "mode", lambda: "installed")
+    monkeypatch.setattr(portable_updates, "_manifest", lambda r: (None, None))
+    monkeypatch.setattr(portable_updates, "elevation_required", lambda: elevation)
+    status = routes.portable_status()
+    assert status["mode"] == "installed" and status["available"] is True
+    # Program Files: the panel warns that Windows will show the UAC prompt.
+    assert status["elevation"] is elevation
+
+
+def test_no_elevation_flag_without_an_offer(offer, monkeypatch):
+    def refuse(r):
+        raise UpdateDownloadError("Release senza hash dell'EXE portable")
+    monkeypatch.setattr(portable_updates, "_manifest", refuse)
+    monkeypatch.setattr(portable_updates, "elevation_required", lambda: pytest.fail("probed"))
+    assert routes.portable_status()["elevation"] is False
 
 
 def test_staged_binaries_are_verified_before_being_prepared():

@@ -336,10 +336,13 @@ from pathlib import Path
 if getattr(sys, "frozen", False):
     executable_dir = Path(sys.executable).resolve().parent
     data_dir = executable_dir
-    # Program Files is read-only for the application after installation.
-    # Keep settings, databases and relative download paths in the user profile.
-    for variable in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
-        program_files = os.environ.get(variable)
+    # Program Files is read-only for the application after installation, and
+    # the per-user install lives under %LOCALAPPDATA%\Programs. Keep settings,
+    # databases and relative download paths in the user profile in both cases.
+    install_roots = [os.environ.get(v) for v in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)")]
+    if os.environ.get("LOCALAPPDATA"):
+        install_roots.append(os.path.join(os.environ["LOCALAPPDATA"], "Programs"))
+    for program_files in install_roots:
         if program_files and executable_dir.is_relative_to(Path(program_files).resolve()):
             data_dir = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "StreamingCommunityDownloader"
             data_dir.mkdir(parents=True, exist_ok=True)
@@ -404,7 +407,7 @@ if getattr(sys, "frozen", False):
 AppId={{4C51C76A-2F6D-4B0E-A0DD-39AC03C3F60C}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-DefaultDirName={commonpf64}\StreamingCommunity Downloader
+DefaultDirName={localappdata}\Programs\StreamingCommunity Downloader
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DefaultGroupName=StreamingCommunity Downloader
@@ -418,7 +421,7 @@ AppMutex={code:RunningMutex}
 CreateUninstallRegKey=not IsPortable and not IsUpdateExtract
 OutputDir="$DistDir"
 OutputBaseFilename=StreamingCommunityDownloader-Setup-v$Version
-PrivilegesRequired=admin
+PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\$AppName.exe
 LicenseFile="$ProjectRoot\LICENSE"
