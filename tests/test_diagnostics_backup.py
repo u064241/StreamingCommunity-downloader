@@ -1,5 +1,6 @@
 """Integrated diagnostics and safe application-settings backup."""
 
+from app import __version__
 from tests.conftest import do_setup
 
 
@@ -8,7 +9,7 @@ def test_diagnostics_is_read_only_and_redacts_sensitive_state(client, admin_cred
     response = client.get("/api/domain/diagnostics")
     assert response.status_code == 200
     data = response.json()
-    assert data["application"]["version"] == "2.8.1"
+    assert data["application"]["version"] == __version__
     assert "packages" in data and "tools" in data
     assert "password" not in response.text.lower()
     assert "token" not in response.text.lower()

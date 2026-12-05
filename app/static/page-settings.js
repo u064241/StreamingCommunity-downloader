@@ -571,7 +571,7 @@ const _SETTINGS_TAB_LOADERS = {
   nomi: () => loadNamingTemplates(),
   // Both read the same endpoint, and _loadAppSettings() shares the promise, so
   // this is still one fetch.
-  download: () => Promise.all([loadPerfSettings(), loadOutputSettings(), loadVideoSettings(), loadSourceProtection()]),
+  download: () => Promise.all([loadPerfSettings(), loadOutputSettings(), loadVideoSettings(), loadSourceProtection(), refreshEngines()]),
   notifiche: () => loadNotificationChannels(),
   hook: () => loadHooks(),
   mcp: () => loadMcpSettings(),
@@ -1648,6 +1648,7 @@ registerActions({
   'cfg:updateFfmpeg': () => updateFfmpeg(),
   'cfg:checkYtdlp': () => checkYtdlp(),
   'cfg:checkAria2': () => checkAria2(),
+  'cfg:refreshEngines': () => refreshEngines(true),
   'cfg:performanceProfile': (d, el) => selectPerformanceProfile(el.value),
   'cfg:resetConservative': () => resetConservativePreset(),
   'cfg:softetherStatus': () => loadSoftEtherStatus(),
@@ -1820,6 +1821,77 @@ async function checkAria2() {
 // down without a reload. Guarded: app.js owns the banner.
 function _refreshToolsBanner() {
   if (typeof loadToolsPresence === 'function') loadToolsPresence();
+}
+
+// ── Motori: one row per engine ──────────────────────────────────────────────
+// A row's button presses the engine's existing control, so the confirmation
+// and the SHA-256 path are the ones already there. Nothing installs from here.
+const ENGINE_ACTIONS = {ytdlp: 'cfg:checkYtdlp', aria2: 'cfg:checkAria2', ffmpeg: 'cfg:updateFfmpeg'};
+const ENGINE_LABELS = {ytdlp: 'yt-dlp', aria2: 'aria2c', ffmpeg: 'FFmpeg'};
+
+/** Pure: what a row says and whether its button applies. */
+function engineRowState(key, snap) {
+  if (key === 'ffmpeg') {
+    const gaps = (snap && snap.ffmpeg && snap.ffmpeg.gpu_gaps) || [];
+    const managed = (snap && snap.ffmpeg && snap.ffmpeg.managed) || {};
+    if (gaps.length) return {state: 'gap', backends: gaps.join(', '), button: 'update'};
+    return {state: 'ok', installed: managed.version || null, button: null};
+  }
+  const data = (snap && snap[key]) || {};
+  if (!data.present) return {state: 'missing', button: 'install'};
+  if (data.update_available) return {state: 'update', installed: data.installed, latest: data.latest, button: 'update'};
+  if (data.error) return {state: 'error', button: null};
+  return {state: 'current', installed: data.installed, button: null};
+}
+
+function engineRowText(row) {
+  const backends = (row.backends || '').toUpperCase();
+  switch (row.state) {
+    case 'gap': return t('engines.state.gap', {backends});
+    case 'missing': return t('engines.state.missing');
+    case 'update': return t('engines.state.update', {latest: row.latest || ''});
+    case 'error': return t('engines.state.error');
+    case 'current': return row.installed ? t('engines.state.current', {installed: row.installed}) : t('engines.state.ok');
+    default: return row.installed ? t('engines.state.current', {installed: row.installed}) : t('engines.state.ok');
+  }
+}
+
+function renderEngines(list, snap) {
+  list.replaceChildren();
+  for (const key of ['ytdlp', 'aria2', 'ffmpeg']) {
+    const row = engineRowState(key, snap);
+    const line = document.createElement('div');
+    line.className = 'd-flex align-items-center flex-wrap gap-2 mb-1';
+    const name = document.createElement('strong');
+    name.textContent = ENGINE_LABELS[key];
+    const text = document.createElement('span');
+    _settingsText(text, engineRowText(row));
+    line.append(name, text);
+    if (row.button) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-sm btn-outline-secondary';
+      _settingsText(button, t(row.button === 'install' ? 'engines.action.install' : 'engines.action.update'));
+      button.addEventListener('click', () => {
+        document.querySelector(`[data-action="${ENGINE_ACTIONS[key]}"]`)?.click();
+      });
+      line.append(button);
+    }
+    list.append(line);
+  }
+}
+
+async function refreshEngines(refresh = false) {
+  const list = document.getElementById('engines-list');
+  if (!list) return;
+  _settingsText(list, t('engines.checking'));
+  try {
+    const snap = await api.get(`/api/domain/engines${refresh ? '?refresh=true' : ''}`);
+    renderEngines(list, snap);
+    if (typeof renderEnginesBanner === 'function') renderEnginesBanner(snap);
+  } catch (e) {
+    _settingsText(list, _settingsError(e, t('common.error')));
+  }
 }
 
 async function updateFfmpeg() {

@@ -18,7 +18,7 @@ from app import config
 from app.auth.deps import require
 from app.auth.permissions import Permission
 from app.config import get_settings, save_settings
-from app.core import animeunity, domain_recovery, home, hosts, metadata, naming, source_budget
+from app.core import animeunity, domain_recovery, engines, home, hosts, metadata, naming, source_budget
 from app.core.paths import validate_library_path
 from app.core.page import get_domain_version
 
@@ -865,6 +865,13 @@ async def ytdlp_status():
     return await asyncio.to_thread(ytdlp_update.status)
 
 
+@router.get("/engines", dependencies=[Depends(require(Permission.DOWNLOAD))])
+async def engines_status(refresh: bool = False):
+    """yt-dlp, aria2c and FFmpeg: installed, latest, update or encoder gap.
+    GitHub is asked at most once per six hours unless refresh is set."""
+    return await asyncio.to_thread(engines.snapshot, refresh)
+
+
 @router.get("/tools/presence", dependencies=[Depends(require(Permission.DOWNLOAD))])
 def tools_presence():
     """Whether yt-dlp and FFmpeg can run here at all. Local only: no network,
@@ -890,6 +897,7 @@ async def update_ytdlp():
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Aggiornamento yt-dlp non riuscito: {exc}") from exc
+    engines.invalidate()
     return {**result, "status": await asyncio.to_thread(ytdlp_update.status)}
 
 
@@ -910,6 +918,7 @@ async def update_aria2():
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Aggiornamento aria2c non riuscito: {exc}") from exc
+    engines.invalidate()
     return {**result, "status": await asyncio.to_thread(aria2_update.status)}
 
 
@@ -920,6 +929,7 @@ async def update_ffmpeg():
     try:
         result = await asyncio.to_thread(ffmpeg_update.update)
         get_ffmpeg_exe.cache_clear()
+        engines.invalidate()
         return result
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Aggiornamento FFmpeg non riuscito: {exc}") from exc

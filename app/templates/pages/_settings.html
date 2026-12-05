@@ -430,6 +430,14 @@
 
       <div class="settings-pane" data-settings-pane="download" style="display:none">
       <div class="settings-section">
+        <p class="settings-section-label" data-i18n="engines.title">Motori</p>
+        <p class="settings-section-hint" data-i18n="engines.hint">Motori esterni usati da download e conversione. Si aggiornano solo su tua richiesta, con verifica SHA-256.</p>
+        <div id="engines-list" class="form-text" role="status" aria-live="polite"></div>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-action="cfg:refreshEngines" data-i18n="engines.refresh">Ricontrolla</button>
+        </div>
+      </div>
+      <div class="settings-section">
         <p class="settings-section-label" data-i18n="settings.hardware.title">Hardware e suggerimenti</p>
         <p class="settings-section-hint" data-i18n="settings.hardware.hint">Analizza il computer che esegue il portale e lo stato della sorgente, poi applica il profilo download adatto (Conservativo, Bilanciato o Veloce). Encoder e formato video restano invariati.</p>
         <div id="source-protection-status" class="alert alert-warning py-2 px-3 small" role="status" aria-live="polite" hidden></div>

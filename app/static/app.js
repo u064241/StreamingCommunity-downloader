@@ -278,6 +278,65 @@ async function loadToolsPresence() {
     const presence = await api.get('/api/domain/tools/presence');
     if (seq === _toolsPresenceSeq) renderToolsBanner(presence);
   } catch (e) { /* the banner is a hint, not worth a console error */ }
+  loadEnginesBanner();
+}
+
+// ── External engines: update banner ──────────────────────────────────────────
+// Same shell banner pattern as the tools one. The server caches GitHub's answer
+// for six hours, so calling this on every navigation costs nothing usually.
+const ENGINE_NAMES = {ytdlp: 'yt-dlp', aria2: 'aria2c', ffmpeg: 'FFmpeg'};
+const ENCODER_NAMES = {nvenc: 'NVENC', amf: 'AMF'};
+let _enginesSeq = 0;
+
+/** Identifies one offer, so a dismissal ends when the offer changes (new release, new gap). */
+function engineDismissKey(key, snap) {
+  if (key === 'ffmpeg') return 'ffmpeg:' + ((snap.ffmpeg && snap.ffmpeg.gpu_gaps) || []).join('+');
+  return key + ':' + ((snap[key] && snap[key].latest) || '');
+}
+
+/** Pure: the offers still to show, given the dismissals already made. */
+function enginesBannerItems(snap, dismissed) {
+  if (!snap || !Array.isArray(snap.banner)) return [];
+  return snap.banner
+    .map(key => ({key, id: engineDismissKey(key, snap)}))
+    .filter(item => !(dismissed || []).includes(item.id));
+}
+
+function _enginesDismissed() {
+  try { return JSON.parse(localStorage.getItem('sc.enginesDismissed') || '[]'); } catch (e) { return []; }
+}
+
+async function loadEnginesBanner() {
+  const seq = ++_enginesSeq;
+  try {
+    const snap = await api.get('/api/domain/engines');
+    if (seq === _enginesSeq) renderEnginesBanner(snap);
+  } catch (e) { /* a hint, not worth a console error */ }
+}
+
+function renderEnginesBanner(snap) {
+  const banner = document.getElementById('engines-banner');
+  if (!banner) return;
+  const items = enginesBannerItems(snap, _enginesDismissed());
+  banner.dataset.ids = JSON.stringify(items.map(item => item.id));
+  if (!items.length) { banner.style.display = 'none'; return; }
+  const sentences = items.map(item => item.key === 'ffmpeg'
+    ? t('engines.banner.gap', {backends: snap.ffmpeg.gpu_gaps.map(b => ENCODER_NAMES[b] || b).join(', ')})
+    : t('engines.banner.update', {name: ENGINE_NAMES[item.key], latest: snap[item.key].latest || ''}));
+  document.getElementById('engines-banner-message').textContent =
+    `${sentences.join(' ')} ${t('engines.banner.where')}`;
+  banner.style.display = '';
+}
+
+function dismissEnginesBanner() {
+  const banner = document.getElementById('engines-banner');
+  if (!banner) return;
+  let ids = [];
+  try { ids = JSON.parse(banner.dataset.ids || '[]'); } catch (e) { ids = []; }
+  try {
+    localStorage.setItem('sc.enginesDismissed', JSON.stringify([..._enginesDismissed(), ...ids]));
+  } catch (e) { /* private mode: the banner simply returns next time */ }
+  banner.style.display = 'none';
 }
 
 /** Pure: which tools the banner names, and which dismissals survive. */
@@ -325,6 +384,8 @@ registerActions({
   'domain:dismiss': () => dismissDomainCandidate(),
   'tools:dismiss':  () => dismissToolsBanner(),
   'tools:settings': () => openToolsSettings(),
+  'engines:dismiss': () => dismissEnginesBanner(),
+  'engines:settings': () => openToolsSettings(),
   // The sidebar's nav. The page name rides on the same data-page the active
   // highlight already reads, so the two cannot disagree about which link is
   // which. Through navigate(), not showPage(), so a click leaves an address
