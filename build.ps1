@@ -51,14 +51,35 @@ function New-UpdateManifest {
     # only separately published Windows package; it already offers install and
     # portable modes. tests/test_fix_ops_manifest.py runs this function in
     # isolation.
+    # -PayloadPaths: the EXE and helper compiled into the setup. Their size and
+    # SHA-256 are attached to the setup record as "portable_payload": the
+    # portable in-app update downloads the setup, extracts these two files with
+    # the setup's own silent extract mode (/SCUPDATEEXTRACT=1) and checks them
+    # against this record. No extra asset is published.
     param(
         [Parameter(Mandatory)][string]$Version,
-        [Parameter(Mandatory)][string[]]$AssetPaths
+        [Parameter(Mandatory)][string[]]$AssetPaths,
+        [string[]]$PayloadPaths = @()
     )
+    $setupName = "StreamingCommunityDownloader-Setup-v$Version.exe"
+    $payload = $null
+    if ($PayloadPaths.Count -gt 0) {
+        $payloadFiles = foreach ($path in $PayloadPaths) {
+            $file = Get-Item -LiteralPath $path
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            [ordered]@{ name = $file.Name; size = $file.Length; sha256 = $hash }
+        }
+        $payload = [ordered]@{ extract = 'inno-sc-update-extract-1'; files = @($payloadFiles) }
+    }
     $records = foreach ($asset in $AssetPaths) {
         $file = Get-Item -LiteralPath $asset
         $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
-        [ordered]@{ name = $file.Name; size = $file.Length; sha256 = $hash }
+        $record = [ordered]@{ name = $file.Name; size = $file.Length; sha256 = $hash }
+        if ($payload -and $file.Name -eq $setupName) { $record['portable_payload'] = $payload }
+        $record
+    }
+    if ($payload -and -not ($records | Where-Object { $_.Contains('portable_payload') })) {
+        throw "Payload portable senza setup $setupName tra gli asset."
     }
     return [ordered]@{
         schema = 1
@@ -387,9 +408,14 @@ DefaultDirName={commonpf64}\StreamingCommunity Downloader
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DefaultGroupName=StreamingCommunity Downloader
-Uninstallable=yes
-AppMutex=Local\StreamingCommunityDownloaderRunning
-CreateUninstallRegKey=not IsPortable
+; /SCUPDATEEXTRACT=1 (portable in-app update only): copy the EXE and helper
+; into /DIR and nothing else. No uninstaller, registry entry, marker, shortcut
+; or [Run]; refused unless very silent, non-admin (/CURRENTUSER) and with /DIR.
+; The running-app mutex is skipped because the running app performs the update.
+PrivilegesRequiredOverridesAllowed=commandline
+Uninstallable=not IsUpdateExtract
+AppMutex={code:RunningMutex}
+CreateUninstallRegKey=not IsPortable and not IsUpdateExtract
 OutputDir="$DistDir"
 OutputBaseFilename=StreamingCommunityDownloader-Setup-v$Version
 PrivilegesRequired=admin
@@ -430,29 +456,29 @@ english.CloseBeforeUninstall=StreamingCommunity Downloader is still running. Clo
 $SoftEtherFileEntries
 Source: "$exePath"; DestDir: "{app}"; Flags: ignoreversion
 Source: "$helperExePath"; DestDir: "{app}"; Flags: ignoreversion
-Source: "$portableMarker"; DestDir: "{app}"; DestName: "sc-distribution.json"; Flags: ignoreversion; Check: IsPortable
-Source: "$installedMarker"; DestDir: "{app}"; DestName: "sc-distribution.json"; Flags: ignoreversion; Check: not IsPortable
+Source: "$portableMarker"; DestDir: "{app}"; DestName: "sc-distribution.json"; Flags: ignoreversion; Check: IsPortable and not IsUpdateExtract
+Source: "$installedMarker"; DestDir: "{app}"; DestName: "sc-distribution.json"; Flags: ignoreversion; Check: not IsPortable and not IsUpdateExtract
 [Registry]
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "DisplayName"; ValueData: "StreamingCommunity Downloader"; Flags: uninsdeletekey; Check: IsPortable
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "DisplayVersion"; ValueData: "{#MyAppVersion}"; Check: IsPortable
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "Publisher"; ValueData: "u064241"; Check: IsPortable
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"; Check: IsPortable
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "DisplayIcon"; ValueData: "{app}\$AppName.exe"; Check: IsPortable
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "UninstallString"; ValueData: """{uninstallexe}"""; Check: IsPortable
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "QuietUninstallString"; ValueData: """{uninstallexe}"" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART"; Check: IsPortable
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: dword; ValueName: "NoModify"; ValueData: "1"; Check: IsPortable
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: dword; ValueName: "NoRepair"; ValueData: "1"; Check: IsPortable
+Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "DisplayName"; ValueData: "StreamingCommunity Downloader"; Flags: uninsdeletekey; Check: IsPortable and not IsUpdateExtract
+Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "DisplayVersion"; ValueData: "{#MyAppVersion}"; Check: IsPortable and not IsUpdateExtract
+Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "Publisher"; ValueData: "u064241"; Check: IsPortable and not IsUpdateExtract
+Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"; Check: IsPortable and not IsUpdateExtract
+Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "DisplayIcon"; ValueData: "{app}\$AppName.exe"; Check: IsPortable and not IsUpdateExtract
+Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "UninstallString"; ValueData: """{uninstallexe}"""; Check: IsPortable and not IsUpdateExtract
+Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "QuietUninstallString"; ValueData: """{uninstallexe}"" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART"; Check: IsPortable and not IsUpdateExtract
+Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: dword; ValueName: "NoModify"; ValueData: "1"; Check: IsPortable and not IsUpdateExtract
+Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: dword; ValueName: "NoRepair"; ValueData: "1"; Check: IsPortable and not IsUpdateExtract
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"
 [Icons]
-Name: "{group}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Check: not IsPortable
-Name: "{group}\{cm:UninstallName}"; Filename: "{uninstallexe}"; Check: not IsPortable
-Name: "{autodesktop}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsPortable
-Name: "{userprograms}\StreamingCommunity Downloader\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Check: IsPortable
-Name: "{userprograms}\StreamingCommunity Downloader\{cm:UninstallName}"; Filename: "{uninstallexe}"; Check: IsPortable
-Name: "{userdesktop}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Check: PortableDesktop
+Name: "{group}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Check: not IsPortable and not IsUpdateExtract
+Name: "{group}\{cm:UninstallName}"; Filename: "{uninstallexe}"; Check: not IsPortable and not IsUpdateExtract
+Name: "{autodesktop}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsPortable and not IsUpdateExtract
+Name: "{userprograms}\StreamingCommunity Downloader\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Check: IsPortable and not IsUpdateExtract
+Name: "{userprograms}\StreamingCommunity Downloader\{cm:UninstallName}"; Filename: "{uninstallexe}"; Check: IsPortable and not IsUpdateExtract
+Name: "{userdesktop}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Check: PortableDesktop and not IsUpdateExtract
 [Run]
-Filename: "{app}\$AppName.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runascurrentuser
+Filename: "{app}\$AppName.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runascurrentuser; Check: not IsUpdateExtract
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\tmp"; Check: ShouldRemoveTemporaryData
 Type: filesandordirs; Name: "{app}\logs"; Check: ShouldRemoveTemporaryData
@@ -484,6 +510,27 @@ function PortableUninstallKey(Param: String): String;
 begin
   Result := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\StreamingCommunityDownloader-Portable-' +
     Lowercase(GetSHA256OfUnicodeString(Lowercase(RemoveBackslashUnlessRoot(ExpandConstant('{app}')))));
+end;
+
+function IsUpdateExtract: Boolean;
+begin
+  Result := ExpandConstant('{param:SCUPDATEEXTRACT|0}') = '1';
+end;
+
+function RunningMutex(Param: String): String;
+begin
+  if IsUpdateExtract then Result := ''
+  else Result := 'Local\StreamingCommunityDownloaderRunning';
+end;
+
+function InitializeSetup: Boolean;
+begin
+  Result := True;
+  // Extract mode only as the portable updater runs it: very silent,
+  // per-user (no elevation, no HKLM) and into an explicit folder.
+  if IsUpdateExtract and ((not WizardSilent) or IsAdminInstallMode or
+     (ExpandConstant('{param:DIR|}') = '')) then
+    Result := False;
 end;
 
 function ShouldRemoveTemporaryData: Boolean;
@@ -576,13 +623,16 @@ end;
             if ($LASTEXITCODE -ne 0) { throw 'Compilazione installer Inno Setup fallita.' }
             $outputPath = Join-Path $DistDir "$AppName-Setup-v$Version.exe"
             if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { throw 'Installer Inno Setup non trovato.' }
-            if (-not $Release) { Remove-Item -LiteralPath $exePath -Force }
             # The installer already contains both executables. Keep only the
             # setup in dist after packaging; the standalone files are build
-            # intermediates and are not published separately.
-            foreach ($intermediate in @($exePath, $helperExePath)) {
-                if (Test-Path -LiteralPath $intermediate -PathType Leaf) {
-                    Remove-Item -LiteralPath $intermediate -Force
+            # intermediates and are not published separately. A release keeps
+            # them until update-manifest.json records their hashes, then
+            # removes them below.
+            if (-not $Release) {
+                foreach ($intermediate in @($exePath, $helperExePath)) {
+                    if (Test-Path -LiteralPath $intermediate -PathType Leaf) {
+                        Remove-Item -LiteralPath $intermediate -Force
+                    }
                 }
             }
             # The setup already contains both Install and Portable modes, so
@@ -602,9 +652,14 @@ end;
             Remove-Item -LiteralPath $portablePath -Force
         }
         $assets = @($outputPath)
-        $manifest = New-UpdateManifest -Version $Version -AssetPaths $assets
+        # The EXE and helper were kept in dist for this step: their hashes go
+        # in the manifest as the setup's portable payload.
+        foreach ($payloadFile in @($exePath, $helperExePath)) {
+            if (-not (Test-Path -LiteralPath $payloadFile -PathType Leaf)) { throw "Payload portable mancante: $payloadFile" }
+        }
+        $manifest = New-UpdateManifest -Version $Version -AssetPaths $assets -PayloadPaths @($exePath, $helperExePath)
         $manifestPath = Join-Path $DistDir 'update-manifest.json'
-        $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+        $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding utf8
         $checksums = $manifest.assets | ForEach-Object { "$($_.sha256)  $($_.name)" }
         $checksums | Set-Content -LiteralPath (Join-Path $DistDir 'SHA256SUMS.txt') -Encoding ascii
         Write-Host "Release manifest: $manifestPath" -ForegroundColor Green

@@ -2,9 +2,23 @@
 
 Only the application EXE is replaced. Data and helper upgrades remain manual.
 After a verified replacement the external helper restarts the application.
+
+Package source: the release Setup, the only Windows package published. The
+setup is downloaded, checked against update-manifest.json, run in its silent
+extract mode (/SCUPDATEEXTRACT=1, see build.ps1) into a fresh temporary
+folder, and the two extracted files are checked against the EXE and helper
+hashes the same manifest records for that setup.
+
+Trust model (accepted while the releases are unsigned): the SHA-256 values in
+update-manifest.json, fetched over HTTPS from the pinned GitHub release, prove
+the files are the ones published on GitHub. They do NOT prove who built them:
+anyone able to publish a release on the repository can publish a matching
+manifest. No Authenticode signature is required; verify_authenticode() stays
+available in app.update_download for when the binaries are signed.
 """
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -15,25 +29,36 @@ import tempfile
 import threading
 import time
 from urllib.parse import quote
-import zipfile
+
+import requests
 
 from app import distribution, updates
 from app.portable_update import _path
-from app.update_download import (
-    UpdateDownloadError, download_verified, github_response, verify_authenticode,
-)
+from app.update_download import UpdateDownloadError, download_verified, github_response
+
+logger = logging.getLogger(__name__)
 
 EXE = "StreamingCommunityDownloader.exe"
 HELPER = "StreamingCommunityDownloader-Updater.exe"
-# SHA-1 thumbprints of the Authenticode certificates allowed to sign a release.
-# EMPTY = SIGNATURE CHECK DISABLED: the release binaries are not signed yet, so
-# the in-app update refuses to run and the user updates by hand. The manifest
-# and its SHA-256 only prove integrity against GitHub, not who built the file.
-# Fill this in once build.ps1 signs the executables.
-EXPECTED_SIGNER_THUMBPRINTS: tuple[str, ...] = ()
+MAX_BYTES = 2 * 1024**3
+# Must match New-UpdateManifest and the [Code] section of build.ps1.
+SETUP_EXTRACT = "inno-sc-update-extract-1"
+# Fixed arguments: no shell, nothing caller-controlled except the /DIR folder,
+# which is a fresh child of our own temporary directory. /CURRENTUSER keeps
+# the setup in non-admin mode (no UAC, no HKLM); the extract mode writes no
+# uninstaller, registry entry, marker or shortcut and refuses any other mode.
+EXTRACT_ARGS = (
+    "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCANCEL", "/SP-",
+    "/NOCLOSEAPPLICATIONS", "/NORESTARTAPPLICATIONS", "/CURRENTUSER", "/LANG=english",
+    "/SCUPDATEEXTRACT=1",
+)
+# A ~120 MB setup normally extracts in seconds; antivirus scanning of the two
+# PyInstaller executables can take much longer on slow machines.
+EXTRACT_TIMEOUT = 10 * 60
 _lock = threading.Lock()
 _prepared = None
 _running = None
+_offers: dict[str, bool] = {}
 PREPARED_TTL = 30 * 60
 HELPER_READY_TIMEOUT = 120
 
@@ -49,25 +74,45 @@ def _release_asset(release, name):
     return asset
 
 
-def signature_check_enabled() -> bool:
-    return any(EXPECTED_SIGNER_THUMBPRINTS)
+def setup_asset_name(version):
+    return f"StreamingCommunityDownloader-Setup-v{version}.exe"
 
 
-def portable_asset_name(version):
-    return f"StreamingCommunityDownloader-{version}-Portable.zip"
+def _file_record(record, name=None):
+    if (not isinstance(record, dict) or not isinstance(record.get("name"), str)
+            or (name is not None and record["name"] != name)
+            or type(record.get("size")) is not int or not 0 < record["size"] <= MAX_BYTES
+            or not isinstance(record.get("sha256"), str)
+            or not re.fullmatch(r"[0-9a-fA-F]{64}", record["sha256"])):
+        raise UpdateDownloadError("Dimensione o SHA256 non valido")
+    return record
 
 
-def portable_record(data, version):
-    """The portable package entry of an update-manifest.json written by build.ps1."""
-    if (data.get("schema") != 1 or data.get("variant") != "u064241"
+def setup_record(data, version):
+    """The setup entry of an update-manifest.json written by build.ps1, with
+    the size and SHA-256 of the EXE and helper it contains."""
+    if (not isinstance(data, dict) or data.get("schema") != 1 or data.get("variant") != "u064241"
             or data.get("channel") != "stable" or data.get("repository") != distribution.PRODUCT
-            or data.get("version") != version):
+            or data.get("version") != version or not isinstance(data.get("assets"), list)):
         raise UpdateDownloadError("Manifest incompatibile con questa release")
-    name = portable_asset_name(version)
-    records = [a for a in data["assets"] if a["name"] == name]
+    name = setup_asset_name(version)
+    records = [a for a in data["assets"] if isinstance(a, dict) and a.get("name") == name]
     if len(records) != 1:
-        raise UpdateDownloadError("Pacchetto portable mancante o duplicato")
-    return records[0]
+        raise UpdateDownloadError("Setup mancante o duplicato nel manifest")
+    record = _file_record(records[0], name)
+    payload = record.get("portable_payload")
+    if not isinstance(payload, dict) or payload.get("extract") != SETUP_EXTRACT:
+        # Releases built before the payload hashes existed (v2.8.2 and older).
+        raise UpdateDownloadError(
+            "Release senza hash dell'EXE portable: aggiorna manualmente dal setup")
+    files = payload.get("files")
+    if (not isinstance(files, list) or len(files) != 2
+            or sorted(f.get("name", "") if isinstance(f, dict) else "" for f in files)
+            != sorted([EXE, HELPER])):
+        raise UpdateDownloadError("Contenuto portable del manifest non valido")
+    for item in files:
+        _file_record(item)
+    return record
 
 
 def _manifest(release):
@@ -78,13 +123,42 @@ def _manifest(release):
             payload.extend(chunk)
             if len(payload) > 256 * 1024:
                 raise UpdateDownloadError("Manifest troppo grande")
-    record = portable_record(json.loads(payload.decode("utf-8-sig")), release["version"])
+    record = setup_record(json.loads(payload.decode("utf-8-sig")), release["version"])
     asset = _release_asset(release, record["name"])
-    if (type(record["size"]) is not int or not 0 < record["size"] <= 2 * 1024**3
-            or record["size"] != asset["size"]
-            or not re.fullmatch(r"[0-9a-fA-F]{64}", record["sha256"])):
+    if record["size"] != asset["size"]:
         raise UpdateDownloadError("Dimensione o SHA256 non valido")
     return asset, record
+
+
+def _stable(release):
+    return (release.get("status") == "update_available" and not release.get("draft")
+            and not release.get("prerelease")
+            and bool(re.fullmatch(r"\d+\.\d+\.\d+", release.get("version", ""))))
+
+
+def update_offer() -> bool:
+    """Whether prepare() has a release it can install, for the panel button.
+
+    Uses the cached release check (no forced GitHub call) and reads the small
+    manifest once per tag. A definite refusal is cached; network errors are not.
+    """
+    try:
+        if distribution.mode() != "portable":
+            return False
+        release = updates.check()
+        if not _stable(release):
+            return False
+        tag = release["tag"]
+        if tag not in _offers:
+            try:
+                _manifest(release)
+                _offers[tag] = True
+            except UpdateDownloadError:
+                _offers[tag] = False
+        return _offers[tag]
+    except (requests.RequestException, OSError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("Portable update offer unavailable: %r", exc)
+        return False
 
 
 def _idle():
@@ -106,53 +180,77 @@ def _runtime():
     return exe, helper
 
 
+def _extract(setup: Path, root: Path) -> Path:
+    """Run the verified setup in extract mode; return the folder holding
+    exactly the EXE and the helper."""
+    destination = root / "payload"  # created by the setup: must not exist yet
+    try:
+        completed = subprocess.run(
+            [str(setup), *EXTRACT_ARGS, f"/DIR={destination}"],
+            cwd=root, timeout=EXTRACT_TIMEOUT, check=False, shell=False,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except subprocess.TimeoutExpired as exc:
+        # Only the setup loader is killed; its child may still be writing to
+        # the temporary folder, which prepare() then removes best-effort.
+        raise UpdateDownloadError("Estrazione dal setup non completata entro 10 minuti") from exc
+    except OSError as exc:
+        logger.warning("Setup extraction could not start: %r", exc)
+        raise UpdateDownloadError("Avvio dell'estrazione dal setup non riuscito") from exc
+    if completed.returncode != 0:
+        logger.warning("Setup extraction exit code %s", completed.returncode)
+        raise UpdateDownloadError("Estrazione dal setup non riuscita")
+    try:
+        entries = list(os.scandir(destination))
+    except OSError as exc:
+        raise UpdateDownloadError("Estrazione dal setup non riuscita") from exc
+    # Exactly the two expected regular files, nothing else is ever used.
+    if (sorted(e.name for e in entries) != sorted([EXE, HELPER])
+            or any(e.is_symlink() or not e.is_file(follow_symlinks=False) for e in entries)):
+        raise UpdateDownloadError("Contenuto estratto dal setup non riconosciuto")
+    return destination
+
+
+def _verify(path: Path, record) -> None:
+    if path.stat().st_size != record["size"]:
+        raise UpdateDownloadError("Dimensione file estratto non corrispondente")
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if digest != record["sha256"].lower():
+        raise UpdateDownloadError("SHA256 file estratto non corrispondente")
+
+
 def prepare(owner):
     global _prepared
     with _lock:
         if _running is not None:
             raise UpdateDownloadError("Aggiornamento già avviato; riavvia l'app per riprovare")
-        if not signature_check_enabled():
-            # Fail-closed, before any download: nothing unsigned is ever run.
-            raise UpdateDownloadError(
-                "Verifica firma disattivata: aggiornamento automatico non eseguito. "
-                "Scarica la nuova versione dalla pagina delle release.")
         _runtime()
         _idle()
         release = updates.check(force=True)
-        if (release.get("status") != "update_available" or release.get("draft")
-                or release.get("prerelease")
-                or not re.fullmatch(r"\d+\.\d+\.\d+", release.get("version", ""))):
+        if not _stable(release):
             raise UpdateDownloadError("Nessuna release stabile aggiornabile")
         asset, record = _manifest(release)
-        folder = tempfile.TemporaryDirectory(prefix="sc-portable-update-")
+        folder = tempfile.TemporaryDirectory(prefix="sc-portable-update-",
+                                             ignore_cleanup_errors=True)
         try:
-            archive = download_verified(asset["url"], record["sha256"], folder.name)
-            if archive.stat().st_size != record["size"]:
+            root = Path(folder.name)
+            setup = download_verified(asset["url"], record["sha256"], root)
+            if setup.name != record["name"] or setup.stat().st_size != record["size"]:
                 raise UpdateDownloadError("Dimensione pacchetto non corrispondente")
-            target = Path(folder.name) / EXE
-            staged_helper = Path(folder.name) / HELPER
-            # Never extract paths supplied by ZIP entries. Only the exact root EXE.
-            with zipfile.ZipFile(archive) as package:
-                entries = package.infolist()
-                if (sorted(e.filename for e in entries) != sorted([EXE, HELPER, distribution.MARKER])
-                        or any(e.file_size > 2 * 1024**3 or e.is_dir() for e in entries)
-                        or package.getinfo(distribution.MARKER).file_size > 4096):
-                    raise UpdateDownloadError("Contenuto pacchetto portable non supportato")
-                marker = json.loads(package.read(distribution.MARKER))
-                if marker != {"schema": 1, "repository": distribution.PRODUCT, "mode": "portable"}:
-                    raise UpdateDownloadError("Marker pacchetto non valido")
-                with package.open(EXE) as src, target.open("xb") as dst:
-                    import shutil
-                    shutil.copyfileobj(src, dst, 1024 * 1024)
-                with package.open(HELPER) as src, staged_helper.open("xb") as dst:
-                    import shutil
-                    shutil.copyfileobj(src, dst, 1024 * 1024)
+            # The only thing ever executed from the download: the setup whose
+            # SHA-256 matched the manifest, with the fixed EXTRACT_ARGS.
+            staged = _extract(setup, root)
+            setup.unlink()  # ~120 MB, no longer needed
+            expected = {item["name"]: item for item in record["portable_payload"]["files"]}
+            target = staged / EXE
+            staged_helper = staged / HELPER
             # Both files are executed during apply(): the helper directly,
             # the application when the helper restarts it.
             for binary in (target, staged_helper):
-                verify_authenticode(binary, EXPECTED_SIGNER_THUMBPRINTS)
-            with target.open("rb") as stream:
-                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                _verify(binary, expected[binary.name])
+            digest = expected[EXE]["sha256"].lower()
             if _prepared:
                 _prepared["folder"].cleanup()
             token = secrets.token_urlsafe(32)

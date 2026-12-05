@@ -95,12 +95,17 @@ def test_explicit_false_ack_cannot_bypass_consent_already_stored(client, monkeyp
     assert response.status_code == 400
 
 
-def test_portable_prepare_and_apply_stay_closed_without_a_published_zip(monkeypatch):
+def test_portable_prepare_refusal_for_release_without_payload_is_a_409(monkeypatch):
     from fastapi import HTTPException
     from app.routers import updates as routes
+    from app.update_download import UpdateDownloadError
 
-    assert routes.PORTABLE_ZIP_PUBLISHED is False
-    monkeypatch.setattr(routes.portable_updates, "prepare", lambda *a: pytest.fail("prepare reached"))
+    assert not hasattr(routes, "PORTABLE_ZIP_PUBLISHED")
+
+    def refuse(owner):
+        raise UpdateDownloadError("Release senza hash dell'EXE portable: aggiorna manualmente dal setup")
+    monkeypatch.setattr(routes.portable_updates, "prepare", refuse)
     with pytest.raises(HTTPException) as exc:
         routes.prepare_portable(user=type("U", (), {"id": 1})())
     assert exc.value.status_code == 409
+    assert "aggiorna manualmente" in exc.value.detail

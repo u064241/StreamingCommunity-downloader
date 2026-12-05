@@ -28,26 +28,64 @@ def _record(name, content=b"x"):
     return dict(name=name, size=len(content), sha256=hashlib.sha256(content).hexdigest())
 
 
-def test_manifest_with_installer_and_portable_zip_is_accepted():
-    portable = _record(portable_updates.portable_asset_name(VERSION))
-    data = _manifest([_record(f"StreamingCommunityDownloader-Setup-v{VERSION}.exe"), portable])
-    assert portable_updates.portable_record(data, VERSION) == portable
+SETUP = f"StreamingCommunityDownloader-Setup-v{VERSION}.exe"
 
 
-def test_installer_only_manifest_is_refused():
-    # What build.ps1 published before the fix: the update could never start.
-    data = _manifest([_record(f"StreamingCommunityDownloader-Setup-v{VERSION}.exe")])
-    with pytest.raises(UpdateDownloadError, match="Pacchetto portable mancante"):
-        portable_updates.portable_record(data, VERSION)
+def _setup(payload=True):
+    record = _record(SETUP, b"installer")
+    if payload:
+        record["portable_payload"] = dict(extract=portable_updates.SETUP_EXTRACT, files=[
+            _record(portable_updates.EXE, b"exe"), _record(portable_updates.HELPER, b"helper")])
+    return record
+
+
+def test_setup_only_manifest_with_payload_is_accepted():
+    setup = _setup()
+    assert portable_updates.setup_record(_manifest([setup]), VERSION) == setup
+
+
+def test_setup_without_payload_hashes_is_refused():
+    # What v2.8.2 and older published: one manual update is needed.
+    data = _manifest([_setup(payload=False)])
+    with pytest.raises(UpdateDownloadError, match="aggiorna manualmente"):
+        portable_updates.setup_record(data, VERSION)
+
+
+@pytest.mark.parametrize("change", ["missing", "duplicate", "other_version"])
+def test_missing_or_duplicate_setup_is_refused(change):
+    assets = {"missing": [], "duplicate": [_setup(), _setup()],
+              "other_version": [dict(_setup(), name="StreamingCommunityDownloader-Setup-v1.0.0.exe")]}
+    with pytest.raises(UpdateDownloadError, match="Setup mancante"):
+        portable_updates.setup_record(_manifest(assets[change]), VERSION)
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda p: p.update(extract="other-extractor"),
+    lambda p: p["files"].pop(),
+    lambda p: p["files"].append(dict(p["files"][0])),
+    lambda p: p["files"][0].update(name="evil.exe"),
+    lambda p: p["files"][0].update(name="../" + portable_updates.EXE),
+    lambda p: p["files"][0].update(sha256="0" * 63),
+    lambda p: p["files"][1].update(size=0),
+    lambda p: p["files"][1].update(size=True),
+    lambda p: p["files"][1].update(size=3 * 1024**3),
+    lambda p: p.update(files="not a list"),
+])
+def test_invalid_payload_record_is_refused(mutate):
+    setup = _setup()
+    mutate(setup["portable_payload"])
+    with pytest.raises(UpdateDownloadError):
+        portable_updates.setup_record(_manifest([setup]), VERSION)
 
 
 @pytest.mark.parametrize("key,value", [("schema", 2), ("variant", "upstream"), ("channel", "beta"),
-                                       ("version", "9.0.1"), ("repository", "someone/else")])
+                                       ("version", "9.0.1"), ("repository", "someone/else"),
+                                       ("assets", None)])
 def test_foreign_manifest_is_refused(key, value):
-    data = _manifest([_record(portable_updates.portable_asset_name(VERSION))])
+    data = _manifest([_setup()])
     data[key] = value
     with pytest.raises(UpdateDownloadError, match="incompatibile"):
-        portable_updates.portable_record(data, VERSION)
+        portable_updates.setup_record(data, VERSION)
 
 
 def test_build_publishes_only_the_installer_package():
@@ -61,6 +99,20 @@ def test_build_publishes_only_the_installer_package():
         assert expected in release_files
     # The ZIP is an intermediate only and is removed after packaging.
     assert "if (Test-Path -LiteralPath $portablePath -PathType Leaf)" in build
+    # The EXE and helper hashes are recorded inside the setup record; the
+    # binaries themselves are never published.
+    assert "-PayloadPaths @($exePath, $helperExePath)" in build
+    for name in ("$exePath", "$helperExePath", "Portable.zip"):
+        assert name not in release_files
+    # The setup's extract mode leaves no registry entry, shortcut or uninstaller.
+    assert "Uninstallable=not IsUpdateExtract" in build
+    assert "CreateUninstallRegKey=not IsPortable and not IsUpdateExtract" in build
+    assert "AppMutex={code:RunningMutex}" in build
+    assert "PrivilegesRequiredOverridesAllowed=commandline" in build
+    recipe = build[build.index("[Files]"):build.index("[UninstallDelete]")]
+    for line in recipe.splitlines():
+        if line.startswith(("Root:", "Name: \"{", "Filename:")) or "sc-distribution.json" in line:
+            assert "not IsUpdateExtract" in line, line
     assert re.search(r"pyinstaller==\$PyInstallerVersion", build)
     assert re.search(r"\$PyInstallerVersion = '\d+\.\d+\.\d+'", build)
 
@@ -68,15 +120,17 @@ def test_build_publishes_only_the_installer_package():
 @pytest.mark.skipif(not (shutil.which("pwsh") or shutil.which("powershell")),
                     reason="PowerShell not available")
 def test_manifest_generated_by_build_function(tmp_path):
-    setup = tmp_path / f"StreamingCommunityDownloader-Setup-v{VERSION}.exe"
-    portable = tmp_path / portable_updates.portable_asset_name(VERSION)
+    setup = tmp_path / SETUP
+    exe = tmp_path / portable_updates.EXE
+    helper = tmp_path / portable_updates.HELPER
     setup.write_bytes(b"installer bytes")
-    portable.write_bytes(b"portable zip bytes")
+    exe.write_bytes(b"exe bytes")
+    helper.write_bytes(b"helper bytes")
     out = tmp_path / "update-manifest.json"
     # Parse build.ps1 without running it and define only the one function.
     script = tmp_path / "run.ps1"
     script.write_text("""
-param($Build, $Version, $Setup, $Portable, $Out)
+param($Build, $Version, $Setup, $Exe, $Helper, $Out)
 $ErrorActionPreference = 'Stop'
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($Build, [ref]$null, [ref]$null)
 $function = $ast.Find({ param($node)
@@ -84,22 +138,24 @@ $function = $ast.Find({ param($node)
     $node.Name -eq 'New-UpdateManifest' }, $false)
 if (-not $function) { throw 'New-UpdateManifest not found' }
 . ([scriptblock]::Create($function.Extent.Text))
-New-UpdateManifest -Version $Version -AssetPaths @($Setup, $Portable) |
-    ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $Out -Encoding utf8
+New-UpdateManifest -Version $Version -AssetPaths @($Setup) -PayloadPaths @($Exe, $Helper) |
+    ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $Out -Encoding utf8
 """, encoding="utf-8")
     shell = shutil.which("pwsh") or shutil.which("powershell")
     subprocess.run([shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                     "-File", str(script), str(ROOT / "build.ps1"), VERSION,
-                    str(setup), str(portable), str(out)],
+                    str(setup), str(exe), str(helper), str(out)],
                    check=True, timeout=120, capture_output=True)
     data = json.loads(out.read_text("utf-8-sig"))
     assert list(data) == ["schema", "variant", "channel", "version", "repository", "assets"]
-    assert [a["name"] for a in data["assets"]] == [setup.name, portable.name]
-    record = portable_updates.portable_record(data, VERSION)
-    assert record == dict(name=portable.name, size=portable.stat().st_size,
-                          sha256=hashlib.sha256(portable.read_bytes()).hexdigest())
-    # Same checks the updater applies to the record before downloading.
-    assert type(record["size"]) is int and re.fullmatch(r"[0-9a-f]{64}", record["sha256"])
+    assert [a["name"] for a in data["assets"]] == [setup.name]
+    record = portable_updates.setup_record(data, VERSION)
+
+    def expected(path):
+        return dict(name=path.name, size=path.stat().st_size,
+                    sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+    assert record == dict(expected(setup), portable_payload=dict(
+        extract=portable_updates.SETUP_EXTRACT, files=[expected(exe), expected(helper)]))
 
 
 # ── Docker and CI configuration ──────────────────────────────────────────────

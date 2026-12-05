@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
-import zipfile
+import subprocess
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -17,6 +17,14 @@ from app.routers import updates as routes
 from app.update_download import UpdateDownloadError
 
 
+NEW_EXE, NEW_HELPER = b"new executable", b"new helper"
+SETUP_BYTES = b"setup installer bytes"
+
+
+def _rec(name, content):
+    return dict(name=name, size=len(content), sha256=hashlib.sha256(content).hexdigest())
+
+
 @pytest.fixture
 def runtime(tmp_path, monkeypatch):
     exe = tmp_path / service.EXE
@@ -25,12 +33,9 @@ def runtime(tmp_path, monkeypatch):
     helper.write_bytes(b"helper")
     monkeypatch.setattr(service, "_runtime", lambda: (exe, helper))
     monkeypatch.setattr(service, "_idle", lambda: None)
-    # The shipped constant is empty (signature check disabled, update refused):
-    # these tests exercise the flow of a build with a configured signer.
-    monkeypatch.setattr(service, "EXPECTED_SIGNER_THUMBPRINTS", ("AB" * 20,))
-    monkeypatch.setattr(service, "verify_authenticode", lambda path, signers: None)
     monkeypatch.setattr(service, "_prepared", None)
     monkeypatch.setattr(service, "_running", None)
+    monkeypatch.setattr(service, "_offers", {})
     yield exe
     state = service._prepared or (service._running[1] if service._running else None)
     if state:
@@ -39,16 +44,12 @@ def runtime(tmp_path, monkeypatch):
 
 @pytest.fixture
 def release(runtime, tmp_path, monkeypatch):
-    archive = tmp_path / "package.zip"
-    with zipfile.ZipFile(archive, "w") as z:
-        z.writestr(service.EXE, b"new executable")
-        z.writestr(service.HELPER, b"new helper")
-        z.writestr(distribution.MARKER, json.dumps({
-            "schema": 1, "repository": distribution.PRODUCT, "mode": "portable"}))
-    name = "StreamingCommunityDownloader-9.0.0-Portable.zip"
+    """A release publishing only the setup; its manifest records the payload."""
+    name = service.setup_asset_name("9.0.0")
     prefix = f"https://github.com/{distribution.PRODUCT}/releases/download/v9.0.0/"
-    record = dict(name=name, size=archive.stat().st_size,
-                  sha256=hashlib.sha256(archive.read_bytes()).hexdigest())
+    record = _rec(name, SETUP_BYTES)
+    record["portable_payload"] = dict(extract=service.SETUP_EXTRACT, files=[
+        _rec(service.EXE, NEW_EXE), _rec(service.HELPER, NEW_HELPER)])
     manifest = dict(schema=1, variant="u064241", channel="stable", version="9.0.0",
                     repository=distribution.PRODUCT, assets=[record])
     data = dict(status="update_available", tag="v9.0.0", version="9.0.0", assets=[
@@ -58,30 +59,68 @@ def release(runtime, tmp_path, monkeypatch):
 
     @contextmanager
     def response(url):
+        assert url == prefix + "update-manifest.json"
         yield SimpleNamespace(iter_content=lambda size: [json.dumps(manifest).encode()])
 
     monkeypatch.setattr(service, "github_response", response)
+    downloads = []
+
     def download(url, digest, folder):
-        assert digest == hashlib.sha256(archive.read_bytes()).hexdigest()
+        downloads.append(url)
+        assert digest == record["sha256"]
         target = Path(folder) / name
-        target.write_bytes(archive.read_bytes())
+        target.write_bytes(SETUP_BYTES)
         return target
     monkeypatch.setattr(service, "download_verified", download)
-    return data, manifest, archive
+    # What the real setup does in extract mode: create /DIR with both files.
+    payload = {service.EXE: NEW_EXE, service.HELPER: NEW_HELPER}
+    runs = []
+
+    def run(args, **kwargs):
+        runs.append((args, kwargs))
+        destination = Path(args[-1].removeprefix("/DIR="))
+        destination.mkdir()
+        for file_name, content in payload.items():
+            (destination / file_name).write_bytes(content)
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(service.subprocess, "run", run)
+    return SimpleNamespace(data=data, manifest=manifest, record=record, payload=payload,
+                           runs=runs, downloads=downloads, prefix=prefix)
 
 
-def test_prepare_pins_and_verifies_release_without_touching_app(runtime, release):
+def test_prepare_extracts_from_verified_setup_without_touching_app(runtime, release):
     result = service.prepare(17)
     assert len(result["token"]) > 20
-    assert service._prepared["asset"].read_bytes() == b"new executable"
-    assert service._prepared["sha256"] == hashlib.sha256(b"new executable").hexdigest()
+    assert service._prepared["asset"].read_bytes() == NEW_EXE
+    assert service._prepared["helper"].read_bytes() == NEW_HELPER
+    assert service._prepared["sha256"] == hashlib.sha256(NEW_EXE).hexdigest()
     assert runtime.read_bytes() == b"old executable"
+    assert release.downloads == [release.prefix + release.record["name"]]
+    # Fixed argument list, no shell, staging folder inside our temp directory.
+    (args, kwargs), = release.runs
+    root = Path(service._prepared["folder"].name)
+    assert args[0] == str(root / release.record["name"])
+    assert tuple(args[1:-1]) == service.EXTRACT_ARGS
+    assert args[-1] == f"/DIR={root / 'payload'}"
+    assert kwargs["shell"] is False and kwargs["timeout"] == service.EXTRACT_TIMEOUT
+    # The downloaded setup is removed once the payload is extracted.
+    assert not (root / release.record["name"]).exists()
+
+
+def test_no_signature_gate(runtime, release, monkeypatch):
+    # Unsigned releases are accepted on SHA-256 alone: Authenticode is never run.
+    from app import update_download
+    monkeypatch.setattr(update_download, "verify_authenticode",
+                        lambda *a, **kw: pytest.fail("signature check reached"))
+    assert not hasattr(service, "EXPECTED_SIGNER_THUMBPRINTS")
+    assert not hasattr(service, "signature_check_enabled")
+    assert service.prepare(1)["version"] == "9.0.0"
 
 
 @pytest.mark.parametrize("key,value", [("repository", "other/repo"), ("version", "8.0.0"),
     ("schema", 2), ("channel", "beta"), ("variant", "other")])
 def test_foreign_manifest_rejected(runtime, release, key, value):
-    release[1][key] = value
+    release.manifest[key] = value
     with pytest.raises(UpdateDownloadError):
         service.prepare(1)
     assert service._prepared is None
@@ -89,37 +128,92 @@ def test_foreign_manifest_rejected(runtime, release, key, value):
 
 
 def test_asset_from_different_release_rejected(runtime, release):
-    release[0]["assets"][1]["url"] = release[0]["assets"][1]["url"].replace("v9.0.0", "v8.0.0")
+    asset = release.data["assets"][1]
+    asset["url"] = asset["url"].replace("v9.0.0", "v8.0.0")
     with pytest.raises(UpdateDownloadError, match="estraneo"):
         service.prepare(1)
+    assert release.downloads == [] and release.runs == []
 
 
-@pytest.mark.parametrize("field,value", [("size", -1), ("sha256", "bad")])
+def test_asset_from_other_host_rejected(runtime, release):
+    asset = release.data["assets"][1]
+    asset["url"] = "https://evil.test/" + asset["name"]
+    with pytest.raises(UpdateDownloadError, match="estraneo"):
+        service.prepare(1)
+    assert release.downloads == [] and release.runs == []
+
+
+@pytest.mark.parametrize("field,value", [("size", -1), ("size", 3 * 1024**3), ("size", "21"),
+                                         ("sha256", "bad")])
 def test_invalid_asset_metadata_rejected(runtime, release, field, value):
-    release[1]["assets"][0][field] = value
+    release.record[field] = value
     with pytest.raises(UpdateDownloadError):
         service.prepare(1)
+    assert release.downloads == []
 
 
-def test_checksum_failure_never_prepares(runtime, release, monkeypatch):
+def test_size_mismatch_with_github_asset_rejected(runtime, release):
+    release.data["assets"][1]["size"] += 1
+    with pytest.raises(UpdateDownloadError, match="Dimensione"):
+        service.prepare(1)
+    assert release.downloads == []
+
+
+def test_setup_checksum_failure_never_runs_setup(runtime, release, monkeypatch):
     def fail(*args):
         raise UpdateDownloadError("Checksum SHA-256 non corrispondente")
     monkeypatch.setattr(service, "download_verified", fail)
     with pytest.raises(UpdateDownloadError, match="Checksum"):
         service.prepare(1)
+    assert service._prepared is None and release.runs == []
+
+
+@pytest.mark.parametrize("name", [service.EXE, service.HELPER])
+def test_extracted_hash_mismatch_refused(runtime, release, name):
+    release.payload[name] = b"tampered"
+    with pytest.raises(UpdateDownloadError, match="estratto"):
+        service.prepare(1)
+    assert service._prepared is None
+    assert runtime.read_bytes() == b"old executable"
+
+
+@pytest.mark.parametrize("name", [service.EXE, service.HELPER])
+def test_extracted_same_size_different_content_refused(runtime, release, name):
+    release.payload[name] = bytes(len(release.payload[name]))
+    with pytest.raises(UpdateDownloadError, match="SHA256 file estratto"):
+        service.prepare(1)
     assert service._prepared is None
 
 
-def test_zip_traversal_never_extracted(runtime, release):
-    with zipfile.ZipFile(release[2], "a") as z:
-        z.writestr("../evil.exe", b"evil")
-    record = release[1]["assets"][0]
-    record["size"] = release[2].stat().st_size
-    record["sha256"] = hashlib.sha256(release[2].read_bytes()).hexdigest()
-    release[0]["assets"][1]["size"] = record["size"]
-    with pytest.raises(UpdateDownloadError, match="Contenuto"):
+def test_unexpected_extracted_files_refused(runtime, release):
+    release.payload["unins000.exe"] = b"uninstaller"
+    with pytest.raises(UpdateDownloadError, match="non riconosciuto"):
         service.prepare(1)
-    assert not (runtime.parent / "evil.exe").exists()
+    assert service._prepared is None
+
+
+@pytest.mark.parametrize("failure", ["exit", "timeout", "oserror"])
+def test_failed_extraction_refused_and_cleaned(runtime, release, monkeypatch, failure):
+    created = []
+    real_temporary = service.tempfile.TemporaryDirectory
+
+    def temporary(*args, **kwargs):
+        folder = real_temporary(*args, **kwargs)
+        created.append(Path(folder.name))
+        return folder
+    monkeypatch.setattr(service.tempfile, "TemporaryDirectory", temporary)
+
+    def run(args, **kwargs):
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+        if failure == "oserror":
+            raise OSError("blocked")
+        return SimpleNamespace(returncode=1)
+    monkeypatch.setattr(service.subprocess, "run", run)
+    with pytest.raises(UpdateDownloadError, match="estrazione|Estrazione"):
+        service.prepare(1)
+    assert service._prepared is None
+    assert created and not created[0].exists()
 
 
 @pytest.mark.parametrize("change", ["owner", "token", "expired"])
@@ -202,16 +296,15 @@ def local_api(monkeypatch):
         return await call_next(request)
     app.include_router(routes.router)
     monkeypatch.setattr(distribution, "mode", lambda: "portable")
-    monkeypatch.setattr(service, "EXPECTED_SIGNER_THUMBPRINTS", ("AB" * 20,))
+    monkeypatch.setattr(service, "update_offer", lambda: True)
     return TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000)), user
 
 
 def test_local_api_prepare_apply_confirmation_and_owner(local_api, monkeypatch):
     client, _ = local_api
-    # The routes are closed by default (no ZIP published); this test covers the
-    # confirmation flow for when a signed ZIP is published again.
-    monkeypatch.setattr(routes, "PORTABLE_ZIP_PUBLISHED", True)
-    token = client.get("/api/updates/portable").json()["token"]
+    status = client.get("/api/updates/portable").json()
+    assert status["available"] is True
+    token = status["token"]
     headers = {"Origin": "http://127.0.0.1:8000", "X-Portable-Update-Token": token}
     prepare = Mock(return_value={"token": "a" * 32})
     apply = Mock(return_value={"status": "waiting_for_exit"})

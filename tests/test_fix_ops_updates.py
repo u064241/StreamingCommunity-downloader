@@ -77,34 +77,73 @@ def test_missing_powershell_fails_closed(monkeypatch):
         verify_authenticode("C:/tmp/file.exe", [SIGNER])
 
 
-def test_portable_update_refuses_to_run_while_signer_is_not_configured(monkeypatch):
-    monkeypatch.setattr(portable_updates, "EXPECTED_SIGNER_THUMBPRINTS", ())
-    monkeypatch.setattr(portable_updates, "_running", None)
-    for name in ("_runtime", "_idle", "download_verified"):
-        monkeypatch.setattr(portable_updates, name,
-                            lambda *a, **kw: pytest.fail("must stop before any work"))
-    assert portable_updates.signature_check_enabled() is False
-    with pytest.raises(UpdateDownloadError, match="Verifica firma disattivata"):
-        portable_updates.prepare(1)
+def test_portable_update_has_no_signature_gate():
+    # Accepted trust model while releases are unsigned: SHA-256 from the
+    # release manifest only. Authenticode stays available, not required.
+    source = (Path(__file__).parents[1] / "app/portable_updates.py").read_text("utf-8")
+    assert "verify_authenticode" not in source.split('"""', 2)[2]
+    assert "EXPECTED_SIGNER_THUMBPRINTS" not in source
+    assert "Verifica firma disattivata" not in source
+    assert callable(update_download.verify_authenticode)
 
 
-def test_panel_does_not_offer_an_update_it_would_refuse(monkeypatch):
+@pytest.fixture
+def offer(monkeypatch):
+    release = dict(status="update_available", tag="v9.0.0", version="9.0.0", assets=[])
+    calls = []
     monkeypatch.setattr(distribution, "mode", lambda: "portable")
-    monkeypatch.setattr(portable_updates, "EXPECTED_SIGNER_THUMBPRINTS", ())
+    monkeypatch.setattr(portable_updates, "_offers", {})
+    monkeypatch.setattr(portable_updates.updates, "check", lambda **kw: calls.append(kw) or release)
+    return release, calls
+
+
+def test_panel_offers_update_only_when_the_manifest_has_the_payload(offer, monkeypatch):
+    release, calls = offer
+    manifests = []
+    monkeypatch.setattr(portable_updates, "_manifest", lambda r: manifests.append(r) or (None, None))
     status = routes.portable_status()
-    assert status["available"] is False and status["signature_verification"] is False
-    # Standalone portable ZIPs are no longer published, so no update is offered
-    # even when a signer is configured.
-    monkeypatch.setattr(portable_updates, "EXPECTED_SIGNER_THUMBPRINTS", (SIGNER,))
-    status = routes.portable_status()
-    assert status["available"] is False and status["signature_verification"] is True
+    assert status["available"] is True and "signature_verification" not in status
+    routes.portable_status()
+    # Cached release check (never forced) and one manifest read per tag.
+    assert calls == [{}, {}] and len(manifests) == 1
+
+
+def test_panel_does_not_offer_an_update_it_would_refuse(offer, monkeypatch):
+    release, _ = offer
+
+    def refuse(r):
+        raise UpdateDownloadError("Release senza hash dell'EXE portable")
+    monkeypatch.setattr(portable_updates, "_manifest", refuse)
+    assert routes.portable_status()["available"] is False
+    for change in ({"status": "up_to_date"}, {"prerelease": True}, {"draft": True},
+                   {"version": "9.0"}):
+        portable_updates._offers.clear()
+        monkeypatch.setattr(portable_updates, "_manifest", lambda r: pytest.fail("not needed"))
+        release.update(change)
+        assert routes.portable_status()["available"] is False
+        release.update(status="update_available", prerelease=False, draft=False, version="9.0.0")
+
+
+def test_network_error_hides_offer_without_caching_it(offer, monkeypatch):
+    def offline(r):
+        raise requests.ConnectionError("offline")
+    monkeypatch.setattr(portable_updates, "_manifest", offline)
+    assert routes.portable_status()["available"] is False
+    assert portable_updates._offers == {}
+
+
+@pytest.mark.parametrize("mode", ["installed", "source", "unknown"])
+def test_offer_only_for_portable_builds(monkeypatch, mode):
+    monkeypatch.setattr(distribution, "mode", lambda: mode)
+    monkeypatch.setattr(portable_updates.updates, "check", lambda **kw: pytest.fail("no check"))
+    assert routes.portable_status()["available"] is False
 
 
 def test_staged_binaries_are_verified_before_being_prepared():
     source = (Path(__file__).parents[1] / "app/portable_updates.py").read_text("utf-8")
-    verify = source.index("verify_authenticode(binary, EXPECTED_SIGNER_THUMBPRINTS)")
+    verify = source.index("_verify(binary, expected[binary.name])")
     assert "for binary in (target, staged_helper):" in source
-    assert verify < source.index("_prepared = dict(")
+    assert source.index("_extract(setup, root)") < verify < source.index("_prepared = dict(")
 
 
 def test_update_check_does_not_return_exception_text(monkeypatch):

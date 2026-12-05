@@ -3,7 +3,6 @@
 import ipaddress
 import logging
 import secrets
-import zipfile
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -69,7 +68,7 @@ def _run(operation, *args):
         # Raised on purpose with a fixed, user-facing reason.
         logger.warning("Portable update refused: %s", exc)
         raise HTTPException(409, f"Aggiornamento non disponibile: {exc}") from exc
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, zipfile.BadZipFile,
+    except (OSError, ValueError, KeyError, TypeError, AttributeError,
             requests.RequestException) as exc:
         # Unexpected: paths, URLs and parser messages stay in the server log.
         logger.exception("Portable update failed")
@@ -79,33 +78,19 @@ def _run(operation, *args):
 @router.get("/portable", dependencies=[MANAGE, Depends(_local)])
 def portable_status():
     mode = distribution.mode()
-    # Portable mode is delivered through the setup now; standalone portable
-    # ZIP updates are no longer published as release assets.
-    signed = portable_updates.signature_check_enabled()
-    return {"mode": mode, "available": PORTABLE_ZIP_PUBLISHED,
-            "signature_verification": signed, "token": _local_token}
+    # Offered only when prepare() can succeed: portable build, a newer stable
+    # release, and its manifest records the EXE and helper hashes of the setup.
+    return {"mode": mode, "available": mode == "portable" and portable_updates.update_offer(),
+            "token": _local_token}
 
 
 @router.post("/portable/prepare", dependencies=[Depends(_local)])
 def prepare_portable(user=MANAGE):
-    _require_portable_zip()
     return _run(portable_updates.prepare, user.id)
 
 
 @router.post("/portable/apply", dependencies=[Depends(_local)])
 def apply_portable(request: Request, body: ApplyUpdate, user=MANAGE):
-    _require_portable_zip()
     if body.confirmed is not True:
         raise HTTPException(400, "Conferma esplicita richiesta")
     return _run(portable_updates.apply, user.id, body.token, request.app)
-
-
-# Standalone portable ZIPs are no longer published as release assets. Until a
-# signed ZIP is published again, the prepare and apply routes stay closed.
-PORTABLE_ZIP_PUBLISHED = False
-
-
-def _require_portable_zip() -> None:
-    if not PORTABLE_ZIP_PUBLISHED:
-        raise HTTPException(409, "Aggiornamento portable non pubblicato: installa la nuova versione dal setup")
-
