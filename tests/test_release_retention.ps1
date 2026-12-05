@@ -17,20 +17,24 @@ function New-TestRelease([string]$Tag, [bool]$Preview = $false) {
 }
 $releases = @(New-TestRelease 'v2.8.9'; New-TestRelease 'v2.8.10'; New-TestRelease 'v2.8.11')
 $plan = @(Get-ReleaseRetentionPlan $releases 'v2.8.11')
-if ($plan.Count -ne 4 -or @($plan | Where-Object Tag -ne 'v2.8.9').Count) { throw 'Ordine numerico o limite di due release errato' }
-Write-Output 'PASS: preservate due versioni con ordinamento numerico'
+if ($plan.Count -ne 4 -or @($plan | Where-Object Tag -eq 'v2.8.11').Count) { throw 'Ordine numerico o retention errata: si deve tenere solo la latest' }
+Write-Output 'PASS: si tiene solo la latest, con ordinamento numerico'
 $releases[0].assets += [pscustomobject]@{name='custom-document.pdf';size=10}
 $plan = @(Get-ReleaseRetentionPlan $releases 'v2.8.11')
 if ($plan.Count -ne 4) { throw 'Allegato estraneo incluso nel piano' }
 Write-Output 'PASS: allegati estranei preservati'
 $releases[0].prerelease = $true
-if (@(Get-ReleaseRetentionPlan $releases 'v2.8.11').Count) { throw 'Prerelease inclusa nella pulizia' }
+if (@(Get-ReleaseRetentionPlan $releases 'v2.8.11').Count -ne 2) { throw 'Prerelease inclusa nella pulizia' }
 Write-Output 'PASS: prerelease esclusa'
 $releases[0].prerelease = $false
+$legacy = @(New-TestRelease 'v2.8.1'; New-TestRelease 'v2.8.2')
+$legacy[0].assets = @($legacy[0].assets | Where-Object { $_.name -notlike '*Portable*' })
+if (@(Get-ReleaseRetentionPlan $legacy 'v2.8.2').Count -ne 1) { throw 'Release senza portable zip non gestita' }
+Write-Output 'PASS: release senza portable zip gestita'
 foreach ($scenario in @('incomplete', 'digest', 'latest')) {
     $fixtures = @(New-TestRelease 'v1.0.0'; New-TestRelease 'v1.0.1'; New-TestRelease 'v1.0.2')
     $tag = 'v1.0.2'
-    if ($scenario -eq 'incomplete') { $fixtures[1].assets = @($fixtures[1].assets | Select-Object -First 1) }
+    if ($scenario -eq 'incomplete') { $fixtures[2].assets = @() }
     if ($scenario -eq 'digest') { $fixtures[2].assets[0].digest = $null }
     if ($scenario -eq 'latest') { $tag = 'v1.0.1' }
     $failed = $false

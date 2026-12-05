@@ -1,4 +1,4 @@
-# Keep two complete stable Windows releases on the fork; retain tags and notes.
+# Keep only the setup of the latest stable Windows release on the fork; retain tags, notes, manifests and checksums.
 [CmdletBinding(SupportsShouldProcess)]
 param([string]$PublishedTag)
 
@@ -21,17 +21,17 @@ function Get-ReleaseRetentionPlan($Releases, [string]$LatestTag) {
     if ($stable[0].tag_name -ne $LatestTag) {
         throw 'Latest non coincide con la versione stabile piu recente: pulizia annullata.'
     }
-    foreach ($release in $stable | Select-Object -First 2) {
-        foreach ($name in Get-ReleasePackageNames $release.tag_name) {
-            $assets = @($release.assets | Where-Object { $_.name -eq $name })
-            if ($assets.Count -ne 1 -or $assets[0].state -ne 'uploaded' -or $assets[0].size -le 0 -or
-                $assets[0].digest -notmatch '^sha256:[a-fA-F0-9]{64}$') {
-                throw "Release da conservare incompleta: $($release.tag_name), $name. Pulizia annullata."
-            }
-        }
+    # The one kept must be complete: its setup has to be uploaded, non-empty and hashed.
+    $kept = $stable[0]
+    $keptSetup = Get-ReleasePackageNames $kept.tag_name | Select-Object -First 1
+    $assets = @($kept.assets | Where-Object { $_.name -eq $keptSetup })
+    if ($assets.Count -ne 1 -or $assets[0].state -ne 'uploaded' -or $assets[0].size -le 0 -or
+        $assets[0].digest -notmatch '^sha256:[a-fA-F0-9]{64}$') {
+        throw "Release da conservare incompleta: $($kept.tag_name), $keptSetup. Pulizia annullata."
     }
-    foreach ($release in $stable | Select-Object -Skip 2) {
-        $names = @(Get-ReleasePackageNames $release.tag_name)
+    foreach ($release in $stable | Select-Object -Skip 1) {
+        # Binaries only (setup and portable zip, when present); manifest and checksums stay.
+        $names = @(Get-ReleasePackageNames $release.tag_name | Select-Object -First 2)
         foreach ($asset in $release.assets | Where-Object { $_.name -in $names }) {
             [pscustomobject]@{Tag = $release.tag_name; Name = $asset.name; Bytes = $asset.size}
         }
@@ -53,21 +53,16 @@ try {
     $pages = ($releaseJson -join "`n") | ConvertFrom-Json
     $releases = @($pages | ForEach-Object { foreach ($release in $_) { $release } })
     $plan = @(Get-ReleaseRetentionPlan $releases $latest.tag_name)
-    # Check the retained binaries against their release manifest before deleting anything.
+    # Check the retained setup against its release manifest before deleting anything.
     $retained = @($releases | Where-Object { $_.tag_name -eq $latest.tag_name })
-    $previous = @($releases | Where-Object {
-        -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^v\d+\.\d+\.\d+$' -and
-        [version]$_.tag_name.Substring(1) -lt [version]$latest.tag_name.Substring(1) -and
-        @($_.assets | Where-Object { $_.name -match '^StreamingCommunityDownloader-Setup-v\d+\.\d+\.\d+\.exe$' }).Count -gt 0
-    } | Sort-Object { [version]$_.tag_name.Substring(1) } -Descending | Select-Object -First 1)
     if ($plan.Count) {
-        foreach ($release in @($retained) + @($previous)) {
+        foreach ($release in $retained) {
             $manifestJson = & $gh.Source release download $release.tag_name --repo $Repository --pattern 'update-manifest.json' --output '-'
             if ($LASTEXITCODE -ne 0) { throw 'Manifest non leggibile: pulizia annullata.' }
             $manifest = (($manifestJson -join "`n").TrimStart([char]0xfeff)) | ConvertFrom-Json
             if ($manifest.variant -ne 'u064241' -or $manifest.repository -ne $Repository -or
                 "v$($manifest.version)" -ne $release.tag_name) { throw 'Manifest non coerente: pulizia annullata.' }
-            foreach ($name in (Get-ReleasePackageNames $release.tag_name | Select-Object -First 2)) {
+            foreach ($name in (Get-ReleasePackageNames $release.tag_name | Select-Object -First 1)) {
                 $asset = @($release.assets | Where-Object { $_.name -eq $name })
                 $record = @($manifest.assets | Where-Object { $_.name -eq $name })
                 if ($record.Count -ne 1 -or $asset.Count -ne 1 -or $record[0].size -ne $asset[0].size -or
@@ -82,7 +77,7 @@ try {
             Write-Host "Rimosso da GitHub: $($asset.Tag)/$($asset.Name)"
         }
     }
-    Write-Host "Retention GitHub: conservati i pacchetti delle ultime due release stabili; tag e note mantenuti."
+    Write-Host "Retention GitHub: conservato il pacchetto dell'ultima release stabile; tag, note e manifest mantenuti."
 } finally {
     if ($null -eq $previousToken) { Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue }
     else { $env:GH_TOKEN = $previousToken }

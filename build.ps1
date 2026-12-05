@@ -75,20 +75,20 @@ function Get-AutoReleaseNotes([string]$Version) {
     $range = if ($previousTag) { "$previousTag..HEAD" } else { 'HEAD' }
     $messages = @(& git -C $ProjectRoot log $range --pretty=format:'%s' --no-merges)
     $groups = [ordered]@{
-        'Nuove funzionalità' = @()
-        'Correzioni' = @()
-        'Documentazione e build' = @()
-        'Modifiche' = @()
+        'New features' = @()
+        'Fixes' = @()
+        'Documentation and build' = @()
+        'Changes' = @()
     }
     foreach ($message in $messages) {
         if ([string]::IsNullOrWhiteSpace($message)) { continue }
         $clean = ($message -replace '^(feat|fix|docs|build|refactor|perf|style|chore|test)(\([^)]*\))?:\s*', '').Trim()
-        if ($message -match '^(feat)(\([^)]*\))?:') { $groups['Nuove funzionalità'] += $clean }
-        elseif ($message -match '^(fix)(\([^)]*\))?:') { $groups['Correzioni'] += $clean }
-        elseif ($message -match '^(docs|build|test|chore)(\([^)]*\))?:') { $groups['Documentazione e build'] += $clean }
-        else { $groups['Modifiche'] += $clean }
+        if ($message -match '^(feat)(\([^)]*\))?:') { $groups['New features'] += $clean }
+        elseif ($message -match '^(fix)(\([^)]*\))?:') { $groups['Fixes'] += $clean }
+        elseif ($message -match '^(docs|build|test|chore)(\([^)]*\))?:') { $groups['Documentation and build'] += $clean }
+        else { $groups['Changes'] += $clean }
     }
-    $lines = @('## Modifiche', '')
+    $lines = @('## Changes', '')
     $hasChanges = $false
     foreach ($group in $groups.GetEnumerator()) {
         if ($group.Value.Count -eq 0) { continue }
@@ -98,8 +98,8 @@ function Get-AutoReleaseNotes([string]$Version) {
         foreach ($item in $group.Value) { $lines += "- $item" }
         $lines += ''
     }
-    if (-not $hasChanges) { $lines += '- Aggiornamenti e miglioramenti interni.'; $lines += '' }
-    $lines += '## Note', '', '- Verificare README e artefatti prima della pubblicazione.'
+    if (-not $hasChanges) { $lines += '- Internal updates and improvements.'; $lines += '' }
+    $lines += '## Notes', '', '- Check the README and artifacts before publishing.'
     return ($lines -join "`n") + "`n"
 }
 
@@ -463,6 +463,10 @@ Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\tmp"; C
 Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\logs"; Check: ShouldRemoveTemporaryData
 Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\__pycache__"; Check: ShouldRemoveTemporaryData
 Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\videos"; Check: ShouldRemoveLocalDownloads
+; Managed engines are installed by the app, not shipped: always removed with it.
+Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\yt-dlp"
+Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\aria2"
+Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\ffmpeg"
 Type: dirifempty; Name: "{localappdata}\StreamingCommunityDownloader"
 Type: dirifempty; Name: "{userprograms}\StreamingCommunity Downloader"
 Type: dirifempty; Name: "{userprograms}\StreamingCommunity Downloader (portable)"
