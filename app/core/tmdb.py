@@ -5,7 +5,9 @@ panel in English the plot comes from TMDB (``language=en-US``), looked up by the
 ``tmdb_id`` the title page already gives. Everything else still comes from the
 site. Without a key, or when TMDB has no English text, the Italian plot stays.
 
-The key is the user's own, typed in Impostazioni. It lives in its own small file
+There is a built-in key (app/core/_tmdb_builtin.py, git-ignored) so the English
+synopses work out of the box. A key the user types in Impostazioni wins over it.
+The user's key lives in its own small file
 beside data.json, not in data.json: the settings endpoint sends that file to the
 browser, and the key must not travel with it. It never goes into a log line: a
 ``requests`` error message carries the full URL, and the key is in the query
@@ -37,7 +39,13 @@ _cache: dict[tuple, tuple[float, dict]] = {}
 _lock = threading.Lock()
 
 
-def _read_key() -> str:
+try:  # The built-in key: app/core/_tmdb_builtin.py, git-ignored, never published.
+    from app.core._tmdb_builtin import KEY as _BUILTIN_KEY
+except ImportError:
+    _BUILTIN_KEY = ""
+
+
+def _user_key() -> str:
     try:
         data = json.loads(TMDB_KEY_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -46,10 +54,19 @@ def _read_key() -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _read_key() -> str:
+    """The key in use: the user's own when set, otherwise the built-in one."""
+    return _user_key() or (_BUILTIN_KEY or "").strip()
+
+
 def status() -> dict:
-    """What the settings page may show: whether a key is set, and its last four characters."""
-    key = _read_key()
-    return {"configured": bool(key), "hint": key[-4:] if key else ""}
+    """What the settings page may show. The built-in key is never shown: no hint, no value."""
+    user = _user_key()
+    if user:
+        return {"configured": True, "source": "user", "hint": user[-4:]}
+    if (_BUILTIN_KEY or "").strip():
+        return {"configured": True, "source": "builtin", "hint": ""}
+    return {"configured": False, "source": "", "hint": ""}
 
 
 def save_key(value: str) -> dict:

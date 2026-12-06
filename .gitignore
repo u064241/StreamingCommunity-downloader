@@ -42,6 +42,9 @@ yt-dlp/
 # keeps its data folder here, like ffmpeg/ and yt-dlp/).
 aria2/
 
+# Built-in TMDB key for the English synopses: local only, never committed or published.
+app/core/_tmdb_builtin.py
+
 # Runtime state, never committed
 panel.db.bak-*
 source_fields.json

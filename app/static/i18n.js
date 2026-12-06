@@ -373,6 +373,7 @@
     "settings.tmdb.remove": {it: "Rimuovi", en: "Remove"},
     "settings.tmdb.configured": {it: "Chiave impostata (termina con {hint}).", en: "Key set (ends with {hint})."},
     "settings.tmdb.notConfigured": {it: "Nessuna chiave impostata.", en: "No key set."},
+    "settings.tmdb.builtin": {it: "Traduzioni inglesi attive.", en: "English synopses are on."},
     "settings.tmdb.empty": {it: "Incolla la chiave prima di salvarla.", en: "Paste the key before saving it."},
     "settings.tmdb.confirmRemove": {it: "Rimuovere la chiave TMDB? Le trame torneranno in italiano.", en: "Remove the TMDB key? Synopses will go back to Italian."},
     "settings.tmdb.removed": {it: "Chiave TMDB rimossa.", en: "TMDB key removed."},

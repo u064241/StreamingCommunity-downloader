@@ -28,6 +28,7 @@ V4_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJ0bWRiIn0.c2lnbmF0dXJlMTIzNDU2"
 def key_file(tmp_path, monkeypatch):
     path = tmp_path / "tmdb.json"
     monkeypatch.setattr(tmdb, "TMDB_KEY_FILE", path)
+    monkeypatch.setattr(tmdb, "_BUILTIN_KEY", "")
     tmdb._cache.clear()
     metadata.clear_cache()
     yield path
@@ -70,14 +71,41 @@ def _csrf(admin):
 # ── The key ──────────────────────────────────────────────────────────────────
 
 def test_no_key_by_default():
-    assert tmdb.status() == {"configured": False, "hint": ""}
+    assert tmdb.status() == {"configured": False, "source": "", "hint": ""}
 
 
 def test_saving_a_key_shows_only_its_last_four_characters(key_file):
     status = tmdb.save_key(V3_KEY)
-    assert status == {"configured": True, "hint": "cdef"}
+    assert status == {"configured": True, "source": "user", "hint": "cdef"}
     assert V3_KEY not in str(status)
     assert V3_KEY in key_file.read_text(encoding="utf-8")
+
+
+BUILTIN_KEY = "fedcba9876543210fedcba9876543210"
+
+
+def test_the_built_in_key_works_without_a_user_key(monkeypatch, key_file, tmdb_calls):
+    monkeypatch.setattr(tmdb, "_BUILTIN_KEY", BUILTIN_KEY)
+    assert tmdb.status() == {"configured": True, "source": "builtin", "hint": ""}
+    assert tmdb.english_details("tv", 1396)["overview"] == "A chemistry teacher."
+    assert tmdb_calls[0]["params"]["api_key"] == BUILTIN_KEY
+
+
+def test_the_built_in_key_is_never_shown(monkeypatch, client, admin):
+    monkeypatch.setattr(tmdb, "_BUILTIN_KEY", BUILTIN_KEY)
+    for res in (client.get("/api/tmdb/key"), client.delete("/api/tmdb/key", headers=_csrf(admin))):
+        assert res.status_code == 200
+        assert BUILTIN_KEY not in res.text
+        assert res.json()["source"] == "builtin"
+        assert res.json()["hint"] == ""
+
+
+def test_a_user_key_overrides_the_built_in_one_and_removing_it_restores_the_built_in(monkeypatch, key_file):
+    monkeypatch.setattr(tmdb, "_BUILTIN_KEY", BUILTIN_KEY)
+    tmdb.save_key(V3_KEY)
+    assert tmdb.status() == {"configured": True, "source": "user", "hint": "cdef"}
+    assert tmdb._read_key() == V3_KEY
+    assert tmdb.clear_key() == {"configured": True, "source": "builtin", "hint": ""}
 
 
 def test_a_malformed_key_is_refused(key_file):
@@ -90,9 +118,9 @@ def test_a_malformed_key_is_refused(key_file):
 
 def test_removing_the_key_deletes_the_file(key_file):
     tmdb.save_key(V3_KEY)
-    assert tmdb.clear_key() == {"configured": False, "hint": ""}
+    assert tmdb.clear_key() == {"configured": False, "source": "", "hint": ""}
     assert not key_file.exists()
-    assert tmdb.clear_key() == {"configured": False, "hint": ""}
+    assert tmdb.clear_key() == {"configured": False, "source": "", "hint": ""}
 
 
 def test_the_endpoint_never_sends_the_key_back(client, admin):

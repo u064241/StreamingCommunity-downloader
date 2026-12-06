@@ -600,10 +600,19 @@ async function loadGeneralSettings() {
 
 // The TMDB key is shown only as its last four characters; the field is never filled back in.
 function _renderTmdbKeyStatus(status) {
-  _settingsText(document.getElementById('tmdb-key-status'), status.configured
-    ? t('settings.tmdb.configured', {hint: status.hint})
-    : t('settings.tmdb.notConfigured'));
-  document.getElementById('tmdb-clear-btn').style.display = status.configured ? '' : 'none';
+  const line = document.getElementById('tmdb-key-status');
+  let text;
+  if (status.source === 'builtin') text = t('settings.tmdb.builtin');
+  else if (status.configured) text = t('settings.tmdb.configured', {hint: status.hint});
+  else text = t('settings.tmdb.notConfigured');
+  _settingsText(line, text);
+  // Coloured so the state is visible at a glance: green when a key works, amber when not.
+  if (line) {
+    line.classList.toggle('text-success', !!status.configured);
+    line.classList.toggle('text-warning', !status.configured);
+  }
+  // Only the user's own key can be removed; the built-in one stays.
+  document.getElementById('tmdb-clear-btn').style.display = status.source === 'user' ? '' : 'none';
 }
 
 async function loadTmdbKeyStatus() {
