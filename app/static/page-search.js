@@ -319,6 +319,7 @@ function renderResultCards(items, container, baseIndex,
           <div class="poster-noimg" style="${posterUrl?'display:none':''}">&#127916;</div>
           <div class="poster-overlay"></div>
           ${label ? `<div class="poster-label">${searchLabel(label)}</div>` : ''}
+          ${bare ? `<div class="poster-title" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>` : ''}
           ${ribbonHtml}
           <div class="poster-play"><i class="ti ti-player-play-filled" style="font-size:16px"></i></div>
           ${watchHtml}${downloadHtml}

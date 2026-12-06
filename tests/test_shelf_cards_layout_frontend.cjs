@@ -124,7 +124,8 @@ test('(b) trending and genre rows keep 16:9 artwork with no text under the card'
     assert.match(card.innerHTML, new RegExp(`class="poster-main" src="/img/b${i + 1}\\.jpg"`));
     assert.doesNotMatch(card.innerHTML, /poster-label|is-portrait/);
     NO_TEXT_UNDER(card);
-    // The title stays reachable: the card's accessible name, and the preview.
+    // The title is on the artwork (no text under the card), and stays the accessible name.
+    assert.match(card.innerHTML, new RegExp(`<div class="poster-title" title="Titolo ${i + 1}">Titolo ${i + 1}</div>`));
     assert.match(card.innerHTML, new RegExp(`aria-label="Apri Titolo ${i + 1}"`));
   });
   // A genre row loaded further down the page.
