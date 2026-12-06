@@ -139,7 +139,7 @@ test('(b) the preview holds only payload fields and opens without any request', 
   assert.match(html, />2022</);
   assert.match(html, />4 stagioni</);
   assert.match(html, />18\+</);
-  assert.doesNotMatch(html, /cp-title/, "no title line in the panel");
+  assert.match(html, /<div class="cp-title" title="[^"]+">[^<]+<\/div>/, "the panel repeats the title");
   assert.match(html, /src="\/api\/image\/backdrop\.jpg\?g=0"/, 'the artwork the card already shows');
   assert.doesNotMatch(html, /TRAMA-NON-NEL-PANNELLO/);
   assert.doesNotMatch(html, /cp-genres/, 'no genres in a StreamingCommunity row');

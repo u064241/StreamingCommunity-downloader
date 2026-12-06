@@ -487,13 +487,14 @@ function _cardPreviewMarkup(card) {
     _cardButtonHtml({action: card.getAttribute('data-action') || 'search:open', idx: String(idx)},
       'cp-btn', 'ti-chevron-down', 'Apri scheda', off);
   const line = [kindBadge(item).label, facts.year, facts.seasons].filter(Boolean).map(escapeHtml);
-  // As on the source: the artwork carries the title, so the panel shows no
-  // title line; the "Aggiunto di recente" strip stays on the artwork.
+  // The panel repeats the title, then the facts; the "Aggiunto di recente"
+  // strip stays on the artwork.
   const label = card.querySelector?.('.poster-label');
   return `<div class="cp-art${cover ? ' is-cover' : ''}">` +
       (art ? `<img src="${escapeHtml(art)}" alt="">` : '') +
       (label ? label.outerHTML : '') + '</div>' +
     '<div class="cp-body">' +
+      `<div class="cp-title" title="${escapeHtml(item.name || '')}">${escapeHtml(item.name || '')}</div>` +
       `<div class="cp-actions">${buttons}</div>` +
       '<div class="cp-facts">' +
         (facts.score ? `<span class="cp-score">Valutazione ${escapeHtml(facts.score)}</span>` : '') +

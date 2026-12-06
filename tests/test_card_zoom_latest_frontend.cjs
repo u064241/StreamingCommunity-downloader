@@ -197,10 +197,11 @@ test('(c) only the latest row steps by every card that fits and is marked as suc
   }
 });
 
-test('(c) the latest row: landscape cards, six to a screen', () => {
+test('(c) the latest row: landscape cards, same size as the other rows', () => {
   const [, , latest] = renderHome();
   assert.doesNotMatch(latest.querySelector('.shelf-item').className, /shelf-item-portrait/);
-  assert.match(rule('.shelf-latest .shelf-item'), /width:\s*calc\(\(100% - 5 \* 12px\) \/ 6\)/);
+  // Same card size as every other row: no override of the rail item.
+  assert.doesNotMatch(css, /\.shelf-latest \.shelf-item\s*\{/);
   // The other portrait rows (Top 10) keep the full poster width.
   assert.match(rule('.shelf-item.shelf-item-portrait'), /width:\s*var\(--shelf-poster-w\)/);
 });

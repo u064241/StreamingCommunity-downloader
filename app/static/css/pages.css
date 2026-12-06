@@ -274,12 +274,7 @@
       flex-basis: var(--shelf-poster-w);
       width: var(--shelf-poster-w);
     }
-    /* "Aggiunti di recente": six landscape cards to a screen, as on the source.
-       Six widths plus five gaps fill the rail's content box exactly. */
-    .shelf-latest .shelf-item {
-      flex: 0 0 calc((100% - 5 * 12px) / 6);
-      width: calc((100% - 5 * 12px) / 6);
-    }
+    /* "Aggiunti di recente" uses the same card size as every other row. */
     .shelf-item .poster-wrap.is-portrait { aspect-ratio: 2 / 3; }
     /* Nothing under a start page card (options.bare): the artwork is the card. */
     .shelf-item .result-card > .poster-wrap:last-child { border-radius: var(--radius); }
@@ -315,18 +310,22 @@
       bottom: 0;
       z-index: 1;
       padding: 14px 8px 6px;
-      background: linear-gradient(to top, rgba(7,10,18,.9), transparent);
+      background: linear-gradient(to top, rgba(7,10,18,.92) 60%, transparent);
       color: #fff;
       font-size: 12px;
       font-weight: 700;
       line-height: 1.3;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      overflow-wrap: anywhere;
       pointer-events: none;
     }
     .poster-wrap.has-label .poster-title { bottom: 22px; }
-    .poster-title-name { display: block; overflow: hidden; text-overflow: ellipsis; }
+    /* A long title takes up to two lines and then ends with an ellipsis. */
+    .poster-title-name {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
     .poster-title-meta { display: block; font-size: 11px; font-weight: 500; opacity: .85; }
     /* On the narrower "Aggiunti di recente" poster the label may take two
        short lines rather than lose its end to an ellipsis. */
@@ -432,10 +431,13 @@
     .card-preview .cp-title {
       font-weight: 700;
       font-size: 14px;
+      line-height: 1.3;
       color: var(--text);
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       overflow: hidden;
-      text-overflow: ellipsis;
       margin-bottom: 10px;
     }
     .card-preview .cp-actions {
@@ -672,6 +674,10 @@
       color: var(--text);
       overflow-wrap: anywhere;
       white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
       min-height: 2.7em;
       margin-bottom: 5px;
       hyphens: auto;
