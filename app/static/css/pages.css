@@ -326,6 +326,8 @@
       pointer-events: none;
     }
     .poster-wrap.has-label .poster-title { bottom: 22px; }
+    .poster-title-name { display: block; overflow: hidden; text-overflow: ellipsis; }
+    .poster-title-meta { display: block; font-size: 11px; font-weight: 500; opacity: .85; }
     /* On the narrower "Aggiunti di recente" poster the label may take two
        short lines rather than lose its end to an ellipsis. */
     .shelf-latest .poster-label {

@@ -319,7 +319,7 @@ function renderResultCards(items, container, baseIndex,
           <div class="poster-noimg" style="${posterUrl?'display:none':''}">&#127916;</div>
           <div class="poster-overlay"></div>
           ${label ? `<div class="poster-label">${searchLabel(label)}</div>` : ''}
-          ${bare ? `<div class="poster-title" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>` : ''}
+          ${bare ? `<div class="poster-title" title="${escapeHtml(item.name)}"><span class="poster-title-name">${escapeHtml(item.name)}</span><span class="poster-title-meta">${escapeHtml([kind.label, cardYear(item)].filter(Boolean).join(' · '))}</span></div>` : ''}
           ${ribbonHtml}
           <div class="poster-play"><i class="ti ti-player-play-filled" style="font-size:16px"></i></div>
           ${watchHtml}${downloadHtml}
@@ -440,9 +440,16 @@ let _cardPreviewQuiet = null;
 // The facts line, from payload fields only. Genres only when the payload
 // already carries them (AnimeUnity rows do; StreamingCommunity's do not, and
 // they are not fetched for a hover).
+// Year of a card: release date when the source gives one, else the bare year
+// a RaiPlay home card carries (its details, not a date).
+function cardYear(item) {
+  const y = itemYear(item) || String(item?.year || '');
+  return /^\d{4}$/.test(y.slice(0, 4)) ? y.slice(0, 4) : null;
+}
+
 function _cardPreviewFacts(item) {
   const n = parseFloat(item?.score);
-  const date = String(item?.release_date || item?.last_air_date || '');
+  const date = String(item?.release_date || item?.last_air_date || item?.year || '');
   const count = Number(item?.seasons_count);
   const age = parseInt(item?.age, 10);
   const genres = Array.isArray(item?.genres)
@@ -479,7 +486,7 @@ function _cardPreviewMarkup(card) {
     `<span class="cp-spacer"></span>` +
     _cardButtonHtml({action: card.getAttribute('data-action') || 'search:open', idx: String(idx)},
       'cp-btn', 'ti-chevron-down', 'Apri scheda', off);
-  const line = [facts.year, facts.seasons].filter(Boolean).map(escapeHtml);
+  const line = [kindBadge(item).label, facts.year, facts.seasons].filter(Boolean).map(escapeHtml);
   // As on the source: the artwork carries the title, so the panel shows no
   // title line; the "Aggiunto di recente" strip stays on the artwork.
   const label = card.querySelector?.('.poster-label');
