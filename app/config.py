@@ -248,6 +248,9 @@ SETTINGS_DEFAULTS = {
     # The MCP endpoint at /mcp. Off by default: it lets an agent act as a user.
     "mcp_enabled": False,
     "confirmations_enabled": True,
+    # The first-run wizard (app/static/wizard.js) shows until this is true.
+    # An installation that already has saved settings counts as set up: see get_settings.
+    "first_run_completed": False,
 }
 
 
@@ -444,6 +447,10 @@ def get_settings() -> dict:
     # from before the presets: it keeps what it ran with (see
     # LEGACY_PERFORMANCE_DEFAULTS). No file at all is a new installation.
     defaults = {**SETTINGS_DEFAULTS, **LEGACY_PERFORMANCE_DEFAULTS} if data else SETTINGS_DEFAULTS
+    # Saved settings from before the wizard existed: this installation is
+    # already set up, so the wizard must not appear over it.
+    if stored and "first_run_completed" not in stored:
+        stored = {**stored, "first_run_completed": True}
     return {**defaults, **stored}
 
 

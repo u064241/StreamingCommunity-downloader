@@ -325,6 +325,7 @@ class SettingsUpdate(BaseModel):
     mcp_enabled: bool | None = None
     confirmations_enabled: bool | None = None
     free_profile_acknowledged: bool | None = None
+    first_run_completed: bool | None = None
 
     @field_validator("naming_templates")
     @classmethod

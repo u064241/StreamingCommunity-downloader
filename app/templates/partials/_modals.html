@@ -194,3 +194,91 @@
     </div>
   </div>
 </div>
+
+<div class="modal modal-blur fade" id="wizard-modal" tabindex="-1" style="display:none" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" data-i18n="wizard.title">Configurazione guidata</h5>
+        <button type="button" class="btn btn-sm btn-outline-light" id="wizard-skip" data-i18n="wizard.skip">Salta</button>
+      </div>
+      <div class="progress wizard-progress" style="height:3px"><div class="progress-bar" id="wizard-progress" style="width:0%"></div></div>
+      <div class="modal-body">
+        <section data-wizard-step="welcome">
+          <h3 class="mb-2" data-i18n="wizard.welcome.title">Benvenuto</h3>
+          <p data-i18n="wizard.welcome.text">Cinque domande brevi per preparare il portale. Ogni risposta ha già un valore consigliato: puoi lasciarlo così e cambiarlo in seguito da Impostazioni.</p>
+        </section>
+
+        <section data-wizard-step="folder" hidden>
+          <h3 class="mb-2" data-i18n="wizard.folder.title">Cartella dei download</h3>
+          <p class="text-muted" data-i18n="wizard.folder.text">Qui finiscono i file completati. Puoi lasciare quella proposta.</p>
+          <div class="input-group">
+            <input class="form-control" id="wizard-folder" type="text" aria-label="Cartella dei download">
+            <button class="btn btn-outline-secondary" id="wizard-browse" type="button" hidden data-i18n="wizard.folder.browse">Sfoglia</button>
+          </div>
+        </section>
+
+        <section data-wizard-step="conversion" hidden>
+          <h3 class="mb-2" data-i18n="wizard.conversion.title">Conversione video</h3>
+          <p class="text-muted" data-i18n="wizard.conversion.text">Senza conversione il video resta com’è, più veloce e senza perdita. Con la conversione il file diventa più piccolo, ma richiede più tempo.</p>
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label" for="wizard-conversion" data-i18n="wizard.conversion.label">Formato</label>
+              <select class="form-select" id="wizard-conversion">
+                <option value="copy" data-i18n="wizard.conversion.copy">Nessuna conversione</option>
+                <option value="h264">H.264</option>
+                <option value="hevc">HEVC (H.265)</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="wizard-quality" data-i18n="wizard.quality.label">Qualità</label>
+              <select class="form-select" id="wizard-quality">
+                <option value="high" data-i18n="wizard.quality.high">Alta</option>
+                <option value="balanced" data-i18n="wizard.quality.balanced">Bilanciata</option>
+                <option value="compact" data-i18n="wizard.quality.compact">Compatta</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section data-wizard-step="hardware" hidden>
+          <h3 class="mb-2" data-i18n="wizard.hardware.title">Analisi del computer</h3>
+          <p class="text-muted" data-i18n="wizard.hardware.text">Controlla processore, memoria e scheda video, e propone quanti download in parallelo usare. Non contatta il sito.</p>
+          <button class="btn btn-outline-primary mb-3" id="wizard-analyse" type="button" data-i18n="wizard.hardware.run">Analizza il computer</button>
+          <div id="wizard-hardware-result"></div>
+        </section>
+
+        <section data-wizard-step="profile" hidden>
+          <h3 class="mb-2" data-i18n="wizard.profile.title">Profilo di richiesta al sito</h3>
+          <p class="text-muted" data-i18n="wizard.profile.text">Decide quante richieste fa il portale al sito. Conservativo è più prudente; Bilanciato è più veloce. Il profilo Libero si attiva da Impostazioni, con consenso esplicito.</p>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="wizard-profile" id="wizard-profile-conservative" value="conservative">
+            <label class="form-check-label" for="wizard-profile-conservative" data-i18n="wizard.profile.conservative">Conservativo (consigliato)</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="wizard-profile" id="wizard-profile-balanced" value="balanced">
+            <label class="form-check-label" for="wizard-profile-balanced" data-i18n="wizard.profile.balanced">Bilanciato</label>
+          </div>
+        </section>
+
+        <section data-wizard-step="engines" hidden>
+          <h3 class="mb-2" data-i18n="wizard.engines.title">Motori esterni</h3>
+          <p class="text-muted" data-i18n="wizard.engines.text">yt-dlp, aria2c e FFmpeg vengono controllati e aggiornati solo su tua richiesta, dalla sezione Motori.</p>
+          <button class="btn btn-outline-secondary" id="wizard-open-engines" type="button" data-i18n="wizard.engines.open">Apri Motori</button>
+        </section>
+
+        <section data-wizard-step="summary" hidden>
+          <h3 class="mb-2" data-i18n="wizard.summary.title">Riepilogo</h3>
+          <p class="text-muted" data-i18n="wizard.summary.text">Questi valori restano modificabili da Impostazioni.</p>
+          <dl class="row mb-0" id="wizard-summary"></dl>
+        </section>
+
+        <p class="wizard-feedback mt-3" id="wizard-feedback" role="status" aria-live="polite" hidden></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" id="wizard-back" type="button" hidden data-i18n="wizard.back">Indietro</button>
+        <button class="btn btn-primary" id="wizard-next" type="button" data-i18n="wizard.next">Avanti</button>
+      </div>
+    </div>
+  </div>
+</div>

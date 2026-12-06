@@ -40,6 +40,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // administrator that was three more round trips, spent staring at whatever
   // page the markup happened to have left visible.
   routeFromHash();
+  // First-run wizard: only for a manager whose settings say it is not done.
+  if (typeof window.startSetupWizard === 'function') window.startSetupWizard();
 
   // Started, not awaited. The page is already on screen; these fill in the
   // domain badge and the candidate banner around it.
