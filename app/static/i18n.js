@@ -226,6 +226,7 @@
 "dynamic.updateInstalledHint": {it:"Aggiorna l’app installata conservando il vecchio EXE come backup.",en:"Update the installed app, keeping the old EXE as a backup."},
 "dynamic.updateUacHint": {it:"Aggiorna l’app conservando il vecchio EXE come backup. Windows potrebbe chiedere la conferma dell’amministratore (UAC): accettala per completare l’aggiornamento.",en:"Update the app, keeping the old EXE as a backup. Windows may show an administrator (UAC) prompt: accept it to complete the update."},
 "dynamic.updateInstalledAsk": {it:"Scaricare e verificare la nuova versione dell’app?",en:"Download and verify the new version of the app?"},
+"dynamic.updateRestarting": {it:"Aggiornamento installato. L’app si sta riavviando automaticamente.",en:"Update installed. The app is restarting automatically."},
 "dynamic.updateUacWaiting": {it:"Conferma la richiesta di Windows (UAC) per installare l’aggiornamento…",en:"Confirm the Windows (UAC) prompt to install the update…"},
 "dynamic.ui84": {it:"Download e verifica in corso…",en:"Downloading and verifying…"},
 "dynamic.ui85": {it:"Aggiornamento annullato. Nessun file dell’app sostituito.",en:"Update cancelled. No application files were replaced."},

@@ -94,7 +94,8 @@ async function installPortableUpdate() {
     // Installed in Program Files: Windows asks for administrator consent now.
     if (_portableStatus.elevation) message.textContent = window.t("dynamic.updateUacWaiting");
     const result = await post('/api/updates/portable/apply', { token: prepared.token, confirmed: true });
-    message.textContent = result.message;
+    // Text comes from the UI catalog, not from result.message (server Italian).
+    message.textContent = window.t("dynamic.updateRestarting");
     button.hidden = true;
     _portableStatus.available = false;
     // The external helper starts the new EXE without opening a second tab.
