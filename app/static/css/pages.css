@@ -1986,6 +1986,16 @@ html[data-theme="blue"] .source-btn, html[data-theme="blue"] .queue-filter { bac
 html[data-theme="graphite"] .source-btn, html[data-theme="graphite"] .queue-filter { background:#3a414b; }
 html[data-theme="contrast"] .source-btn, html[data-theme="contrast"] .queue-filter { background:#252525; border-color:#aaa; }
 
+/* Pulsanti di aggiornamento (modal update, VPN): azione da compiere, quindi
+   superficie piena con colore del tema. Non usare btn-warning/outline: il
+   fondo trasparente leggeva come pulsante disabilitato. */
+.btn-update-cta { color:#171006 !important; background:#e1ad3c !important; border-color:#f4d27a !important; }
+.btn-update-cta:hover:not(:disabled) { background:#edbb52 !important; }
+html[data-theme="blue"] .btn-update-cta { color:#071a2c !important; background:#74d4ff !important; border-color:#b5e8ff !important; }
+html[data-theme="blue"] .btn-update-cta:hover:not(:disabled) { background:#9be2ff !important; }
+html[data-theme="contrast"] .btn-update-cta { color:#000 !important; background:#7edcff !important; border-color:#d2f3ff !important; }
+html[data-theme="contrast"] .btn-update-cta:hover:not(:disabled) { background:#b0ecff !important; }
+
 /* Settings controls called out in the UI review. They intentionally use
    separate hues so the action remains recognisable even without its text. */
  #images-refresh { color:#eaf5ff !important; background:#245b86 !important; border-color:#6db9e8 !important; }
