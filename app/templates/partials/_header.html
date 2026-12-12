@@ -2,26 +2,26 @@
       <div class="container-xl">
         <div class="row align-items-center">
           <div class="col">
-            <h2 class="page-title" id="page-title">Cerca</h2>
+            <h2 class="page-title" id="page-title" data-i18n="nav.search">Cerca</h2>
           </div>
           <div class="col-auto">
             <div class="header-actions">
-              <span class="panel-version" title="Versione del pannello">SC Panel v{{ app_version }}</span>
+              <span class="panel-version" title="Versione del pannello" data-i18n-title="ui.panelVersion">SC Panel v{{ app_version }}</span>
 
               <!-- Notification bell -->
               <!-- The local user's bell: its own notifications (requests) and
                    the panel's (direct downloads, domain, hooks). -->
               <div class="notif-wrap">
-                <button class="header-icon-btn" id="notif-button" data-action="notif:toggle" title="Notifiche">
+                <button class="header-icon-btn" id="notif-button" data-action="notif:toggle" title="Notifiche" data-i18n-title="settings.notifications">
                   <i class="ti ti-bell"></i>
                   <span class="notif-badge" id="notif-badge" style="display:none"></span>
                 </button>
                 <div class="notif-panel" id="notif-panel" style="display:none">
                   <div class="notif-header">
-                    <span>Notifiche</span>
+                    <span data-i18n="settings.notifications">Notifiche</span>
                     <span class="notif-actions" id="notif-actions">
-                      <button class="btn-link-sm" data-action="notif:readAll">Segna lette</button>
-                      <button class="btn-link-sm btn-link-danger" data-action="notif:clearAll">Elimina tutte</button>
+                      <button class="btn-link-sm" data-action="notif:readAll" data-i18n="ui.notif.markRead">Segna lette</button>
+                      <button class="btn-link-sm btn-link-danger" data-action="notif:clearAll" data-i18n="ui.notif.deleteAll">Elimina tutte</button>
                     </span>
                   </div>
                   <div id="notif-list"></div>

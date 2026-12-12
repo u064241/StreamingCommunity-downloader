@@ -490,8 +490,8 @@ function _tpRenderHero() {
   if (_tp.type === 'tv' && _tp.seasonsCount > 1 && _tp.source !== 'raiplay') {
     const seasonHost = document.getElementById('th-name');
     seasonHost.insertAdjacentHTML('afterend', `<label class="th-season-hero" id="th-season-hero" for="th-season-select">
-      <span>Stagione</span>
-      <select class="th-season-select" id="th-season-select" data-change="tp:season" aria-label="Stagione">
+      <span>${escapeHtml(t('ui.title.season'))}</span>
+      <select class="th-season-select" id="th-season-select" data-change="tp:season" aria-label="${escapeHtml(t('ui.title.season'))}">
         ${_tpSeasons().map(n => `<option value="${n}"${n === _tp.season ? ' selected' : ''}>${escapeHtml(t('title.season', {season: n}))}</option>`).join('')}
       </select>
     </label>`);
@@ -526,7 +526,9 @@ function _tpRenderHero() {
 
 function _tpRenderCta() {
   if (_tp.metadataOnly) {
-    const reason = _tp.downloadDisabledReason || TP_NOT_DOWNLOADABLE;
+    // The default reason is the panel's own sentence: shown in the UI language.
+    const reason = (!_tp.downloadDisabledReason || _tp.downloadDisabledReason === TP_NOT_DOWNLOADABLE)
+      ? t('ui.title.notDownloadable') : _tp.downloadDisabledReason;
     const canCatalogueDownload = ((_tp.source === 'raiplay' && _tp.raiDownloadable)
       || (_tp.source === 'raiplay' && _tp.raiDownloadable)) && can('DOWNLOAD')
       && typeof _tp.pageUrl === 'string' && !_tp.raiQueueBusy;
@@ -810,7 +812,7 @@ function _tpRenderEpisodes() {
 async function startRaiEpisodeDownload(index) {
   const ep = _tp.episodes?.[index];
   if (!ep?.page_url) return;
-  if (!can('DOWNLOAD')) { showToast('Serve il permesso Download per RaiPlay', 'warning'); return; }
+  if (!can('DOWNLOAD')) { showToast(t('ui.title.raiplayNeedsPermission'), 'warning'); return; }
   try {
     await api.post('/api/download/raiplay', {source: 'raiplay', scope: 'episode', url: ep.page_url,
       title: _tp.name, year: _tp.year, external_id: String(_tp.id),
@@ -997,7 +999,7 @@ async function submitRequest(payload, label) {
 
 async function startFilmDownload(id, title, year=null, scheduledAt=null, audioLangs=null, subLangs=null, poster=null, source='streamingcommunity', pageUrl=null) {
   if (source === 'raiplay') {
-    if (!can('DOWNLOAD')) { showToast('Serve il permesso Download per RaiPlay', 'warning'); return; }
+    if (!can('DOWNLOAD')) { showToast(t('ui.title.raiplayNeedsPermission'), 'warning'); return; }
     try { await api.post('/api/download/raiplay', {source, url: pageUrl, title, year}); showToast(t('title.started', {title}), 'success', DOWNLOADS_LINK); }
     catch(e) { showToast(errText(e), 'danger'); }
     return;

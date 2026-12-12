@@ -25,11 +25,13 @@ let _lastSelectedIndex = -1;
 let _fmSearchActive = false;
 let _fmSearchTimeout = null;
 let _fmLastSearch = null;
+let _fmDiskData = null;
 
 window.addEventListener('sc:language-changed', () => {
   if (_fmSearchActive && _fmLastSearch) renderSearchResults(_fmLastSearch.results, _fmLastSearch.query);
   else if (_cachedTree) renderFileTree(_cachedTree);
   syncSelectionUI();
+  if (_fmDiskData) renderDiskUsage(_fmDiskData);
 });
 
 function setupFileManager() {
@@ -233,7 +235,7 @@ function renderSearchResults(results, query) {
   if (!results || !results.length) {
     pane.innerHTML = `<div class="text-muted text-center py-5" style="font-size:13px">
       <i class="ti ti-search-off" style="font-size:2em;display:block;margin-bottom:8px;opacity:.4"></i>
-      Nessun risultato per <strong>${escapeHtml(query)}</strong>
+      ${window.t('ui.files.noResults', {query: `<strong>${escapeHtml(query)}</strong>`})}
     </div>`;
     return;
   }
@@ -274,7 +276,7 @@ function renderSearchResults(results, query) {
         ${pathMeta}
         <span class="fm-meta">${size}</span>
         <div class="fm-actions">
-          ${playable ? `<button class="btn btn-sm btn-primary file-play-button" data-play-path="${escapeHtml(item.path)}" data-play-name="${escapeHtml(item.name)}" title="Riproduci" aria-label="Riproduci"><i class="ti ti-player-play-filled"></i><span>Play</span></button>` : ''}
+          ${playable ? `<button class="btn btn-sm btn-primary file-play-button" data-play-path="${escapeHtml(item.path)}" data-play-name="${escapeHtml(item.name)}" title="${window.t('ui.files.play')}" aria-label="${window.t('ui.files.play')}"><i class="ti ti-player-play-filled"></i><span>Play</span></button>` : ''}
           <button class="btn btn-sm btn-outline-secondary" data-rename-path="${escapeHtml(item.path)}" data-rename-name="${escapeHtml(item.name)}"><i class="ti ti-pencil"></i></button>
           <button class="btn btn-sm btn-outline-danger" data-delete-path="${escapeHtml(item.path)}" data-delete-name="${escapeHtml(item.name)}"><i class="ti ti-trash"></i></button>
         </div>`;
@@ -284,7 +286,7 @@ function renderSearchResults(results, query) {
 
   const header = document.createElement('div');
   header.style.cssText = 'padding:6px 12px 5px;font-size:11px;color:var(--text-dim);border-bottom:1px solid var(--border)';
-  header.textContent = `${results.length} risultat${results.length === 1 ? 'o' : 'i'} per "${query}"`;
+  header.textContent = window.t('ui.files.resultCount', {count: results.length, query});
   pane.innerHTML = '';
   pane.appendChild(header);
   pane.appendChild(frag);
@@ -439,7 +441,7 @@ function renderTreeItems(items, container, depth) {
         <span class="fm-name">${escapeHtml(item.name)}</span>
         <span class="fm-meta">${size}</span>
         <div class="fm-actions">
-          ${playable?`<button class="btn btn-sm btn-primary file-play-button" data-play-path="${escapeHtml(item.path)}" data-play-name="${escapeHtml(item.name)}" title="Riproduci" aria-label="Riproduci"><i class="ti ti-player-play-filled"></i><span>Play</span></button>`:''}
+          ${playable?`<button class="btn btn-sm btn-primary file-play-button" data-play-path="${escapeHtml(item.path)}" data-play-name="${escapeHtml(item.name)}" title="${window.t('ui.files.play')}" aria-label="${window.t('ui.files.play')}"><i class="ti ti-player-play-filled"></i><span>Play</span></button>`:''}
           <button class="btn btn-sm btn-outline-secondary" data-rename-path="${escapeHtml(item.path)}" data-rename-name="${escapeHtml(item.name)}"><i class="ti ti-pencil"></i></button>
           <button class="btn btn-sm btn-outline-danger" data-delete-path="${escapeHtml(item.path)}" data-delete-name="${escapeHtml(item.name)}"><i class="ti ti-trash"></i></button>
         </div>`;
@@ -453,7 +455,7 @@ async function moveToPath(sourcePath, name, destDirPath) {
     await api.post('/api/files/move', {path:sourcePath, dest_dir_path:destDirPath});
     showToast(window.t("files.moved", {name}),'success');
     loadFiles();
-  } catch(e) { showToast(errText(e, 'Errore spostamento'),'danger'); }
+  } catch(e) { showToast(errText(e, window.t('ui.files.moveError')),'danger'); }
 }
 
 async function batchMoveToPath(paths, destDirPath) {
@@ -486,10 +488,10 @@ async function playFile(path, name) {
   // them reliably for every MP4/MKV combination).
   try {
     await api.post('/api/files/open', {path});
-    showToast('Aperto con il player di sistema', 'success');
+    showToast(window.t('ui.files.openedSystemPlayer'), 'success');
     return;
   } catch (e) {
-    showToast('Player di sistema non disponibile: apertura nel browser', 'warning');
+    showToast(window.t('ui.files.systemPlayerFallback'), 'warning');
   }
   document.getElementById('player-modal-title').textContent=name;
   const video = document.getElementById('video-player');
@@ -503,8 +505,8 @@ async function playFile(path, name) {
   if (external) external.onclick = async () => {
     try {
       await api.post('/api/files/open', {path});
-      showToast('Aperto con il player di sistema', 'success');
-    } catch (e) { showToast(errText(e, 'Impossibile aprire il player di sistema'), 'danger'); }
+      showToast(window.t('ui.files.openedSystemPlayer'), 'success');
+    } catch (e) { showToast(errText(e, window.t('ui.files.systemPlayerError')), 'danger'); }
   };
   try {
     const data = await api.get(`/api/files/tracks/${encodeURI(path)}`);
@@ -512,27 +514,27 @@ async function playFile(path, name) {
     const subs = data.subtitles || [];
     if (audio.length || subs.length) {
       tracks.hidden = false;
-      tracks.innerHTML = `<span class="me-3"><i class="ti ti-volume me-1"></i>Audio: ${audio.length ? audio.map(t => escapeHtml(t.title || t.language || 'und')).join(', ') : 'nessuna traccia rilevata'}</span>`;
+      tracks.innerHTML = `<span class="me-3"><i class="ti ti-volume me-1"></i>${window.t('ui.files.audioTracks', {tracks: audio.length ? audio.map(t => escapeHtml(t.title || t.language || 'und')).join(', ') : window.t('ui.files.noTrackDetected')})}</span>`;
       for (const sub of subs) {
         const track = document.createElement('track');
         track.kind = 'subtitles';
-        track.label = sub.title || sub.language || 'Sottotitoli';
+        track.label = sub.title || sub.language || window.t('title.subtitles');
         track.srclang = sub.language || 'und';
         track.src = `/api/files/subtitle/${encodeURIComponent(sub.index)}/${encodeURI(path)}`;
         track.default = subs.indexOf(sub) === 0;
         video.appendChild(track);
       }
       if (subs.length) {
-        tracks.insertAdjacentHTML('beforeend', `<span><i class="ti ti-language me-1"></i>Sottotitoli: ${subs.map(t => escapeHtml(t.title || t.language || 'und')).join(', ')}. Attivali dal menu CC del player.</span>`);
+        tracks.insertAdjacentHTML('beforeend', `<span><i class="ti ti-language me-1"></i>${window.t('ui.files.subtitleTracks', {tracks: subs.map(t => escapeHtml(t.title || t.language || 'und')).join(', ')})}</span>`);
         video.textTracks[0].mode = 'showing';
       }
     } else {
       tracks.hidden = false;
-      tracks.textContent = 'Nessuna traccia audio o sottotitolo incorporato rilevato.';
+      tracks.textContent = window.t('ui.files.noEmbeddedTracks');
     }
   } catch (e) {
     tracks.hidden = false;
-    tracks.textContent = 'Lingue e sottotitoli non rilevabili: ffprobe non disponibile o file non indicizzato.';
+    tracks.textContent = window.t('ui.files.tracksUnavailable');
   }
   const stop = document.getElementById('video-player-stop');
   if (stop) stop.onclick = () => {
@@ -548,13 +550,13 @@ async function playFile(path, name) {
 }
 
 async function renamePath(path, name) {
-  const newName = await scPrompt(`Nuovo nome:`, name);
+  const newName = await scPrompt(window.t('dynamic.ui69'), name);
   if (!newName || newName === name) return;
   try {
     await api.post('/api/files/rename', { path, new_name: newName });
     showToast(window.t("files.renamed", {name: newName}), 'success');
     loadFiles();
-  } catch(e) { showToast(errText(e, 'Errore rinomina'), 'danger'); }
+  } catch(e) { showToast(errText(e, window.t('ui.files.renameError')), 'danger'); }
 }
 
 async function deletePath(path, name, isDir) {
@@ -564,7 +566,7 @@ async function deletePath(path, name, isDir) {
     await api.del(`/api/files/delete/${encodeURI(path)}`);
     showToast(window.t("files.deleted", {name}),'success');
     loadFiles();
-  } catch(e) { showToast(errText(e, 'Errore eliminazione'),'danger'); }
+  } catch(e) { showToast(errText(e, window.t('ui.files.deleteError')),'danger'); }
 }
 
 
@@ -588,6 +590,7 @@ async function loadDiskUsage() {
 }
 
 function renderDiskUsage(data) {
+  _fmDiskData = data;
   const box = document.getElementById('fm-disk-usage');
   if (!box) return;
   const volumes = ((data && data.volumes) || []).filter(v => v.total > 0);
@@ -601,8 +604,8 @@ function renderDiskUsage(data) {
   fill.style.width = `${pct}%`;
   document.getElementById('fm-disk-free').textContent = fmtBytes(worst.free);
   document.getElementById('fm-disk-total').textContent =
-    `di ${fmtBytes(worst.total)}${volumes.length > 1 ? ` · volume più pieno di ${volumes.length}` : ''}`;
-  box.title = `${pct}% occupato — ${(worst.paths || []).join(', ')}`;
+    window.t('ui.files.diskTotal', {total: fmtBytes(worst.total)}) + (volumes.length > 1 ? window.t('ui.files.diskFullest', {count: volumes.length}) : '');
+  box.title = window.t('ui.files.diskUsed', {pct, paths: (worst.paths || []).join(', ')});
 }
 
 

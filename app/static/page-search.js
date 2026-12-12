@@ -313,7 +313,7 @@ function renderResultCards(items, container, baseIndex,
     const downloadHtml = _cardButtonHtml(_cardDownloadAttrs(item, idx, cardSource), 'card-download', 'ti-download', 'Scarica');
     card.innerHTML = `${rankHtml}
       <div class="result-card" ${options?.action ? `data-action="${escapeHtml(options.action)}"` : 'data-action="search:open"'} data-idx="${idx}"
-           role="button" tabindex="0" aria-label="Apri ${escapeHtml(item.name)}">
+           role="button" tabindex="0" aria-label="${escapeHtml(t('ui.search.openItem', {name: item.name}))}">
         <div class="poster-wrap ${portrait ? 'is-portrait ' : ''}${hasBackdrop ? 'has-backdrop' : 'poster-fallback'}${label ? ' has-label' : ''}">
           ${posterHtml}
           <div class="poster-noimg" style="${posterUrl?'display:none':''}">&#127916;</div>
@@ -482,10 +482,10 @@ function _cardPreviewMarkup(card) {
     _cardButtonHtml(_cardWatchAttrs(item, source), 'cp-btn cp-btn-play', 'ti-player-play-filled', 'Guarda', off) +
     _cardButtonHtml(_cardDownloadAttrs(item, idx, source), 'cp-btn', 'ti-download', 'Scarica', off) +
     // No list or favourite exists in the panel: a placeholder, inert.
-    `<button type="button" class="cp-btn" disabled${off} title="Non disponibile" aria-label="Non disponibile"><i class="ti ti-plus"></i></button>` +
+    `<button type="button" class="cp-btn" disabled${off} title="${escapeHtml(t('ui.search.unavailable'))}" aria-label="${escapeHtml(t('ui.search.unavailable'))}"><i class="ti ti-plus"></i></button>` +
     `<span class="cp-spacer"></span>` +
     _cardButtonHtml({action: card.getAttribute('data-action') || 'search:open', idx: String(idx)},
-      'cp-btn', 'ti-chevron-down', 'Apri scheda', off);
+      'cp-btn', 'ti-chevron-down', t('ui.search.openCard'), off);
   const line = [kindBadge(item).label, facts.year, facts.seasons].filter(Boolean).map(escapeHtml);
   // The panel repeats the title, then the facts; the "Aggiunto di recente"
   // strip stays on the artwork.
@@ -783,9 +783,9 @@ function _cacheStampMarkup(stamp, extraClass = '') {
   if (!stamp) return '';
   const hhmm = new Date(stamp.at).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
   const why = stamp.stale === 'backoff' || stamp.stale === 'budget'
-    ? ' title="La sorgente è in pausa: copia salvata"' : '';
+    ? ` title="${escapeHtml(t('ui.search.sourcePausedCopy'))}"` : '';
   return `<div class="${extraClass} small text-muted source-updated"${why}>` +
-    `<i class="ti ti-clock me-1" aria-hidden="true"></i>Aggiornato alle ${escapeHtml(hhmm)}</div>`;
+    `<i class="ti ti-clock me-1" aria-hidden="true"></i>${escapeHtml(t('ui.search.updatedAt', {time: hhmm}))}</div>`;
 }
 
 function _setStartPageVisible(on) {
@@ -1350,7 +1350,7 @@ async function openWatch(titleId, episodeId = null) {
     else window.open(data.url, '_blank', 'noopener');
   } catch (err) {
     if (tab) tab.close();
-    showToast(errText(err, 'Impossibile aprire la visione'), 'danger');
+    showToast(errText(err, t('ui.search.watchError')), 'danger');
   }
 }
 

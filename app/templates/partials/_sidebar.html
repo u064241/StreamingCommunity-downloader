@@ -7,7 +7,7 @@
       </a>
       <!-- Mobile-only controls: settings icon + hamburger -->
       <div class="d-flex align-items-center gap-2 d-lg-none">
-        <button class="btn-icon-mobile" data-action="settings:open" title="Impostazioni">
+        <button class="btn-icon-mobile" data-action="settings:open" title="Impostazioni" data-i18n-title="nav.settings">
           <i class="ti ti-settings" style="font-size:19px"></i>
         </button>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu">
@@ -69,9 +69,9 @@
                succeeded. -->
           <div id="stream-status" data-perm="DOWNLOAD|MANAGE_REQUESTS">
             <span class="stream-dot"></span>
-            <span id="stream-label">Connessione...</span>
+            <span id="stream-label" data-i18n="ui.stream.connecting">Connessione...</span>
           </div>
-          <span id="domain-badge" class="badge bg-secondary">caricamento...</span>
+          <span id="domain-badge" class="badge bg-secondary"></span>
           <!-- How full the library volume is. Hidden until it is known, and
                for anyone who cannot see the library anyway. -->
           <div id="sidebar-disk" class="sb-disk" data-perm="VIEW_LIBRARY" hidden>
@@ -82,17 +82,17 @@
             <i class="ti ti-settings" style="font-size:15px;flex-shrink:0"></i>
             <span data-i18n="nav.settings">Impostazioni</span>
           </button>
-          <span id="app-version" class="sidebar-version" title="Versione del pannello">SC Panel v{{ app_version }}</span>
+          <span id="app-version" class="sidebar-version" title="Versione del pannello" data-i18n-title="ui.panelVersion">SC Panel v{{ app_version }}</span>
           <button id="update-badge" class="badge bg-yellow border-0 mt-1" style="display:none;cursor:pointer"
-                  data-action="updates:show" title="Nuova versione disponibile">
+                  data-action="updates:show" title="Nuova versione disponibile" data-i18n-title="ui.update.newVersion" data-i18n="ui.update.available">
             Aggiornamento disponibile
           </button>
           <button class="btn-sidebar-update-check" data-perm="MANAGE_SETTINGS"
-                  data-action="updates:check" title="Controlla manualmente gli aggiornamenti">
+                  data-action="updates:check" title="Controlla manualmente gli aggiornamenti" data-i18n-title="ui.update.checkManually">
             <i class="ti ti-refresh" aria-hidden="true"></i>
             <span data-i18n="updates.check">Controlla aggiornamenti</span>
           </button>
-          <div class="language-switcher" role="group" aria-label="Lingua">
+          <div class="language-switcher" role="group" aria-label="Lingua" data-i18n-aria-label="ui.language">
             <button type="button" class="language-btn" data-language="it" title="Italiano">🇮🇹 IT</button>
             <button type="button" class="language-btn" data-language="en" title="English">🇬🇧 EN</button>
           </div>

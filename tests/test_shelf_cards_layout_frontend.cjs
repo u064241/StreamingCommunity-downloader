@@ -62,7 +62,7 @@ function create() {
     },
     api: {get: () => Promise.resolve({title: 'Azione', items: items(4)})},
     currentSource: 'streamingcommunity', currentDomain: 'example.test',
-    registerActions() {}, t: key => key, escapeHtml, itemYear: () => '2024',
+    registerActions() {}, t: (key, p) => (p && p.name !== undefined ? `${key}:${p.name}` : key), escapeHtml, itemYear: () => '2024',
     imageUrl: name => `/api/image/${name}`,
     setTimeout: () => 1, clearTimeout() {},
   });
@@ -126,7 +126,7 @@ test('(b) trending and genre rows keep 16:9 artwork with no text under the card'
     NO_TEXT_UNDER(card);
     // The title is on the artwork (no text under the card), and stays the accessible name.
     assert.match(card.innerHTML, new RegExp(`<div class="poster-title" title="Titolo ${i + 1}"><span class="poster-title-name">Titolo ${i + 1}</span><span class="poster-title-meta">`));
-    assert.match(card.innerHTML, new RegExp(`aria-label="Apri Titolo ${i + 1}"`));
+    assert.match(card.innerHTML, new RegExp(`aria-label="ui\\.search\\.openItem:Titolo ${i + 1}"`));
   });
   // A genre row loaded further down the page.
   app.run(`_catalogGeneration = 1; _homeSectionState = {generation: 1, loading: false, offset: 0,

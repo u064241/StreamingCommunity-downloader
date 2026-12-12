@@ -20,8 +20,8 @@
           </p>
         </div>
       </div>
-      <ul class="nav nav-tabs mb-3" id="settings-tabs" role="tablist" aria-label="Sezioni impostazioni">
-        <li class="nav-item" role="presentation"><a class="nav-link" href="#" data-settings-tab="generali" role="tab" aria-controls="settings-pane-generali">Generali</a></li>
+      <ul class="nav nav-tabs mb-3" id="settings-tabs" role="tablist" aria-label="Sezioni impostazioni" data-i18n-aria-label="ui.settings.tabs">
+        <li class="nav-item" role="presentation"><a class="nav-link" href="#" data-settings-tab="generali" role="tab" aria-controls="settings-pane-generali" data-i18n="ui.settings.general">Generali</a></li>
         <li class="nav-item">
           <a class="nav-link active" href="#" data-settings-tab="sorgente" role="tab" aria-selected="true" aria-controls="settings-pane-sorgente" data-i18n="settings.source">Sorgente</a>
         </li>
@@ -35,7 +35,7 @@
           <a class="nav-link" href="#" data-settings-tab="nomi" data-i18n="settings.naming">Nomi</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link" href="#" data-settings-tab="download">Download</a>
+          <a class="nav-link" href="#" data-settings-tab="download" data-i18n="downloads.title">Download</a>
         </li>
         <li class="nav-item">
           <a class="nav-link" href="#" data-settings-tab="notifiche" data-i18n="settings.notifications">Notifiche</a>
@@ -51,20 +51,20 @@
 
       <div class="settings-pane" id="settings-pane-generali" data-settings-pane="generali" role="tabpanel" style="display:none">
         <div class="settings-section">
-          <p class="settings-section-label">Generali</p>
-          <p class="settings-section-hint">Preferenze generali dell’interfaccia e delle azioni.</p>
+          <p class="settings-section-label" data-i18n="ui.settings.general">Generali</p>
+          <p class="settings-section-hint" data-i18n="ui.settings.generalHint">Preferenze generali dell’interfaccia e delle azioni.</p>
           <label class="form-check form-switch">
             <input class="form-check-input" type="checkbox" id="setting-confirmations-enabled">
-            <span class="form-check-label">Conferme e notifiche del pannello</span>
+            <span class="form-check-label" data-i18n="ui.settings.confirmations">Conferme e notifiche del pannello</span>
           </label>
-          <div class="form-text">Disattivandola, le azioni non chiedono conferma e il pannello non registra né inoltra notifiche nel campanellino.</div>
-          <label class="form-label mt-3" for="setting-theme">Tema dell’interfaccia</label>
+          <div class="form-text" data-i18n="ui.settings.confirmationsHint">Disattivandola, le azioni non chiedono conferma e il pannello non registra né inoltra notifiche nel campanellino.</div>
+          <label class="form-label mt-3" for="setting-theme" data-i18n="ui.settings.theme">Tema dell’interfaccia</label>
           <select class="form-select form-select-sm" id="setting-theme">
-            <option value="dark">Scuro</option><option value="blue">Blu</option>
-            <option value="graphite">Grafite</option><option value="contrast">Contrasto elevato</option>
+            <option value="dark" data-i18n="ui.theme.dark">Scuro</option><option value="blue" data-i18n="ui.theme.blue">Blu</option>
+            <option value="graphite" data-i18n="ui.theme.graphite">Grafite</option><option value="contrast" data-i18n="ui.theme.contrast">Contrasto elevato</option>
           </select>
-          <div class="form-text">Il tema cambia colori, sfondi e pulsanti senza modificare le impostazioni del server.</div>
-          <button class="btn btn-primary btn-sm mt-3" data-action="cfg:saveGeneral" id="save-general-btn">Salva</button>
+          <div class="form-text" data-i18n="ui.settings.themeHint">Il tema cambia colori, sfondi e pulsanti senza modificare le impostazioni del server.</div>
+          <button class="btn btn-primary btn-sm mt-3" data-action="cfg:saveGeneral" id="save-general-btn" data-i18n="common.save">Salva</button>
           <div id="general-settings-feedback" class="form-text"></div>
         </div>
         <div class="settings-section">
@@ -82,13 +82,13 @@
         </div>
 
         <div class="settings-section">
-          <p class="settings-section-label">Diagnostica e configurazione</p>
-          <p class="settings-section-hint">Controlla lo stato locale del portale e salva le impostazioni applicative in un file. Il backup non include password, token o canali notifiche.</p>
+          <p class="settings-section-label" data-i18n="ui.settings.diagTitle">Diagnostica e configurazione</p>
+          <p class="settings-section-hint" data-i18n="ui.settings.diagHint">Controlla lo stato locale del portale e salva le impostazioni applicative in un file. Il backup non include password, token o canali notifiche.</p>
           <div class="settings-actions">
-            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="cfg:runDiagnostics">Diagnostica</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="cfg:runDiagnostics" data-i18n="ui.settings.diagnostics">Diagnostica</button>
             <button type="button" class="btn btn-outline-secondary btn-sm" id="wizard-reopen" data-i18n="wizard.reopen">Configurazione guidata</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="cfg:exportSettings">Esporta impostazioni</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="cfg:chooseRestore">Ripristina impostazioni</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="cfg:exportSettings" data-i18n="ui.settings.export">Esporta impostazioni</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="cfg:chooseRestore" data-i18n="ui.settings.restore">Ripristina impostazioni</button>
             <input type="file" id="settings-restore-file" accept="application/json,.json" hidden>
           </div>
           <pre id="diagnostics-results" class="form-text mt-3" role="status" aria-live="polite" style="white-space:pre-wrap"></pre>
@@ -122,13 +122,13 @@
              data-i18n="softether.wizard.checking">1. Verifica installazione VPN…</div>
         <div class="settings-actions">
           <button type="button" class="btn btn-primary btn-sm" id="softether-open"
-                  data-action="cfg:softetherOpen" disabled hidden>Apri gestore VPN</button>
+                  data-action="cfg:softetherOpen" disabled hidden data-i18n="softether.openManager">Apri gestore VPN</button>
           <button type="button" class="btn btn-outline-secondary btn-sm" id="softether-close"
                   data-action="cfg:softetherClose" disabled
-                  title="Termina il gestore SoftEther e ne toglie l’icona dalla tray. Una connessione VPN attiva resta attiva.">Chiudi gestore VPN</button>
+                  title="Termina il gestore SoftEther e ne toglie l’icona dalla tray. Una connessione VPN attiva resta attiva." data-i18n-title="ui.vpn.closeTitle" data-i18n="softether.closeManager">Chiudi gestore VPN</button>
           <button type="button" class="btn btn-outline-secondary btn-sm" id="softether-hide"
                   data-action="cfg:softetherHide" disabled
-                  title="Riporta il gestore nella tray. Il programma resta in esecuzione.">Nascondi nella tray</button>
+                  title="Riporta il gestore nella tray. Il programma resta in esecuzione." data-i18n-title="ui.vpn.hideTitle" data-i18n="softether.hideManager">Nascondi nella tray</button>
           <button type="button" class="btn btn-primary btn-sm" id="softether-install"
                   data-action="cfg:softetherInstall" data-i18n="softether.install" hidden>Installa SoftEther</button>
           <span id="softether-bundled-hint" class="form-text" data-i18n="softether.bundledHint">Setup locale incluso nell’installer del pannello.</span>
@@ -449,18 +449,18 @@
         <div id="hardware-preset-feedback" class="form-text mt-2" role="status" aria-live="polite"></div>
         <div id="hardware-results" class="form-text mt-2" role="status" aria-live="polite"></div>
         <div class="settings-actions mt-2">
-          <button type="button" class="btn btn-info btn-sm" data-action="cfg:updateFfmpeg">Aggiorna FFmpeg</button>
-          <span class="form-text">Disponibile indipendentemente dal profilo hardware: aggiorna il fallback FFmpeg verificato.</span>
+          <button type="button" class="btn btn-info btn-sm" data-action="cfg:updateFfmpeg" data-i18n="ui.ffmpeg.update">Aggiorna FFmpeg</button>
+          <span class="form-text" data-i18n="ui.ffmpeg.hint">Disponibile indipendentemente dal profilo hardware: aggiorna il fallback FFmpeg verificato.</span>
           <div id="ffmpeg-update-feedback" class="form-text"></div>
         </div>
         <div class="settings-actions mt-2">
-          <button type="button" class="btn btn-info btn-sm" data-action="cfg:checkYtdlp">Controlla yt-dlp</button>
-          <span class="form-text">Motore dei download RaiPlay (yt-dlp.exe). Controllo e aggiornamento su richiesta da GitHub, verificati con SHA-256.</span>
+          <button type="button" class="btn btn-info btn-sm" data-action="cfg:checkYtdlp" data-i18n="ui.ytdlp.check">Controlla yt-dlp</button>
+          <span class="form-text" data-i18n="ui.ytdlp.hint">Motore dei download RaiPlay (yt-dlp.exe). Controllo e aggiornamento su richiesta da GitHub, verificati con SHA-256.</span>
           <div id="ytdlp-status" class="form-text" role="status" aria-live="polite"></div>
         </div>
         <div class="settings-actions mt-2">
-          <button type="button" class="btn btn-info btn-sm" data-action="cfg:checkAria2">Controlla aria2c</button>
-          <span class="form-text">Motore opzionale per i segmenti HLS (aria2c.exe). Se non è nel PATH, il controllo offre il download da GitHub, verificato con SHA-256.</span>
+          <button type="button" class="btn btn-info btn-sm" data-action="cfg:checkAria2" data-i18n="ui.aria2.check">Controlla aria2c</button>
+          <span class="form-text" data-i18n="ui.aria2.hint">Motore opzionale per i segmenti HLS (aria2c.exe). Se non è nel PATH, il controllo offre il download da GitHub, verificato con SHA-256.</span>
           <div id="aria2-status" class="form-text" role="status" aria-live="polite"></div>
         </div>
       </div>
@@ -508,25 +508,25 @@
 
       <!-- ── Performance download ──────────────────────────────────────── -->
       <div class="settings-section">
-        <p class="settings-section-label">Download</p>
+        <p class="settings-section-label" data-i18n="downloads.title">Download</p>
         <div class="row g-3 mb-3">
           <div class="col-sm-6">
-            <label class="form-label" for="setting-performance-profile">Profilo sorgente</label>
+            <label class="form-label" for="setting-performance-profile" data-i18n="ui.settings.sourceProfile">Profilo sorgente</label>
             <select id="setting-performance-profile" class="form-select" data-change="cfg:performanceProfile">
-              <option value="conservative">Conservativo</option><option value="balanced" selected>Bilanciato</option>
-              <option value="fast">Veloce</option><option value="free">Libero</option><option value="custom" hidden>Personalizzato</option>
+              <option value="conservative" data-i18n="ui.profile.conservative">Conservativo</option><option value="balanced" selected data-i18n="wizard.profile.balanced">Bilanciato</option>
+              <option value="fast" data-i18n="ui.profile.fast">Veloce</option><option value="free" data-i18n="ui.profile.free">Libero</option><option value="custom" hidden data-i18n="ui.profile.custom">Personalizzato</option>
             </select>
           </div>
           <div class="col-sm-6">
-            <label class="form-label" for="setting-source-requests">Richieste alla sorgente / ora</label>
+            <label class="form-label" for="setting-source-requests" data-i18n="ui.settings.sourceRequests">Richieste alla sorgente / ora</label>
             <input type="number" id="setting-source-requests" class="form-control" min="0" max="300" value="90">
-            <div class="form-text">0 = nessun limite applicativo (solo con il consenso del profilo Libero, 300). Il backoff per errori della sorgente resta attivo.</div>
+            <div class="form-text" data-i18n="ui.settings.sourceRequestsHint">0 = nessun limite applicativo (solo con il consenso del profilo Libero, 300). Il backoff per errori della sorgente resta attivo.</div>
           </div>
         </div>
         <div id="free-profile-disclaimer" class="alert alert-warning py-2 px-3 small" hidden>
-          Il profilo Libero disattiva il budget orario applicativo e può aumentare il rischio di rate limit, blocchi IP o Cloudflare. Proseguendo accetti questo rischio.
+          <span data-i18n="ui.settings.freeDisclaimer">Il profilo Libero disattiva il budget orario applicativo e può aumentare il rischio di rate limit, blocchi IP o Cloudflare. Proseguendo accetti questo rischio.</span>
           <label class="form-check mt-2"><input type="checkbox" id="free-profile-ack" class="form-check-input">
-            <span class="form-check-label">Ho compreso e accetto il rischio.</span></label>
+            <span class="form-check-label" data-i18n="ui.settings.freeAck">Ho compreso e accetto il rischio.</span></label>
         </div>
         <div class="row g-3">
           <div class="col-sm-6">

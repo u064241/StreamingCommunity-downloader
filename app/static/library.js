@@ -10,11 +10,15 @@
 // aside so the panel does not guess it back.
 
 const LIB_SOURCE_PREFIX = { streamingcommunity: 'SC', animeunity: 'AU' };
-const LIB_TYPE_LABEL = { film: 'Film', episode: 'Serie', anime: 'Anime' };
+const LIB_TYPE_LABEL = {
+  get film() { return t('ui.lib.type.film'); },
+  get episode() { return t('ui.lib.type.episode'); },
+  get anime() { return t('ui.lib.type.anime'); },
+};
 const LIB_ORIGIN = {
-  download: { label: 'Scaricata',             cls: 'bg-secondary-lt' },
-  matched:  { label: 'Riconosciuta per anno', cls: 'bg-yellow-lt' },
-  manual:   { label: 'Impostata a mano',      cls: 'bg-blue-lt' },
+  download: { get label() { return t('ui.lib.origin.download'); }, cls: 'bg-secondary-lt' },
+  matched:  { get label() { return t('ui.lib.origin.matched'); },  cls: 'bg-yellow-lt' },
+  manual:   { get label() { return t('ui.lib.origin.manual'); },   cls: 'bg-blue-lt' },
 };
 
 let _libAll = [];
@@ -36,17 +40,18 @@ function libKeyForRoute(type, id, source = null) {
 
 function _libOffsets(a) {
   const parts = [];
-  if (a.season_offset) parts.push(`stagioni ${a.season_offset > 0 ? '+' : ''}${a.season_offset}`);
-  if (a.episode_offset) parts.push(`episodi ${a.episode_offset > 0 ? '+' : ''}${a.episode_offset}`);
+  if (a.season_offset) parts.push(t('ui.lib.seasonsOffset', {offset: `${a.season_offset > 0 ? '+' : ''}${a.season_offset}`}));
+  if (a.episode_offset) parts.push(t('ui.lib.episodesOffset', {offset: `${a.episode_offset > 0 ? '+' : ''}${a.episode_offset}`}));
   return parts.join(' · ');
 }
 
 function _libMissingLabel(a) {
   if (a.exists !== false) return '';
   const since = a.missing_since ? new Date(a.missing_since) : null;
-  const when = since && !isNaN(since) ? ` dal ${since.toLocaleDateString('it-IT')}` : '';
-  return `<span class="badge bg-red-lt" title="La cartella non esiste più con questo nome">
-            <i class="ti ti-folder-off me-1"></i>Mancante${when}</span>`;
+  const label = since && !isNaN(since)
+    ? t('ui.lib.missingSince', {date: since.toLocaleDateString('it-IT')}) : t('ui.lib.missing');
+  return `<span class="badge bg-red-lt" title="${escapeHtml(t('ui.lib.missingTitle'))}">
+            <i class="ti ti-folder-off me-1"></i>${escapeHtml(label)}</span>`;
 }
 
 // ── Settings tab ──────────────────────────────────────────────────────────────
@@ -56,7 +61,7 @@ async function loadLibraryAssociations() {
     const data = await api.get('/api/library/associations');
     _libAll = data.associations || [];
   } catch (e) {
-    _feedback('lib-feedback', errText(e, 'Impossibile leggere le associazioni.'), 'danger');
+    _feedback('lib-feedback', errText(e, t('ui.lib.loadError')), 'danger');
     return;
   }
   renderLibraryAssociations();
@@ -69,7 +74,7 @@ function _libRow(a) {
     <div class="lib-row">
       <div class="lib-row-main">
         <div class="lib-row-title">
-          <span class="lib-row-name">${escapeHtml(a.title || 'Titolo senza nome')}</span>
+          <span class="lib-row-name">${escapeHtml(a.title || t('ui.lib.untitled'))}</span>
           <span class="lib-id">${escapeHtml(libIdLabel(a.source, a.external_id))}</span>
           <span class="lib-type">${escapeHtml(LIB_TYPE_LABEL[a.media_type] || a.media_type)}</span>
         </div>
@@ -82,9 +87,9 @@ function _libRow(a) {
       <span class="badge ${origin.cls} lib-origin">${escapeHtml(origin.label)}</span>
       <div class="lib-row-actions">
         <button class="btn btn-sm btn-outline-secondary" data-action="lib:edit" data-id="${a.id}"
-                title="Modifica associazione"><i class="ti ti-pencil"></i></button>
+                title="${escapeHtml(t('ui.lib.edit'))}"><i class="ti ti-pencil"></i></button>
         <button class="btn btn-sm btn-outline-danger" data-action="lib:remove" data-id="${a.id}"
-                title="Rimuovi associazione"><i class="ti ti-trash"></i></button>
+                title="${escapeHtml(t('ui.lib.remove'))}"><i class="ti ti-trash"></i></button>
       </div>
     </div>`;
 }
@@ -94,7 +99,7 @@ function _libRejectedRow(a) {
     <div class="lib-row lib-row-rejected">
       <div class="lib-row-main">
         <div class="lib-row-title">
-          <span class="lib-row-name">${escapeHtml(a.title || 'Titolo senza nome')}</span>
+          <span class="lib-row-name">${escapeHtml(a.title || t('ui.lib.untitled'))}</span>
           <span class="lib-id">${escapeHtml(libIdLabel(a.source, a.external_id))}</span>
         </div>
         <div class="lib-row-folder">
@@ -103,7 +108,7 @@ function _libRejectedRow(a) {
       </div>
       <div class="lib-row-actions">
         <button class="btn btn-sm btn-outline-secondary" data-action="lib:restore" data-id="${a.id}">
-          <i class="ti ti-arrow-back-up me-1"></i>Ripristina
+          <i class="ti ti-arrow-back-up me-1"></i>${escapeHtml(t('ui.lib.restore'))}
         </button>
       </div>
     </div>`;
@@ -125,9 +130,9 @@ function renderLibraryAssociations() {
 
   if (!active.length) {
     list.innerHTML = `<p class="text-muted small mb-0">
-      Nessuna associazione ancora: il pannello le crea a fine download.</p>`;
+      ${escapeHtml(t('ui.lib.empty'))}</p>`;
   } else if (!shown.length) {
-    list.innerHTML = '<p class="text-muted small mb-0">Nessuna associazione corrisponde al filtro.</p>';
+    list.innerHTML = `<p class="text-muted small mb-0">${escapeHtml(t('ui.lib.noMatch'))}</p>`;
   } else {
     list.innerHTML = shown.map(_libRow).join('');
   }
@@ -143,12 +148,11 @@ async function libRemove(id) {
   const a = _libAll.find(x => x.id === id) || _libTitleRows.find(x => x.id === id);
   if (!a) return;
   const ok = await scConfirm(
-    `Rimuovere l'associazione tra «${a.title || libIdLabel(a.source, a.external_id)}» e la cartella «${a.folder}»? ` +
-    'Il pannello smette di cercarci questo titolo e non la riproporrà da solo. I file restano dove sono.');
+    t('ui.lib.confirmRemove', {title: a.title || libIdLabel(a.source, a.external_id), folder: a.folder}));
   if (!ok) return;
   try {
     await api.del(`/api/library/associations/${id}`);
-    showToast('Associazione rimossa', 'success');
+    showToast(t('ui.lib.removed'), 'success');
     _libReloadViews();
   } catch (e) { showToast(errText(e), 'danger'); }
 }
@@ -156,7 +160,7 @@ async function libRemove(id) {
 async function libRestore(id) {
   try {
     await api.post(`/api/library/associations/${id}/restore`);
-    showToast('Associazione ripristinata', 'success');
+    showToast(t('ui.lib.restored'), 'success');
     _libReloadViews();
   } catch (e) { showToast(errText(e), 'danger'); }
 }
@@ -164,14 +168,14 @@ async function libRestore(id) {
 async function libReconcile() {
   const btn = document.getElementById('lib-reconcile-btn');
   btn.disabled = true;
-  _feedback('lib-feedback', 'Verifica in corso...');
+  _feedback('lib-feedback', t('ui.lib.checking'));
   try {
     const s = await api.post('/api/library/reconcile');
     const parts = [];
-    if (s.renamed) parts.push(`${s.renamed} ritrovate con un altro nome`);
-    if (s.missing) parts.push(`${s.missing} mancanti`);
-    if (s.forgotten) parts.push(`${s.forgotten} dimenticate dopo un mese`);
-    _feedback('lib-feedback', parts.length ? `Fatto: ${parts.join(', ')}.` : 'Tutte le cartelle sono al loro posto.', 'success');
+    if (s.renamed) parts.push(t('ui.lib.renamed', {count: s.renamed}));
+    if (s.missing) parts.push(t('ui.lib.missingCount', {count: s.missing}));
+    if (s.forgotten) parts.push(t('ui.lib.forgotten', {count: s.forgotten}));
+    _feedback('lib-feedback', parts.length ? t('ui.lib.done', {list: parts.join(', ')}) : t('ui.lib.allInPlace'), 'success');
     await loadLibraryAssociations();
   } catch (e) {
     _feedback('lib-feedback', errText(e), 'danger');
@@ -214,14 +218,14 @@ async function libRenderTitleCard(route, title) {
           </div>
         </div>
         <button class="btn btn-sm btn-ghost-secondary" data-action="lib:edit" data-id="${a.id}"
-                title="Modifica associazione"><i class="ti ti-pencil"></i></button>
+                title="${escapeHtml(t('ui.lib.edit'))}"><i class="ti ti-pencil"></i></button>
       </div>`;
   }).join('');
 
   document.getElementById('th-library').innerHTML = `
-    ${list || '<p class="th-empty mb-2">Nessuna cartella associata.</p>'}
+    ${list || `<p class="th-empty mb-2">${escapeHtml(t('ui.lib.noFolder'))}</p>`}
     <button class="btn btn-sm btn-outline-secondary w-100 mt-1" data-action="lib:associate">
-      <i class="ti ti-folder-plus me-1"></i>Associa cartella…
+      <i class="ti ti-folder-plus me-1"></i>${escapeHtml(t('ui.lib.associate'))}…
     </button>`;
 }
 
@@ -234,7 +238,7 @@ async function _libOpenModal(state) {
   const isFilm = key.media_type === 'film';
 
   document.getElementById('lib-assoc-heading').textContent =
-    state.mode === 'edit' ? 'Modifica associazione' : 'Associa cartella';
+    state.mode === 'edit' ? t('ui.lib.edit') : t('ui.lib.associate');
   document.getElementById('lib-assoc-subject').textContent =
     (a ? a.title : state.title) || libIdLabel(key.source, key.external_id);
   document.getElementById('lib-assoc-source').textContent = LIB_SOURCE_PREFIX[key.source] || key.source;
@@ -246,7 +250,7 @@ async function _libOpenModal(state) {
   document.getElementById('lib-assoc-feedback').textContent = '';
 
   const select = document.getElementById('lib-assoc-folder');
-  select.innerHTML = '<option value="">Caricamento...</option>';
+  select.innerHTML = `<option value="">${escapeHtml(t('common.loading'))}</option>`;
   select.disabled = true;
   showModal('lib-assoc-modal');
 
@@ -254,7 +258,7 @@ async function _libOpenModal(state) {
   try {
     folders = (await api.get('/api/library/folders', { media_type: key.media_type })).folders || [];
   } catch (e) {
-    document.getElementById('lib-assoc-feedback').textContent = errText(e, 'Impossibile leggere la libreria.');
+    document.getElementById('lib-assoc-feedback').textContent = errText(e, t('ui.lib.libraryError'));
   }
   if (_libModal !== state) return;
   const current = a?.folder || '';
@@ -263,9 +267,9 @@ async function _libOpenModal(state) {
   // A folder that went missing stays visible as what it was, so saving only
   // new offsets does not also move the association somewhere else.
   if (current && !folders.includes(current)) {
-    options.unshift(`<option value="${escapeHtml(current)}" selected>${escapeHtml(current)} (mancante)</option>`);
+    options.unshift(`<option value="${escapeHtml(current)}" selected>${escapeHtml(current)} ${escapeHtml(t('ui.lib.missingSuffix'))}</option>`);
   }
-  if (!current) options.unshift('<option value="" selected>Scegli una cartella…</option>');
+  if (!current) options.unshift(`<option value="" selected>${escapeHtml(t('ui.lib.chooseFolder'))}…</option>`);
   select.innerHTML = options.join('');
   select.disabled = false;
   libPreview();
@@ -280,14 +284,14 @@ function libPreview() {
   const eo = parseInt(document.getElementById('lib-assoc-episode').value, 10) || 0;
   const pad = n => String(n).padStart(2, '0');
   const folder = document.getElementById('lib-assoc-folder').value;
-  const where = folder ? ` in «${folder}»` : '';
+  const where = folder ? ' ' + t('ui.lib.inFolder', {folder}) : '';
   if (1 + so < 0 || 1 + eo < 1) {
-    el.textContent = 'Con questi valori il primo episodio non avrebbe un numero valido.';
+    el.textContent = t('ui.lib.invalidOffsets');
     return;
   }
   el.textContent = key.media_type === 'anime'
-    ? `L'episodio 1 diventa S${pad(1 + so)}E${pad(1 + eo)}${where}.`
-    : `S01E01 diventa S${pad(1 + so)}E${pad(1 + eo)}${where}; le altre stagioni si spostano allo stesso modo.`;
+    ? t('ui.lib.previewAnime', {code: `S${pad(1 + so)}E${pad(1 + eo)}`, where})
+    : t('ui.lib.previewSeries', {code: `S${pad(1 + so)}E${pad(1 + eo)}`, where});
 }
 
 async function libSave() {
@@ -298,8 +302,8 @@ async function libSave() {
   const folder = document.getElementById('lib-assoc-folder').value;
   const so = parseInt(document.getElementById('lib-assoc-season').value, 10) || 0;
   const eo = parseInt(document.getElementById('lib-assoc-episode').value, 10) || 0;
-  if (!externalId) { fb.textContent = "Serve l'ID del titolo."; return; }
-  if (!folder) { fb.textContent = 'Scegli una cartella.'; return; }
+  if (!externalId) { fb.textContent = t('ui.lib.idRequired'); return; }
+  if (!folder) { fb.textContent = t('ui.lib.chooseFolder') + '.'; return; }
 
   const btn = document.getElementById('lib-assoc-save');
   btn.disabled = true;
@@ -321,7 +325,7 @@ async function libSave() {
       });
     }
     hideModal('lib-assoc-modal');
-    showToast('Associazione salvata', 'success');
+    showToast(t('ui.lib.saved'), 'success');
     _libReloadViews();
   } catch (e) {
     fb.textContent = errText(e);
@@ -347,6 +351,11 @@ function _libReloadViews() {
   else _settingsLoaded.delete('associazioni');
   if (visible('page-detail') && _libTitleKey && _tp) libRenderTitleCard(_tp, _libTitleKey.title);
 }
+
+// Generated rows carry translated labels: redraw them in the new language.
+window.addEventListener('sc:language-changed', () => {
+  if (_libAll.length && document.getElementById('lib-list')) renderLibraryAssociations();
+});
 
 registerActions({
   'lib:filter':    () => renderLibraryAssociations(),

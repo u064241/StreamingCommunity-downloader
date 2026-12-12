@@ -54,7 +54,8 @@ const context = vm.createContext({
   // app.js's globals.
   currentSource: 'raiplay', currentDomain: null, _searchResults: [], _requestStatus: {},
   registerActions: entries => Object.assign(actions, entries),
-  t: key => key, escapeHtml, itemYear: () => null, imageUrl: x => x, posterUrl: i => i.poster,
+  // The card's accessible name is the catalog's "Apri {name}".
+  t: (key, p) => (key === 'ui.search.openItem' ? `Apri ${p.name}` : key), escapeHtml, itemYear: () => null, imageUrl: x => x, posterUrl: i => i.poster,
   setTimeout: () => 1, clearTimeout() {}, showToast() {},
   api: {get: async (...args) => { apiCalls.push(args); throw new Error('no network in tests'); },
         post: async (...args) => { apiCalls.push(args); throw new Error('no network in tests'); }},

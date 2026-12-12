@@ -2,6 +2,9 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const {loadCatalog} = require('./fixtures/i18n_catalog.cjs');
+// The messages are the catalog's Italian text, as the panel shows it.
+const {t} = loadCatalog('it');
 const source = fs.readFileSync('app/static/page-settings.js', 'utf8');
 const code = source.slice(source.indexOf('// yt-dlp: a standalone yt-dlp.exe'), source.indexOf('async function updateFfmpeg()'));
 
@@ -15,6 +18,7 @@ function setup(status, {confirm = true, post = async () => ({version: status.lat
     api: {get: async () => status, post: async (url, body) => { posts.push(url); return post(url, body); }},
     scConfirm: async question => { asked.push(question); return confirm; },
     _settingsError: (e, fallback) => (e && e.message) || fallback,
+    t,
   });
   vm.runInContext(code, context);
   return {context, out, button, posts, asked};

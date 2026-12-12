@@ -138,7 +138,7 @@ const softetherApi = {
 // "Errore di rete". Once api.* throws for both, a single catch would collapse
 // them and start blaming the network for a 403. So: an ApiError carries the
 // server's words, anything else really is the connection.
-function errText(error, fallback = 'Errore') {
+function errText(error, fallback = window.t('common.error')) {
   if (error instanceof ApiError) return error.message || fallback;
-  return 'Errore di rete';
+  return window.t('dynamic.ui61');
 }

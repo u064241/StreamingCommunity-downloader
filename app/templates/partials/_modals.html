@@ -3,7 +3,7 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title"><i class="ti ti-download me-2 text-warning"></i>Aggiornamento disponibile</h5>
+        <h5 class="modal-title"><i class="ti ti-download me-2 text-warning"></i><span data-i18n="ui.update.available">Aggiornamento disponibile</span></h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
@@ -12,9 +12,9 @@
         <p id="portable-update-message" class="mt-3" role="status" aria-live="polite"></p>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Chiudi</button>
-        <a class="btn btn-primary" id="update-release-link" target="_blank" rel="noopener">Apri release</a>
-        <button class="btn btn-warning" id="portable-update-button" data-action="updates:portable" hidden>Aggiorna portable</button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="common.close">Chiudi</button>
+        <a class="btn btn-primary" id="update-release-link" target="_blank" rel="noopener" data-i18n="ui.update.openRelease">Apri release</a>
+        <button class="btn btn-warning" id="portable-update-button" data-action="updates:portable" hidden data-i18n="ui.update.portable">Aggiorna portable</button>
       </div>
     </div>
   </div>
@@ -25,18 +25,18 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title"><i class="ti ti-circle-x me-2 text-danger"></i>Rifiuta richiesta</h5>
-        <button type="button" class="btn btn-sm btn-outline-light" data-bs-dismiss="modal" title="Chiudi player" aria-label="Chiudi player">X</button>
+        <h5 class="modal-title"><i class="ti ti-circle-x me-2 text-danger"></i><span data-i18n="ui.req.denyTitle">Rifiuta richiesta</span></h5>
+        <button type="button" class="btn btn-sm btn-outline-light" data-bs-dismiss="modal" title="Chiudi player" aria-label="Chiudi player" data-i18n-title="ui.req.denyClose" data-i18n-aria-label="ui.req.denyClose">X</button>
       </div>
       <div class="modal-body">
         <p class="mb-2" id="deny-title" style="font-weight:600"></p>
-        <label class="form-label">Motivo (opzionale, visibile al richiedente)</label>
+        <label class="form-label" data-i18n="ui.req.denyReason">Motivo (opzionale, visibile al richiedente)</label>
         <textarea class="form-control" id="deny-reason" rows="3"
-                  placeholder="Es. contenuto già presente in libreria"></textarea>
+                  placeholder="Es. contenuto già presente in libreria" data-i18n-placeholder="ui.req.denyPlaceholder"></textarea>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
-        <button class="btn btn-danger" data-action="queue:confirmDeny">Rifiuta</button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Annulla</button>
+        <button class="btn btn-danger" data-action="queue:confirmDeny" data-i18n="dynamic.extra46">Rifiuta</button>
       </div>
     </div>
   </div>
@@ -47,19 +47,19 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title"><i class="ti ti-tool me-2 text-warning"></i>Correggi richiesta</h5>
+        <h5 class="modal-title"><i class="ti ti-tool me-2 text-warning"></i><span data-i18n="ui.req.fixTitle">Correggi richiesta</span></h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
         <p class="mb-1" id="fix-title" style="font-weight:600"></p>
         <div class="req-problem mb-3" id="fix-problem"></div>
 
-        <label class="form-label">Tracce audio disponibili all'ultimo tentativo</label>
+        <label class="form-label" data-i18n="ui.req.fixAudio">Tracce audio disponibili all'ultimo tentativo</label>
         <div id="fix-audio" class="mb-3"></div>
 
         <div class="row g-2">
           <div class="col-6">
-            <label class="form-label">ID sulla fonte</label>
+            <label class="form-label" data-i18n="ui.req.fixSourceId">ID sulla fonte</label>
             <input class="form-control" id="fix-external-id">
           </div>
           <div class="col-6">
@@ -69,21 +69,21 @@
         </div>
         <div class="row g-2 mt-1" id="fix-season-row">
           <div class="col-6">
-            <label class="form-label">Stagione</label>
+            <label class="form-label" data-i18n="ui.title.season">Stagione</label>
             <input class="form-control" id="fix-season" type="number" min="0">
           </div>
           <div class="col-6">
-            <label class="form-label">Episodio</label>
+            <label class="form-label" data-i18n="anime.episode">Episodio</label>
             <input class="form-control" id="fix-episode">
           </div>
         </div>
-        <p class="text-muted mt-3 mb-0" style="font-size:11px">
+        <p class="text-muted mt-3 mb-0" style="font-size:11px" data-i18n="ui.req.fixHint">
           Dopo la correzione, approva di nuovo la richiesta per riprovare.
         </p>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
-        <button class="btn btn-warning" data-action="queue:confirmFix">Salva correzione</button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Annulla</button>
+        <button class="btn btn-warning" data-action="queue:confirmFix" data-i18n="ui.req.fixSave">Salva correzione</button>
       </div>
     </div>
   </div>
@@ -96,7 +96,7 @@
       <div class="modal-header border-0">
         <h5 class="modal-title" id="player-modal-title" style="color:rgba(255,255,255,.6)"></h5>
         <button type="button" class="btn btn-sm btn-outline-light me-2" id="video-player-stop" data-i18n="files.playerStop" title="Stop">Stop</button>
-        <button type="button" class="btn btn-sm btn-outline-light me-2" id="video-player-external" title="Apri con il player di sistema">Player di sistema</button>
+        <button type="button" class="btn btn-sm btn-outline-light me-2" id="video-player-external" title="Apri con il player di sistema" data-i18n-title="ui.player.openSystem" data-i18n="ui.player.system">Player di sistema</button>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body p-0">
@@ -117,8 +117,8 @@
         <p id="sc-confirm-msg" style="font-size:14px;margin:0;color:var(--text);line-height:1.5"></p>
       </div>
       <div class="modal-footer justify-content-center border-0" style="padding:12px 24px 22px;gap:10px">
-        <button type="button" class="btn btn-secondary" id="sc-confirm-cancel">Annulla</button>
-        <button type="button" class="btn btn-primary" id="sc-confirm-ok">Conferma</button>
+        <button type="button" class="btn btn-secondary" id="sc-confirm-cancel" data-i18n="common.cancel">Annulla</button>
+        <button type="button" class="btn btn-primary" id="sc-confirm-ok" data-i18n="common.confirm">Conferma</button>
       </div>
     </div>
   </div>
@@ -133,7 +133,7 @@
         <input type="text" id="sc-prompt-input" class="form-control">
       </div>
       <div class="modal-footer justify-content-end border-0" style="padding:12px 24px 22px;gap:10px">
-        <button type="button" class="btn btn-secondary" id="sc-prompt-cancel">Annulla</button>
+        <button type="button" class="btn btn-secondary" id="sc-prompt-cancel" data-i18n="common.cancel">Annulla</button>
         <button type="button" class="btn btn-primary" id="sc-prompt-ok">OK</button>
       </div>
     </div>
@@ -153,26 +153,26 @@
       <div class="modal-body">
         <p class="mb-3" id="lib-assoc-subject" style="font-weight:600"></p>
 
-        <label class="form-label" for="lib-assoc-id">ID del titolo</label>
+        <label class="form-label" for="lib-assoc-id" data-i18n="ui.lib.titleId">ID del titolo</label>
         <div class="input-group mb-1">
           <span class="input-group-text lib-id-prefix" id="lib-assoc-source">SC</span>
           <input type="text" id="lib-assoc-id" class="form-control" inputmode="numeric" autocomplete="off">
         </div>
-        <div class="form-text mb-3">
+        <div class="form-text mb-3" data-i18n="ui.lib.titleIdHint">
           Lo trovi in fondo alla scheda Info della pagina del titolo.
         </div>
 
-        <label class="form-label" for="lib-assoc-folder">Cartella</label>
+        <label class="form-label" for="lib-assoc-folder" data-i18n="settings.folder">Cartella</label>
         <select id="lib-assoc-folder" class="form-select mb-3" data-change="lib:preview"></select>
 
         <div class="row g-2" id="lib-assoc-offsets">
           <div class="col-6">
-            <label class="form-label" for="lib-assoc-season">Spostamento stagioni</label>
+            <label class="form-label" for="lib-assoc-season" data-i18n="ui.lib.seasonShift">Spostamento stagioni</label>
             <input type="number" id="lib-assoc-season" class="form-control" value="0" step="1"
                    data-input="lib:preview">
           </div>
           <div class="col-6">
-            <label class="form-label" for="lib-assoc-episode">Spostamento episodi</label>
+            <label class="form-label" for="lib-assoc-episode" data-i18n="ui.lib.episodeShift">Spostamento episodi</label>
             <input type="number" id="lib-assoc-episode" class="form-control" value="0" step="1"
                    data-input="lib:preview">
           </div>
@@ -181,15 +181,15 @@
           </div>
         </div>
 
-        <p class="text-muted mt-3 mb-0" style="font-size:11px">
+        <p class="text-muted mt-3 mb-0" style="font-size:11px" data-i18n="ui.lib.folderHint">
           Una cartella scelta qui decide anche dove finiscono i prossimi download di questo
           titolo. Nessun file viene spostato o rinominato.
         </p>
         <div class="form-text text-danger mt-2" id="lib-assoc-feedback"></div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
-        <button class="btn btn-primary" id="lib-assoc-save" data-action="lib:save">Salva</button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Annulla</button>
+        <button class="btn btn-primary" id="lib-assoc-save" data-action="lib:save" data-i18n="common.save">Salva</button>
       </div>
     </div>
   </div>
@@ -213,7 +213,7 @@
           <h3 class="mb-2" data-i18n="wizard.folder.title">Cartella dei download</h3>
           <p class="text-muted" data-i18n="wizard.folder.text">Qui finiscono i file completati. Puoi lasciare quella proposta.</p>
           <div class="input-group">
-            <input class="form-control" id="wizard-folder" type="text" aria-label="Cartella dei download">
+            <input class="form-control" id="wizard-folder" type="text" aria-label="Cartella dei download" data-i18n-aria-label="wizard.folder.title">
             <button class="btn btn-outline-secondary" id="wizard-browse" type="button" hidden data-i18n="wizard.folder.browse">Sfoglia</button>
           </div>
         </section>

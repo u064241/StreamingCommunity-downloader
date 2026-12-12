@@ -194,7 +194,19 @@ function startDomainRecoveryPolling() {
   _domainRecoveryTimer = setTimeout(poll, 0);
 }
 
+// The header title is set per page; a language switch must re-render it
+// from the current page, not from the static default in the template.
+function _syncPageTitle(page) {
+  const pageTitle = document.getElementById('page-title');
+  if (pageTitle) pageTitle.textContent = {
+    search: t('nav.search'), archive:'', downloads:'', files:'',
+    requests:'', 'my-requests':t('nav.myRequests'),
+    detail:'', settings:t('nav.settings'),
+  }[page] ?? t('nav.search');
+}
+
 window.addEventListener('sc:language-changed', () => {
+  _syncPageTitle(typeof _routePage !== 'undefined' ? _routePage : 'search');
   const badge = document.getElementById('domain-badge');
   if (badge && !currentDomain) badge.textContent = window.t('dynamic.ui91');
   renderDomainBanner();
@@ -243,7 +255,7 @@ async function applyDomainCandidate() {
 }
 
 async function dismissDomainCandidate() {
-  if (!await scConfirm('Ignorare il dominio trovato? Il pannello resta sul dominio attuale.')) return;
+  if (!await scConfirm(window.t('ui.domain.confirmDismiss'))) return;
   try {
     await api.post('/api/domain/candidate/dismiss');
   } catch (e) { /* clearing a banner is best effort */ }
@@ -364,9 +376,9 @@ function renderToolsBanner(presence) {
   const {kept, missing} = toolsBannerState(presence, dismissed);
   if (kept.length !== dismissed.length) _setToolsDismissed(kept);
   if (!missing.length) { banner.style.display = 'none'; banner.dataset.missing = ''; return; }
-  const names = missing.map(k => k === 'ytdlp' ? 'yt-dlp (download RaiPlay)' : 'FFmpeg (conversione e unione)');
+  const names = missing.map(k => k === 'ytdlp' ? window.t('ui.tools.ytdlp') : window.t('ui.tools.ffmpeg'));
   document.getElementById('tools-banner-message').textContent =
-    `Manca ${names.join(' e ')}. Dalle Impostazioni, sezione Download, puoi controllarlo e installarlo.`;
+    window.t('ui.tools.missing', {names: names.join(window.t('ui.tools.and'))});
   banner.style.display = '';
   banner.dataset.missing = missing.join(',');
 }
@@ -426,12 +438,7 @@ function showPage(page, params = null) {
     const el = document.getElementById(`page-${p}`);
     if (el) el.style.display = p === page ? '' : 'none';
   });
-  const pageTitle = document.getElementById('page-title');
-  if (pageTitle) pageTitle.textContent = {
-    search: t('nav.search'), archive:'', downloads:'', files:'',
-    requests:'', 'my-requests':'Le mie richieste',
-    detail:'', settings:'Impostazioni',
-  }[page] ?? 'Cerca';
+  _syncPageTitle(page);
   document.querySelectorAll('.nav-link[data-page]').forEach(el =>
     el.classList.toggle('active', el.dataset.page === page));
   // Set before the loaders, so anything they call that writes the address —
@@ -480,8 +487,8 @@ async function loadSidebarDisk() {
     // fact here worth interrupting for.
     fill.className = diskLevel(pct);
     document.getElementById('sb-disk-text').textContent =
-      `${fmtBytes(v.free)} liberi di ${fmtBytes(v.total)}`;
-    box.title = `${pct}% occupato — ${(v.paths || []).join(', ')}`;
+      window.t('ui.disk.freeOf', {free: fmtBytes(v.free), total: fmtBytes(v.total)});
+    box.title = window.t('ui.files.diskUsed', {pct, paths: (v.paths || []).join(', ')});
   } catch {
     box.hidden = true;    // a figure nobody can read is worse than none
   }

@@ -232,7 +232,7 @@ async function deleteNotification(id) {
 async function clearAllNotifications() {
   const panel = document.getElementById('notif-panel');
   panel.style.display = 'none';
-  const confirmed = await scConfirm('Eliminare tutte le notifiche?');
+  const confirmed = await scConfirm(window.t('ui.notif.confirmClearAll'));
   panel.style.display = 'block';
   if (!confirmed) return;
   const result = await _deleteNotifications({});

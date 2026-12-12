@@ -151,7 +151,7 @@ async function installSoftEther() {
     catch (error) { _feedback('softether-status', _softetherError(error), 'danger'); }
     return;
   }
-  if (button) { button.disabled = false; button.textContent = 'Interrompi installazione'; }
+  if (button) { button.disabled = false; button.textContent = t('ui.vpn.stopInstall'); }
   if (progress) progress.hidden = false;
   if (bar) { bar.value = 0; bar.removeAttribute('aria-valuenow'); }
   if (label) _settingsText(label, t('softether.installQueued'));
@@ -175,7 +175,7 @@ async function installSoftEther() {
           ? t(key, { percent: percent === null ? '…' : Math.round(percent) }) : t(key));
       }
       if (current.state === 'error') throw new Error(current.error || 'softether.installFailed');
-      if (current.state === 'cancelled') throw new Error('Installazione interrotta');
+      if (current.state === 'cancelled') throw new Error(t('ui.vpn.installStopped'));
       if (!['completed', 'error', 'cancelled'].includes(current.state)) await new Promise(resolve => setTimeout(resolve, 700));
     } while (current.state !== 'completed');
     _feedback('softether-status', t('softether.installStarted'), 'success');
@@ -200,9 +200,9 @@ async function closeSoftEtherManager() {
     const status = await softetherApi.status();
     const result = await softetherApi.closeManager(status.token);
     if (result && result.closed === false) {
-      _feedback('softether-status', 'Il gestore VPN non era aperto.', 'info');
+      _feedback('softether-status', t('ui.vpn.managerNotOpen'), 'info');
     } else {
-      _feedback('softether-status', 'Gestore VPN chiuso. Un’eventuale connessione attiva resta attiva.', 'success');
+      _feedback('softether-status', t('ui.vpn.managerClosed'), 'success');
     }
     await loadSoftEtherStatus();
   } catch (error) {
@@ -659,14 +659,14 @@ async function saveGeneralSettings() {
   try {
     await api.put('/api/domain/settings', { confirmations_enabled: !!input?.checked });
     window._confirmationsEnabled = !!input?.checked;
-    _feedback('general-settings-feedback', 'Impostazioni salvate', 'success');
+    _feedback('general-settings-feedback', t('settings.settings.saved'), 'success');
   } catch (e) { _feedback('general-settings-feedback', errText(e), 'danger'); }
 }
 
 async function runDiagnostics() {
   const target = document.getElementById('diagnostics-results');
   if (!target) return;
-  target.textContent = 'Raccolta diagnostica in corso…';
+  target.textContent = t('ui.settings.collectingDiagnostics');
   try {
     const data = await api.get('/api/domain/diagnostics');
     target.textContent = JSON.stringify(data, null, 2);
@@ -682,7 +682,7 @@ async function exportSettingsBackup() {
     const link = document.createElement('a');
     link.href = url; link.download = 'streamingcommunity-settings.json';
     document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-    _feedback('backup-settings-feedback', 'Backup esportato.', 'success');
+    _feedback('backup-settings-feedback', t('ui.settings.backupExported'), 'success');
   } catch (e) { _feedback('backup-settings-feedback', errText(e), 'danger'); }
 }
 
@@ -694,10 +694,10 @@ async function restoreSettingsBackup(file) {
   if (!file) return;
   try {
     const payload = JSON.parse(await file.text());
-    if (!payload || payload.schema !== 1 || !payload.data) throw new Error('Backup non valido.');
-    if (window._confirmationsEnabled !== false && !await scConfirm('Sostituire le impostazioni applicative con quelle del backup?')) return;
+    if (!payload || payload.schema !== 1 || !payload.data) throw new Error(t('ui.settings.backupInvalid'));
+    if (window._confirmationsEnabled !== false && !await scConfirm(t('ui.settings.confirmRestore'))) return;
     await api.post('/api/domain/settings/restore', payload);
-    _feedback('backup-settings-feedback', 'Impostazioni ripristinate. Ricarica la pagina per applicarle ovunque.', 'success');
+    _feedback('backup-settings-feedback', t('ui.settings.restored'), 'success');
     _settingsLoaded.clear(); _appSettingsPromise = null;
   } catch (e) { _feedback('backup-settings-feedback', errText(e), 'danger'); }
 }
@@ -1421,10 +1421,10 @@ async function savePerfSettings() {
     _feedback('perf-settings-feedback', t('settings.invalid.values'), 'danger'); return;
   }
   if (Number.isNaN(requests) || requests < 0 || requests > 300) {
-    _feedback('perf-settings-feedback', 'Le richieste/ora devono essere comprese tra 0 e 300.', 'danger'); return;
+    _feedback('perf-settings-feedback', t('ui.settings.requestsRange'), 'danger'); return;
   }
   if (profile === 'free' && !document.getElementById('free-profile-ack')?.checked) {
-    _feedback('perf-settings-feedback', 'Per usare il profilo Libero devi accettare il disclaimer.', 'danger'); return;
+    _feedback('perf-settings-feedback', t('ui.settings.freeNeedsConsent'), 'danger'); return;
   }
   btn.disabled = true;
   _feedback('perf-settings-feedback', t('settings.saving'));
@@ -1722,50 +1722,50 @@ async function checkYtdlp() {
   const button = document.querySelector('[data-action="cfg:checkYtdlp"]');
   if (button) button.disabled = true;
   out.className = 'form-text';
-  out.textContent = 'Controllo yt-dlp…';
+  out.textContent = t('ui.tool.checking', {tool: 'yt-dlp'});
   try {
     const s = await api.get('/api/domain/ytdlp/status');
     if (s.error || !s.latest) {
       out.className = 'form-text text-warning';
       out.textContent = s.present
-        ? `yt-dlp ${s.installed || '?'}: impossibile leggere l'ultima versione su GitHub.`
-        : 'yt-dlp non è installato e GitHub non è raggiungibile.';
+        ? `yt-dlp ${s.installed || '?'}: ${t('ui.tool.cannotReadLatest')}`
+        : t('ui.tool.missingOffline', {tool: 'yt-dlp'});
       return;
     }
     const wanted = !s.present || s.update_available;
     if (!wanted) {
       out.className = 'form-text text-success';
-      out.textContent = `yt-dlp ${s.installed} aggiornato.`;
+      out.textContent = t('ui.tool.upToDate', {tool: 'yt-dlp', installed: s.installed});
       return;
     }
     if (!s.can_update) {
       out.className = 'form-text text-warning';
       out.textContent = s.present
-        ? `yt-dlp ${s.installed} installato, ${s.latest} disponibile: aggiornalo dal sistema.`
-        : 'yt-dlp non è installato: installalo dal sistema.';
+        ? t('ui.tool.updateFromSystem', {tool: 'yt-dlp', installed: s.installed, latest: s.latest})
+        : t('ui.tool.installFromSystem', {tool: 'yt-dlp'});
       return;
     }
     if (s.busy) {
       out.className = 'form-text text-warning';
-      out.textContent = `yt-dlp ${s.latest} disponibile: aggiorna quando i download RaiPlay sono terminati.`;
+      out.textContent = t('ui.ytdlp.busy', {latest: s.latest});
       return;
     }
     const question = s.present
-      ? `Aggiornare yt-dlp ${s.installed} alla ${s.latest}? Il file viene scaricato da GitHub e verificato con SHA-256.`
-      : `Scaricare yt-dlp ${s.latest} da GitHub? Il file viene verificato con SHA-256.`;
+      ? t('ui.tool.confirmUpdate', {tool: 'yt-dlp', installed: s.installed, latest: s.latest})
+      : t('ui.ytdlp.confirmInstall', {latest: s.latest});
     if (!await scConfirm(question)) {
       out.className = 'form-text text-warning';
-      out.textContent = s.present ? `yt-dlp ${s.installed} installato, ${s.latest} disponibile.` : 'yt-dlp non è installato.';
+      out.textContent = s.present ? t('ui.tool.installedAvailable', {tool: 'yt-dlp', installed: s.installed, latest: s.latest}) : t('ui.tool.notInstalled', {tool: 'yt-dlp'});
       return;
     }
-    out.textContent = 'Download e verifica di yt-dlp in corso…';
+    out.textContent = t('ui.tool.downloading', {tool: 'yt-dlp'});
     const result = await api.post('/api/domain/ytdlp/update', {});
     out.className = 'form-text text-success';
-    out.textContent = `yt-dlp ${result.version} installato.`;
+    out.textContent = t('ui.tool.installed', {tool: 'yt-dlp', version: result.version});
     _refreshToolsBanner();
   } catch (e) {
     out.className = 'form-text text-danger';
-    out.textContent = _settingsError(e, 'Controllo yt-dlp non riuscito.');
+    out.textContent = _settingsError(e, t('ui.tool.checkFailed', {tool: 'yt-dlp'}));
   } finally {
     if (button) button.disabled = false;
   }
@@ -1779,48 +1779,48 @@ async function checkAria2() {
   const button = document.querySelector('[data-action="cfg:checkAria2"]');
   if (button) button.disabled = true;
   out.className = 'form-text';
-  out.textContent = 'Controllo aria2c…';
+  out.textContent = t('ui.tool.checking', {tool: 'aria2c'});
   try {
     const s = await api.get('/api/domain/aria2/status');
     if (s.error || !s.latest) {
       out.className = 'form-text text-warning';
       out.textContent = s.present
-        ? `aria2c ${s.installed || '?'}: ${s.error || 'impossibile leggere l\'ultima versione su GitHub.'}`
-        : `aria2c non è installato: ${s.error || 'GitHub non è raggiungibile.'}`;
+        ? `aria2c ${s.installed || '?'}: ${s.error || t('ui.tool.cannotReadLatest')}`
+        : t('ui.tool.missingReason', {tool: 'aria2c', reason: s.error || t('ui.tool.githubUnreachable')});
       return;
     }
     if (s.present && !s.update_available) {
       out.className = 'form-text text-success';
-      out.textContent = `aria2c ${s.installed} aggiornato.`;
+      out.textContent = t('ui.tool.upToDate', {tool: 'aria2c', installed: s.installed});
       return;
     }
     if (!s.can_update) {
       out.className = 'form-text text-warning';
       out.textContent = s.present
-        ? `aria2c ${s.installed} installato, ${s.latest} disponibile: aggiornalo dal sistema.`
-        : 'aria2c non è installato: installalo dal sistema e mettilo nel PATH.';
+        ? t('ui.tool.updateFromSystem', {tool: 'aria2c', installed: s.installed, latest: s.latest})
+        : t('ui.aria2.installFromSystem');
       return;
     }
     if (s.busy) {
       out.className = 'form-text text-warning';
-      out.textContent = 'Ci sono download con aria2c in corso: riprova quando sono terminati.';
+      out.textContent = t('ui.aria2.busy');
       return;
     }
     const question = s.present
-      ? `Aggiornare aria2c ${s.installed} alla ${s.latest}? Il file viene scaricato da GitHub e verificato con SHA-256.`
-      : `Scaricare aria2c ${s.latest} da GitHub? Il file viene verificato con SHA-256 e installato nella cartella dell'app.`;
+      ? t('ui.tool.confirmUpdate', {tool: 'aria2c', installed: s.installed, latest: s.latest})
+      : t('ui.aria2.confirmInstall', {latest: s.latest});
     if (!await scConfirm(question)) {
       out.className = 'form-text text-warning';
-      out.textContent = s.present ? `aria2c ${s.installed} installato, ${s.latest} disponibile.` : 'aria2c non è installato.';
+      out.textContent = s.present ? t('ui.tool.installedAvailable', {tool: 'aria2c', installed: s.installed, latest: s.latest}) : t('ui.tool.notInstalled', {tool: 'aria2c'});
       return;
     }
-    out.textContent = 'Download e verifica di aria2c in corso…';
+    out.textContent = t('ui.tool.downloading', {tool: 'aria2c'});
     const result = await api.post('/api/domain/aria2/update', {});
     out.className = 'form-text text-success';
-    out.textContent = `aria2c ${result.version} installato.`;
+    out.textContent = t('ui.tool.installed', {tool: 'aria2c', version: result.version});
   } catch (e) {
     out.className = 'form-text text-danger';
-    out.textContent = _settingsError(e, 'Controllo aria2c non riuscito.');
+    out.textContent = _settingsError(e, t('ui.tool.checkFailed', {tool: 'aria2c'}));
   } finally {
     if (button) button.disabled = false;
   }
@@ -1904,18 +1904,18 @@ async function refreshEngines(refresh = false) {
 }
 
 async function updateFfmpeg() {
-  if (!await scConfirm('Scaricare e installare la versione FFmpeg inclusa nel wheel PyPI verificato con SHA-256?')) return;
+  if (!await scConfirm(t('ui.ffmpeg.confirm'))) return;
   const button = document.querySelector('[data-action="cfg:updateFfmpeg"]');
   if (button) button.disabled = true;
-  _feedback('ffmpeg-update-feedback', 'Download e verifica FFmpeg in corso…');
+  _feedback('ffmpeg-update-feedback', t('ui.ffmpeg.downloading'));
   try {
     const result = await api.post('/api/domain/ffmpeg/update', {});
-    _feedback('ffmpeg-update-feedback', `FFmpeg ${result.version} installato. Rileva nuovamente gli encoder.`, 'success');
+    _feedback('ffmpeg-update-feedback', t('ui.ffmpeg.installed', {version: result.version}), 'success');
     _refreshToolsBanner();
     await loadVideoEncoders(true);
     _clearFfmpegFeedbackLater();
   } catch (e) {
-    _feedback('ffmpeg-update-feedback', _settingsError(e, 'Aggiornamento FFmpeg non riuscito.'), 'danger');
+    _feedback('ffmpeg-update-feedback', _settingsError(e, t('ui.ffmpeg.failed')), 'danger');
     _clearFfmpegFeedbackLater();
   }
   finally { if (button) button.disabled = false; }

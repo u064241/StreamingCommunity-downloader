@@ -19,11 +19,11 @@
               <code id="domain-banner-host"></code>
             </div>
             <button class="btn btn-sm btn-primary" data-perm="MANAGE_SETTINGS"
-                    data-action="domain:apply" id="domain-banner-apply">
+                    data-action="domain:apply" id="domain-banner-apply" data-i18n="ui.apply">
               Applica
             </button>
             <button class="btn btn-sm btn-ghost-secondary" data-perm="MANAGE_SETTINGS"
-                    data-action="domain:dismiss" id="domain-banner-dismiss">
+                    data-action="domain:dismiss" id="domain-banner-dismiss" data-i18n="engines.banner.dismiss">
               Ignora
             </button>
           </div>
@@ -46,10 +46,10 @@
             <div class="flex-fill">
               <div id="tools-banner-message"></div>
             </div>
-            <button class="btn btn-sm btn-primary" data-action="tools:settings">
+            <button class="btn btn-sm btn-primary" data-action="tools:settings" data-i18n="softether.openSettings">
               Apri Impostazioni
             </button>
-            <button class="btn btn-sm btn-ghost-secondary" data-action="tools:dismiss">
+            <button class="btn btn-sm btn-ghost-secondary" data-action="tools:dismiss" data-i18n="engines.banner.dismiss">
               Ignora
             </button>
           </div>
@@ -86,7 +86,7 @@
                 <i class="ti ti-sword"></i>AnimeUnity
               </button>
               <button class="source-btn" id="src-rai" data-action="search:source" data-source="raiplay"
-                      title="Solo catalogo: i contenuti RaiPlay non sono scaricabili dal pannello">
+                      title="Solo catalogo: i contenuti RaiPlay non sono scaricabili dal pannello" data-i18n-title="ui.search.raiplayCatalogOnly">
                 <i class="ti ti-broadcast"></i>RaiPlay
               </button>
             </div>
@@ -210,8 +210,8 @@
         <div id="page-files" style="display:none">
           <div class="pg-head">
             <div class="pg-head-main">
-              <h1 class="pg-h1">File</h1>
-              <p class="pg-sub">
+              <h1 class="pg-h1" data-i18n="nav.files">File</h1>
+              <p class="pg-sub" data-i18n="ui.files.subtitle">
                 La libreria come la vede Jellyfin. Trascina una riga su una cartella
                 per spostarla; i nomi seguono i template in Impostazioni → Nomi.
               </p>
@@ -221,15 +221,15 @@
                  figure, because an empty bar reads as an empty disk. -->
             <div class="pg-disk" id="fm-disk-usage" hidden>
               <div class="pg-disk-top">
-                <span class="pg-disk-label">Spazio libero</span>
+                <span class="pg-disk-label" data-i18n="ui.files.diskFree">Spazio libero</span>
                 <span class="pg-disk-free" id="fm-disk-free"></span>
               </div>
               <div class="pg-disk-bar"><span id="fm-disk-fill"></span></div>
               <div class="pg-disk-total" id="fm-disk-total"></div>
             </div>
             <div class="pg-actions">
-              <button class="btn btn-sm btn-outline-secondary" data-action="files:reload" title="Aggiorna">
-                <i class="ti ti-refresh me-1"></i>Aggiorna
+              <button class="btn btn-sm btn-outline-secondary" data-action="files:reload" title="Aggiorna" data-i18n-title="common.refresh">
+                <i class="ti ti-refresh me-1"></i><span data-i18n="common.refresh">Aggiorna</span>
               </button>
             </div>
           </div>
@@ -237,38 +237,38 @@
           <div class="pg-bar">
             <div class="input-group input-group-sm" style="width:230px">
               <input type="text" id="fm-search-input" class="form-control form-control-sm"
-                     placeholder="Cerca file..." autocomplete="off"
+                     placeholder="Cerca file..." data-i18n-placeholder="ui.files.searchPlaceholder" autocomplete="off"
                      data-input="files:search"
                      data-escape="files:clearSearch">
               <button class="btn btn-sm btn-outline-secondary" id="fm-search-clear"
-                      style="display:none" data-action="files:clearSearch" title="Cancella ricerca">
+                      style="display:none" data-action="files:clearSearch" title="Cancella ricerca" data-i18n-title="ui.files.clearSearch">
                 <i class="ti ti-x"></i>
               </button>
             </div>
             <div class="pg-bar-end">
               <span class="text-muted d-none d-md-inline" style="font-size:11px">
-                <i class="ti ti-drag-drop me-1"></i>Trascina per spostare
+                <i class="ti ti-drag-drop me-1"></i><span data-i18n="ui.files.dragToMove">Trascina per spostare</span>
               </span>
             </div>
           </div>
 
           <!-- Batch selection toolbar -->
           <div id="fm-selection-bar" class="fm-selection-bar" style="visibility:hidden">
-            <span id="fm-selection-count" class="fm-selection-count">0 selezionati</span>
+            <span id="fm-selection-count" class="fm-selection-count"></span>
             <button class="btn btn-sm btn-outline-primary" id="fm-batch-move-btn">
-              <i class="ti ti-folder-symlink me-1"></i>Sposta
+              <i class="ti ti-folder-symlink me-1"></i><span data-i18n="ui.move">Sposta</span>
             </button>
             <button class="btn btn-sm btn-outline-danger" id="fm-batch-delete-btn">
-              <i class="ti ti-trash me-1"></i>Elimina
+              <i class="ti ti-trash me-1"></i><span data-i18n="dynamic.hint3">Elimina</span>
             </button>
             <button class="btn btn-sm btn-ghost-secondary" id="fm-deselect-btn">
-              <i class="ti ti-x me-1"></i>Deseleziona
+              <i class="ti ti-x me-1"></i><span data-i18n="ui.deselect">Deseleziona</span>
             </button>
           </div>
 
           <div class="card">
             <div class="card-body p-0 fm-pane" id="files-left-pane">
-              <div class="text-center py-5" style="color:var(--text-dim);font-size:13px">
+              <div class="text-center py-5" style="color:var(--text-dim);font-size:13px" data-i18n="common.loading">
                 Caricamento...
               </div>
             </div>
@@ -300,16 +300,16 @@
           <div class="fm-selection-bar" id="queue-selection-bar" style="visibility:hidden">
             <span class="fm-selection-count" id="queue-selection-count">0 selezionate</span>
             <button class="btn btn-sm btn-success" data-action="queue:approve">
-              <i class="ti ti-check me-1"></i>Approva
+              <i class="ti ti-check me-1"></i><span data-i18n="dynamic.extra45">Approva</span>
             </button>
             <button class="btn btn-sm btn-outline-danger" data-action="queue:deny">
-              <i class="ti ti-x me-1"></i>Rifiuta
+              <i class="ti ti-x me-1"></i><span data-i18n="dynamic.extra46">Rifiuta</span>
             </button>
             <button class="btn btn-sm btn-outline-secondary" data-action="req:cancelSelected" data-page="queue">
-              <i class="ti ti-ban me-1"></i>Annulla
+              <i class="ti ti-ban me-1"></i><span data-i18n="common.cancel">Annulla</span>
             </button>
             <button class="btn btn-sm btn-ghost-secondary" data-action="req:clearSelection" data-page="queue">
-              <i class="ti ti-x me-1"></i>Deseleziona
+              <i class="ti ti-x me-1"></i><span data-i18n="ui.deselect">Deseleziona</span>
             </button>
           </div>
           <div id="requests-list"></div>
@@ -319,31 +319,31 @@
         <div id="page-my-requests" style="display:none">
           <div class="pg-head">
             <div class="pg-head-main">
-              <h1 class="pg-h1">Le mie richieste</h1>
-              <p class="pg-sub">
+              <h1 class="pg-h1" data-i18n="nav.myRequests">Le mie richieste</h1>
+              <p class="pg-sub" data-i18n="ui.mine.subtitle">
                 Cosa hai chiesto e a che punto è. Una richiesta si può ritirare
                 finché non è stata risolta.
               </p>
             </div>
             <div class="pg-stats" id="mine-stats"></div>
             <div class="pg-actions">
-              <button class="btn btn-sm btn-outline-secondary" data-action="mine:reload" title="Aggiorna">
-                <i class="ti ti-refresh me-1"></i>Aggiorna
+              <button class="btn btn-sm btn-outline-secondary" data-action="mine:reload" title="Aggiorna" data-i18n-title="common.refresh">
+                <i class="ti ti-refresh me-1"></i><span data-i18n="common.refresh">Aggiorna</span>
               </button>
             </div>
           </div>
           <div class="pg-bar" id="mine-filters">
-            <button class="queue-filter active" data-action="mine:filter" data-filter="active">In corso</button>
-            <button class="queue-filter" data-action="mine:filter" data-filter="closed">Concluse</button>
-            <button class="queue-filter" data-action="mine:filter" data-filter="all">Tutte</button>
+            <button class="queue-filter active" data-action="mine:filter" data-filter="active" data-i18n="requests.inProgress">In corso</button>
+            <button class="queue-filter" data-action="mine:filter" data-filter="closed" data-i18n="ui.mine.closed">Concluse</button>
+            <button class="queue-filter" data-action="mine:filter" data-filter="all" data-i18n="requests.all">Tutte</button>
           </div>
           <div class="fm-selection-bar" id="mine-selection-bar" style="visibility:hidden">
             <span class="fm-selection-count" id="mine-selection-count">0 selezionate</span>
             <button class="btn btn-sm btn-outline-secondary" data-action="req:cancelSelected" data-page="mine">
-              <i class="ti ti-trash me-1"></i>Annulla selezionate
+              <i class="ti ti-trash me-1"></i><span data-i18n="ui.mine.cancelSelected">Annulla selezionate</span>
             </button>
             <button class="btn btn-sm btn-ghost-secondary" data-action="req:clearSelection" data-page="mine">
-              <i class="ti ti-x me-1"></i>Deseleziona
+              <i class="ti ti-x me-1"></i><span data-i18n="ui.deselect">Deseleziona</span>
             </button>
           </div>
           <div id="my-requests-list"></div>

@@ -212,7 +212,7 @@ function _renderStats(elementId, chips) {
 function renderQueueStats() {
   const n = status => _queue.filter(r => _matchesQueueFilter(r.status, status)).length;
   _renderStats('queue-stats', [
-    [n('action'), 'Da gestire', 'pg-stat-warn'],
+    [n('action'), window.t('requests.toReview'), 'pg-stat-warn'],
     [n('in_progress'), window.t("dynamic.ui4"), 'pg-stat-live'],
     [_queue.length, 'Totali', 'pg-stat-zero'],
   ]);
@@ -291,7 +291,7 @@ function renderQueueGroup(g) {
         ${requestPoster(g)}
         <div>
           <div class="req-group-title">${escapeHtml(g.title)}${g.year ? ` <span class="text-muted">(${escapeHtml(g.year)})</span>` : ''}</div>
-          <div class="req-group-count">${g.items.length} episodi richiesti</div>
+          <div class="req-group-count">${window.t('ui.req.episodesRequested', {count: g.items.length})}</div>
         </div>
         <div class="req-group-statuses">${groupStatusPills(g.items)}</div>
       </div>
@@ -342,8 +342,8 @@ async function approveRequests(ids) {
   const failed = (data.results || []).filter(r => !r.ok);
   showToast(
     failed.length
-      ? `${ids.length - failed.length}/${ids.length} approvate, ${failed.length} fallite`
-      : ids.length > 1 ? `${ids.length} richieste approvate` : window.t("dynamic.extra25"),
+      ? window.t('ui.req.approvedPartial', {ok: ids.length - failed.length, total: ids.length, failed: failed.length})
+      : ids.length > 1 ? window.t('ui.req.approvedCount', {count: ids.length}) : window.t("dynamic.extra25"),
     failed.length ? 'warning' : 'success',
   );
   ids.forEach(id => _selected.queue.delete(id));
@@ -363,7 +363,7 @@ function openDenyModal(ids) {
   const single = ids.length === 1 ? _queue.find(r => r.id === ids[0]) : null;
   document.getElementById('deny-title').textContent = single
     ? requestTitle(single)
-    : `${ids.length} richieste selezionate`;
+    : window.t('ui.req.selectedCount', {count: ids.length});
   document.getElementById('deny-reason').value = '';
   showModal('deny-modal');
   setTimeout(() => document.getElementById('deny-reason').focus(), 150);
@@ -383,7 +383,7 @@ async function confirmDeny() {
   hideModal('deny-modal');
   const failed = (data.results || []).filter(r => !r.ok);
   showToast(
-    failed.length ? `${failed.length} richieste non rifiutabili` : 'Richieste rifiutate',
+    failed.length ? window.t('ui.req.notDeniable', {count: failed.length}) : window.t('ui.req.denied'),
     failed.length ? 'warning' : 'info',
   );
   _denyIds.forEach(id => _selected.queue.delete(id));
@@ -399,7 +399,7 @@ async function _cancelIds(ids, page) {
   } catch (e) { showToast(errText(e), 'danger'); return; }
   const failed = (data.results || []).filter(r => !r.ok);
   showToast(
-    failed.length ? `${failed.length} richieste non annullabili` : 'Richieste annullate',
+    failed.length ? window.t('ui.req.notCancellable', {count: failed.length}) : window.t('ui.req.cancelled'),
     failed.length ? 'warning' : 'info',
   );
   ids.forEach(id => _selected[page].delete(id));
@@ -433,7 +433,7 @@ function openFixModal(id) {
         <input type="checkbox" class="fix-audio-check me-1" value="${escapeHtml(c)}"
           ${request.audio_languages.includes(c) ? 'checked' : ''}>
         <span class="badge bg-blue-lt">${escapeHtml(langName(c))}</span></label>`).join('')
-    : '<span class="text-muted">Nessuna traccia rilevata all\'ultimo tentativo.</span>';
+    : `<span class="text-muted">${escapeHtml(window.t('ui.req.noTracks'))}</span>`;
 
   const seasonRow = document.getElementById('fix-season-row');
   seasonRow.style.display = request.media_type === 'film' ? 'none' : '';
@@ -541,7 +541,7 @@ function renderMineGroup(g) {
         ${requestPoster(g)}
         <div>
           <div class="req-group-title">${escapeHtml(g.title)}${g.year ? ` <span class="text-muted">(${escapeHtml(g.year)})</span>` : ''}</div>
-          <div class="req-group-count">${g.items.length} episodi richiesti</div>
+          <div class="req-group-count">${window.t('ui.req.episodesRequested', {count: g.items.length})}</div>
         </div>
         <div class="req-group-statuses">${groupStatusPills(g.items)}</div>
       </div>

@@ -7,15 +7,29 @@
 
 // ── Global SSE stream ──────────────────────────────────────────────────────────
 
+// The sidebar label follows the stream state, so a language switch must
+// re-render the current state, not the static default from the template.
+let _streamState = 'connecting';
+const _STREAM_LABEL_KEYS = {connecting: 'ui.stream.connecting', live: null, reconnecting: 'dynamic.ui0'};
+
+function _setStreamLabel(state) {
+  _streamState = state;
+  const label = document.getElementById('stream-label');
+  if (!label) return;
+  const key = _STREAM_LABEL_KEYS[state];
+  label.textContent = key ? window.t(key) : 'Live';
+}
+
 window.addEventListener('sc:language-changed', () => {
   if (document.getElementById('page-downloads')) renderAllJobCards();
+  _setStreamLabel(_streamState);
 });
 
 function connectGlobalStream() {
   const es = new EventSource('/api/progress/stream');
 
   es.onopen = () => {
-    document.getElementById('stream-label').textContent='Live';
+    _setStreamLabel('live');
     document.querySelector('.stream-dot').style.background='#2fb344';
   };
 
@@ -109,7 +123,7 @@ function connectGlobalStream() {
 
   es.onerror = () => {
     es.close();
-    document.getElementById('stream-label').textContent=window.t("dynamic.ui0");
+    _setStreamLabel('reconnecting');
     document.querySelector('.stream-dot').style.background='#d63939';
     setTimeout(connectGlobalStream, 3000);
   };
@@ -256,7 +270,7 @@ function _jobInfoText(progress, status) {
   if (!progress) return '';
   const active = status === 'running';
   if (active && progress.phase === 'converting') {
-    return [progress.encoder || 'Conversione in attesa', `${progress.pct || 0}%`, progress.eta ? fmtEta(progress.eta) : ''].filter(Boolean).join(' · ');
+    return [progress.encoder || window.t('ui.dl.conversionWaiting'), `${progress.pct || 0}%`, progress.eta ? fmtEta(progress.eta) : ''].filter(Boolean).join(' · ');
   }
   const done = progress.bytes_done || 0;
   const expected = progress.bytes_total;
@@ -265,7 +279,7 @@ function _jobInfoText(progress, status) {
   if (done > 0) {
     size = (status === 'done' || !expected)
       ? formatSize(done)
-      : `${formatSize(done)} di ~${formatSize(expected)}`;
+      : window.t('ui.dl.sizeOf', {done: formatSize(done), total: formatSize(expected)});
   }
   const speed = active
     ? (progress.bytes_speed > 0 ? formatSize(progress.bytes_speed) + '/s'
@@ -285,7 +299,7 @@ function _fireBtnHtml(jobId) {
 }
 function _stopBtnHtml(jobId) {
   return `<button class="btn btn-sm btn-outline-danger ms-1" data-action="jobs:cancel"
-                  data-job="${jobId}" title="${window.t('dynamic.extra51')}"><i class="ti ti-player-stop"></i><span class="d-none d-md-inline ms-1">Annulla</span></button>`;
+                  data-job="${jobId}" title="${window.t('dynamic.extra51')}"><i class="ti ti-player-stop"></i><span class="d-none d-md-inline ms-1">${window.t('dynamic.ui93')}</span></button>`;
 }
 
 // A failed job stays until someone decides about it: run it again, or let it go.
@@ -296,7 +310,7 @@ function _stopBtnHtml(jobId) {
 // source or FFmpeg said. _buildJobCard escapes it where it goes into markup.
 function _retryText(j) {
   const at = new Date(j.retry_at).toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'});
-  return `Nuovo tentativo ${j.retries}/${j.max_retries} alle ${at} · ${j.error || 'errore'}`;
+  return window.t('ui.dl.retryAt', {retries: j.retries, max: j.max_retries, at, error: j.error || window.t('ui.dl.errorLower')});
 }
 
 // Where a waiting job stands in the line for a download slot. The server
@@ -315,7 +329,7 @@ function _queuePosition(j) {
 function _waitingText(j) {
   const position = _queuePosition(j);
   if (position == null) return window.t("dynamic.extra49");
-  return position === 1 ? 'Il prossimo a partire' : `${position}° in coda`;
+  return position === 1 ? window.t('ui.dl.nextUp') : window.t('ui.dl.queuePosition', {position});
 }
 
 function _failedBtnsHtml(jobId) {
@@ -345,7 +359,7 @@ function _buildJobCard(j) {
     : (j.status === 'queued' ? _waitingText(j)
       : (j.status === 'paused' ? _pausedText() : _jobInfoText(j.progress, j.status)));
   const infoTitle = (j.progress?.bytes_total && j.status !== 'done')
-    ? ' title="La playlist non dichiara una dimensione: il totale è stimato sui segmenti già scaricati."'
+    ? ` title="${escapeHtml(window.t('ui.dl.sizeEstimated'))}"`
     : '';
 
   const fireBtn = j.status === 'scheduled' ? _fireBtnHtml(j.job_id) : '';
@@ -367,7 +381,7 @@ function _buildJobCard(j) {
         <span class="badge ${isMovie?'bg-blue-lt':isAnimeJob?'bg-purple-lt':'bg-green-lt'} flex-shrink-0">${isMovie?'Film':isAnimeJob?'Anime':'TV'}</span>
         <span class="fw-medium text-truncate flex-1" style="min-width:0" title="${escapeHtml(j.title)}">${escapeHtml(j.title)}</span>
         <span class="badge ${badgeClass} flex-shrink-0" id="job-badge-${j.job_id}">${escapeHtml(label)}</span>
-        <span class="badge bg-secondary-lt flex-shrink-0" id="job-engine-${j.job_id}" title="Motore di download"${engineHidden}>${escapeHtml(_engineLabel(j.progress?.engine))}</span>
+        <span class="badge bg-secondary-lt flex-shrink-0" id="job-engine-${j.job_id}" title="${escapeHtml(window.t('ui.dl.engine'))}"${engineHidden}>${escapeHtml(_engineLabel(j.progress?.engine))}</span>
         <span id="job-fire-${j.job_id}">${fireBtn}</span>
         ${stopBtn ? `<span id="job-stop-${j.job_id}">${stopBtn}</span>` : `<span id="job-stop-${j.job_id}"></span>`}
       </div>
@@ -478,15 +492,15 @@ function _buildJobGroup(batchId, label, jobs) {
   const counts = _bucketCounts(all);
   const paused = all.filter(j => j.status === 'paused').length;
   const count = jobs.length === all.length
-    ? String(all.length) : `${jobs.length} di ${all.length}`;
+    ? String(all.length) : window.t('ui.dl.countOf', {shown: jobs.length, total: all.length});
   const collapsed = _dlCollapsed.has(batchId);
   const summary = [
-    counts.running ? `<span class="jg-n jg-live">${counts.running} in corso</span>` : '',
-    counts.waiting > paused ? `<span class="jg-n jg-wait">${counts.waiting - paused} in attesa</span>` : '',
-    paused ? `<span class="jg-n jg-paused">${paused} in pausa</span>` : '',
-    counts.scheduled ? `<span class="jg-n jg-sched">${counts.scheduled} programmati</span>` : '',
-    counts.done ? `<span class="jg-n jg-ok">${counts.done} completati</span>` : '',
-    counts.error ? `<span class="jg-n jg-err">${counts.error} falliti</span>` : '',
+    counts.running ? `<span class="jg-n jg-live">${window.t('ui.dl.nRunning', {count: counts.running})}</span>` : '',
+    counts.waiting > paused ? `<span class="jg-n jg-wait">${window.t('ui.dl.nWaiting', {count: counts.waiting - paused})}</span>` : '',
+    paused ? `<span class="jg-n jg-paused">${window.t('ui.dl.nPaused', {count: paused})}</span>` : '',
+    counts.scheduled ? `<span class="jg-n jg-sched">${window.t('ui.dl.nScheduled', {count: counts.scheduled})}</span>` : '',
+    counts.done ? `<span class="jg-n jg-ok">${window.t('ui.dl.nDone', {count: counts.done})}</span>` : '',
+    counts.error ? `<span class="jg-n jg-err">${window.t('ui.dl.nFailed', {count: counts.error})}</span>` : '',
   ].filter(Boolean).join('');
   const body = collapsed ? '' : jobs.map(_buildJobCard).join('');
   return `<div class="job-group${collapsed ? ' is-collapsed' : ''}">
@@ -555,11 +569,9 @@ async function cancelJobGroup(batchId) {
   const running = all.some(j => j.status === 'running');
   const done = all.filter(j => j.status === 'done').length;
   const purge = can('MANAGE_FILES');
-  let msg = `Annullare ${left === 1 ? 'il download rimasto' : `i ${left} download rimasti`} del gruppo?`
-    + (running ? ' Anche quello in corso viene interrotto.' : '');
-  if (done) msg += purge
-    ? ` ${done === 1 ? "L'episodio già scaricato viene eliminato" : `I ${done} episodi già scaricati vengono eliminati`} dalla libreria.`
-    : ` ${done === 1 ? "L'episodio già scaricato resta" : `I ${done} episodi già scaricati restano`} nella libreria.`;
+  let msg = window.t('ui.dl.cancelGroup', {count: left})
+    + (running ? ' ' + window.t('ui.dl.cancelGroupRunning') : '');
+  if (done) msg += ' ' + window.t(purge ? 'ui.dl.cancelGroupPurge' : 'ui.dl.cancelGroupKeep', {count: done});
   if (!await scConfirm(msg)) return;
   try {
     const r = await api.post(`/api/download/batch/${encodeURIComponent(batchId)}/cancel${purge ? '?delete_files=true' : ''}`);
@@ -691,8 +703,8 @@ function updateActiveBadge() {
   if (count>0) {
     badge.style.display='';
     badge.textContent=count;
-    badge.title = [`${counts.running} in corso`, `${counts.waiting} in attesa`,
-                   counts.scheduled ? `${counts.scheduled} programmati` : '']
+    badge.title = [window.t('ui.dl.nRunning', {count: counts.running}), window.t('ui.dl.nWaiting', {count: counts.waiting}),
+                   counts.scheduled ? window.t('ui.dl.nScheduled', {count: counts.scheduled}) : '']
       .filter(Boolean).join(' · ');
   }
   else badge.style.display='none';
@@ -722,7 +734,7 @@ function handleProgressEvent(msg) {
 
 // Which downloader fetches the job now: aria2c, yt-dlp or the built-in one.
 function _engineLabel(engine) {
-  return ({'aria2c': 'aria2c', 'yt-dlp': 'yt-dlp', 'interno': 'downloader interno'})[engine] || engine || '';
+  return ({'aria2c': 'aria2c', 'yt-dlp': 'yt-dlp', 'interno': window.t('ui.dl.internalEngine')})[engine] || engine || '';
 }
 
 function handleEngineEvent(jobId, engine) {
@@ -760,7 +772,7 @@ function handlePhaseEvent(jobId, phase) {
   if (info) {
     const isIndeterminate = phase === 'joining' || phase === 'merging';
     if (isIndeterminate) info.textContent = _phaseLabel(phase) + '...';
-    if (phase === 'converting') info.textContent = 'Conversione in attesa…';
+    if (phase === 'converting') info.textContent = window.t('ui.dl.conversionWaiting') + '…';
   }
   _updateSteps(jobId, phase);
 }
@@ -823,7 +835,7 @@ async function fireNow(jobId) {
 }
 
 async function cancelJob(jobId) {
-  if (!await scConfirm('Interrompere il download?')) return;
+  if (!await scConfirm(window.t('ui.dl.confirmStop'))) return;
   try {
     await api.del(`/api/download/${jobId}`);
   } catch(e) { showToast(errText(e), 'danger'); }
@@ -831,13 +843,13 @@ async function cancelJob(jobId) {
 
 async function cancelAllJobs() {
   const active = [..._jobs.values()].filter(_isUnfinished);
-  if (!active.length) { showToast('Non ci sono download o conversioni da annullare', 'info'); return; }
-  if (!await scConfirm(`Annullare tutti i ${active.length} download/conversioni in corso? I file completati resteranno nella libreria.`)) return;
+  if (!active.length) { showToast(window.t('ui.dl.nothingToCancel'), 'info'); return; }
+  if (!await scConfirm(window.t('ui.dl.confirmCancelAll', {count: active.length}))) return;
   try {
     const result = await api.post('/api/download/all/cancel');
-    showToast(`Annullati ${result.cancelled} processi`, 'info');
+    showToast(window.t('ui.dl.cancelledProcesses', {count: result.cancelled}), 'info');
     await refreshJobs();
-  } catch (e) { showToast(errText(e, 'Impossibile annullare tutti i processi'), 'danger'); }
+  } catch (e) { showToast(errText(e, window.t('ui.dl.cancelAllError')), 'danger'); }
 }
 
 // The list is normally kept current by the event stream. This re-reads it from
@@ -853,7 +865,7 @@ async function refreshJobs() {
     renderAllJobCards();
     updateActiveBadge();
   } catch (e) {
-    showToast(errText(e, 'Impossibile aggiornare i download'), 'danger');
+    showToast(errText(e, window.t('ui.dl.refreshError')), 'danger');
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -887,7 +899,7 @@ async function clearFinished() {
     .filter(([,j]) => j.status==='done'||j.status==='cancelled')
     .map(([id]) => id);
   if (!finished.length) return;
-  if (!await scConfirm(`Rimuovere ${finished.length} download completati o annullati dall’elenco?`)) return;
+  if (!await scConfirm(window.t('ui.dl.confirmClearFinished', {count: finished.length}))) return;
   // allSettled, so one refusal does not abandon the rest: every job that
   // can go, goes.
   await Promise.allSettled(finished.map(id => api.del(`/api/download/${id}`)));
@@ -904,7 +916,7 @@ async function clearErrors() {
     .filter(([, j]) => j.status === 'error')
     .map(([id]) => id);
   if (!failed.length) return;
-  if (!await scConfirm(`Rimuovere ${failed.length} download con errore dall’elenco?`)) return;
+  if (!await scConfirm(window.t('ui.dl.confirmClearFailed', {count: failed.length}))) return;
   await Promise.allSettled(failed.map(id => api.del(`/api/download/${id}`)));
   for (const id of failed) _jobs.delete(id);
   renderAllJobCards();

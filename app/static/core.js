@@ -52,7 +52,7 @@ async function initAuth() {
   let ok = false;
   try { ok = await _refreshIdentity(); } catch (_) { ok = false; }
   if (!ok) {
-    showToast('Pannello non raggiungibile: ricarica la pagina.', 'danger');
+    showToast(window.t('ui.core.unreachable'), 'danger');
     return false;
   }
 

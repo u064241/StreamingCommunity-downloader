@@ -2,6 +2,8 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const {loadCatalog} = require('./fixtures/i18n_catalog.cjs');
+const catalog = loadCatalog('it');
 
 const appSource = fs.readFileSync('app/static/app.js', 'utf8');
 const bannerCode = appSource.slice(appSource.indexOf('const _TOOLS_DISMISS_KEY'),
@@ -22,6 +24,7 @@ function bannerHarness({get, stored = []} = {}) {
     localStorage: {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }},
     api: {get},
     navigate: (...args) => navigations.push(args),
+    window: catalog,
   });
   vm.runInContext(bannerCode, context);
   return {context, banner, message, store, navigations};
@@ -119,6 +122,7 @@ function installHarness(status) {
     _settingsError: (e, fallback) => (e && e.message) || fallback,
     _feedback() {}, _clearFfmpegFeedbackLater() {}, loadVideoEncoders: async () => {},
     loadToolsPresence: () => rechecks.push(1),
+    t: catalog.t,
   });
   vm.runInContext(installCode, context);
   return {context, rechecks};
