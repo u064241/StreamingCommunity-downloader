@@ -246,3 +246,45 @@ def test_stats_line_logged_even_when_engine_raises(tmp_path, monkeypatch, caplog
     with pytest.raises(hls_ytdlp.DownloadCancelledError):
         hls_ytdlp.download_playlist("https://cdn.example/a.m3u8", str(tmp_path / "v.mkv"),
                                     work_dir=str(tmp_path / "w"), ext="mkv", referer=None, connections=2)
+
+
+def test_403_on_bare_playlist_retries_with_b1(monkeypatch):
+    # The source answers 403 to the bare playlist URL and serves it with ?b=1
+    # (the built-in fetch does the same). yt-dlp must get that retry too.
+    monkeypatch.setattr(hls_ytdlp, "available", lambda: True)
+    seen = []
+
+    def fake_download(url, out_path, **kwargs):
+        seen.append(url)
+        if "b=1" not in url:
+            raise hls_ytdlp.HlsEngineError("yt-dlp HLS fallito: HTTP Error 403: Forbidden")
+
+    monkeypatch.setattr(hls_ytdlp, "download_playlist", fake_download)
+    assert _segments(monkeypatch, True)._ytdlp_fetch("https://cdn.example/p?token=x", "o", "video", ".mkv") is True
+    assert seen == ["https://cdn.example/p?token=x", "https://cdn.example/p?token=x&b=1"]
+
+
+def test_403_after_b1_retry_falls_back(monkeypatch):
+    monkeypatch.setattr(hls_ytdlp, "available", lambda: True)
+    seen = []
+
+    def always_403(url, out_path, **kwargs):
+        seen.append(url)
+        raise hls_ytdlp.HlsEngineError("yt-dlp HLS fallito: HTTP Error 403: Forbidden")
+
+    monkeypatch.setattr(hls_ytdlp, "download_playlist", always_403)
+    assert _segments(monkeypatch, True)._ytdlp_fetch("https://cdn.example/p", "o", "video", ".mkv") is False
+    assert seen == ["https://cdn.example/p", "https://cdn.example/p?b=1"]
+
+
+def test_non_403_error_does_not_retry(monkeypatch):
+    monkeypatch.setattr(hls_ytdlp, "available", lambda: True)
+    seen = []
+
+    def boom(url, out_path, **kwargs):
+        seen.append(url)
+        raise hls_ytdlp.HlsEngineError("yt-dlp HLS fallito: timeout")
+
+    monkeypatch.setattr(hls_ytdlp, "download_playlist", boom)
+    assert _segments(monkeypatch, True)._ytdlp_fetch("https://cdn.example/p", "o", "video", ".mkv") is False
+    assert seen == ["https://cdn.example/p"]

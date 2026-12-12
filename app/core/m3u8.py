@@ -1513,19 +1513,36 @@ class M3U8_Downloader:
                 logger.warning("yt-dlp HLS attivo ma non usato: %s. Uso il downloader interno.", reason)
             return False
         work_dir = os.path.join(self.temp_dir, f"ytdlp_{phase}")
-        try:
+
+        def attempt(target: str) -> None:
             # Holds the same number of source slots as yt-dlp's -N, so every
             # other download in the process shares what is left under the cap.
             with _SOURCE_SLOTS.hold(hls_ytdlp.connections_for(_source_max_connections())) as held:
-                hls_ytdlp.download_playlist(url, out_path, work_dir=work_dir, ext=ext,
+                hls_ytdlp.download_playlist(target, out_path, work_dir=work_dir, ext=ext,
                                             referer=self.referer, connections=held,
                                             cancel_event=self.cancel_event,
                                             progress_factory=self.progress_factory, phase=phase)
-            logger.info("%s scaricato con yt-dlp", phase)
-            return True
+
+        try:
+            attempt(url)
         except hls_ytdlp.HlsEngineError as exc:
-            logger.warning("yt-dlp non ha scaricato %s (%s): uso il downloader interno", phase, exc)
-            return False
+            # Same recovery as the built-in fetch (_fetch_m3u8): the source
+            # answers 403 to the bare playlist URL and serves it with ?b=1.
+            # yt-dlp never retried that, so the video always fell back.
+            if "403" in str(exc) and "b=1" not in url:
+                retry_url = url + ("&b=1" if "?" in url else "?b=1")
+                logger.info("yt-dlp %s: 403 sulla playlist, riprovo con ?b=1", phase)
+                try:
+                    attempt(retry_url)
+                except hls_ytdlp.HlsEngineError as retry_exc:
+                    logger.warning("yt-dlp non ha scaricato %s (%s): uso il downloader interno",
+                                   phase, retry_exc)
+                    return False
+            else:
+                logger.warning("yt-dlp non ha scaricato %s (%s): uso il downloader interno", phase, exc)
+                return False
+        logger.info("%s scaricato con yt-dlp", phase)
+        return True
 
     def _assemble(self, work_path, final_path, remux):
         video_temp = os.path.join(self.temp_dir, "video")
