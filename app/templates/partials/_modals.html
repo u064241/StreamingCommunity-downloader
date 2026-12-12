@@ -225,9 +225,8 @@
             <div class="col-md-6">
               <label class="form-label" for="wizard-conversion" data-i18n="wizard.conversion.label">Formato</label>
               <select class="form-select" id="wizard-conversion">
-                <option value="copy" data-i18n="wizard.conversion.copy">Nessuna conversione</option>
-                <option value="h264">H.264</option>
-                <option value="hevc">HEVC (H.265)</option>
+                <option value="hevc" data-i18n="wizard.conversion.hevc">Compatibile (H.265, MP4)</option>
+                <option value="copy" data-i18n="wizard.conversion.copy">Originale (senza riconversione)</option>
               </select>
             </div>
             <div class="col-md-6">
@@ -237,6 +236,19 @@
                 <option value="balanced" data-i18n="wizard.quality.balanced">Bilanciata</option>
                 <option value="compact" data-i18n="wizard.quality.compact">Compatta</option>
               </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="wizard-subtitles" data-i18n="wizard.subtitles.label">Sottotitoli</label>
+              <select class="form-select" id="wizard-subtitles">
+                <option value="embed" data-i18n="wizard.subtitles.embed">Dentro il video (consigliato)</option>
+                <option value="external" data-i18n="wizard.subtitles.external">File separati (.vtt)</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="wizard-cpu-fallback" checked>
+                <label class="form-check-label" for="wizard-cpu-fallback" data-i18n="settings.use.the.cpu.if.the.gpu.is.unavailable">Usa la CPU se la GPU non è disponibile o la conversione GPU fallisce</label>
+              </div>
             </div>
           </div>
         </section>

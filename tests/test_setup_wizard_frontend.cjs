@@ -22,13 +22,27 @@ function load() {
 test('a plain copy saves no quality and marks the wizard done', () => {
   const app = load();
   const payload = app.wizardSettingsPayload({conversion: 'copy', quality: 'high'});
-  assert.deepEqual(JSON.parse(JSON.stringify(payload)), {video_conversion: 'copy', first_run_completed: true});
+  assert.deepEqual(JSON.parse(JSON.stringify(payload)), {
+    video_conversion: 'copy', output_container: 'mkv', subtitle_mode: 'embed',
+    video_cpu_fallback: true, first_run_completed: true,
+  });
 });
 
-test('a conversion saves its quality with it', () => {
+test('a conversion saves its quality, MP4 container and CPU fallback', () => {
   const app = load();
   const payload = JSON.parse(JSON.stringify(app.wizardSettingsPayload({conversion: 'hevc', quality: 'compact'})));
-  assert.deepEqual(payload, {video_conversion: 'hevc', video_quality: 'compact', first_run_completed: true});
+  assert.deepEqual(payload, {
+    video_conversion: 'hevc', output_container: 'mp4', subtitle_mode: 'embed',
+    video_cpu_fallback: true, video_quality: 'compact', first_run_completed: true,
+  });
+});
+
+test('external subtitles and a switched-off CPU fallback are saved as chosen', () => {
+  const app = load();
+  const payload = JSON.parse(JSON.stringify(app.wizardSettingsPayload(
+    {conversion: 'hevc', quality: 'balanced', subtitles: 'external', cpuFallback: false})));
+  assert.equal(payload.subtitle_mode, 'external');
+  assert.equal(payload.video_cpu_fallback, false);
 });
 
 test('the wizard opens only while the settings say it is not done', () => {

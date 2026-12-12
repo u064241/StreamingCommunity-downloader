@@ -6,15 +6,25 @@
 
 // Pure helpers first: they hold the rules, the DOM code below only shows them.
 
-// Settings that a finished wizard sends. The quality only means something
-// when the video is converted, so it is left out for a plain copy.
-function wizardSettingsPayload(answers) {
+// Settings the conversion step saves. "Compatibile" means H.265 in MP4, so the
+// container follows the format. The quality only means something when the
+// video is converted, so it is left out for a plain copy. The CPU fallback is
+// always written explicitly: a GPU that fails mid-conversion then still ends in
+// a valid file, and the choice survives later updates.
+function wizardConversionPayload(answers) {
   const payload = {
     video_conversion: answers.conversion,
-    first_run_completed: true,
+    output_container: answers.conversion === 'hevc' ? 'mp4' : 'mkv',
+    subtitle_mode: answers.subtitles === 'external' ? 'external' : 'embed',
+    video_cpu_fallback: answers.cpuFallback !== false,
   };
   if (answers.conversion !== 'copy') payload.video_quality = answers.quality;
   return payload;
+}
+
+// Settings that a finished wizard sends.
+function wizardSettingsPayload(answers) {
+  return {...wizardConversionPayload(answers), first_run_completed: true};
 }
 
 // The wizard opens on first run only: no settings yet means a new install
@@ -38,8 +48,10 @@ function wizardStepOrder() {
     folder: '',
     folderLoaded: false,
     canBrowse: false,
-    conversion: 'copy',
+    conversion: 'hevc',
     quality: 'balanced',
+    subtitles: 'embed',
+    cpuFallback: true,
     profile: 'conservative',
     hardware: null,
     busy: false,
@@ -89,10 +101,22 @@ function wizardStepOrder() {
   function renderConversion() {
     const conv = el('wizard-conversion');
     const qual = el('wizard-quality');
+    const subs = el('wizard-subtitles');
+    const cpu = el('wizard-cpu-fallback');
+    // A saved H.264 choice from Impostazioni has no option here: add it, so the
+    // select shows what is really saved instead of a blank.
+    if (conv && state.conversion === 'h264' && !conv.querySelector('option[value="h264"]')) {
+      conv.add(new Option('H.264', 'h264'));
+    }
     if (conv) conv.value = state.conversion;
     if (qual) {
       qual.value = state.quality;
       qual.disabled = state.conversion === 'copy';
+    }
+    if (subs) subs.value = state.subtitles;
+    if (cpu) {
+      cpu.checked = state.cpuFallback;
+      cpu.disabled = state.conversion === 'copy';
     }
   }
 
@@ -121,11 +145,13 @@ function wizardStepOrder() {
     const box = el('wizard-summary');
     if (!box) return;
     const profileLabel = {conservative: tr('wizard.profile.conservative'), balanced: tr('wizard.profile.balanced')}[state.profile] || state.profile;
-    const convLabel = {copy: tr('wizard.conversion.copy'), h264: 'H.264', hevc: 'HEVC'}[state.conversion] || state.conversion;
+    const convLabel = {copy: tr('wizard.conversion.copy'), h264: 'H.264', hevc: tr('wizard.conversion.hevc')}[state.conversion] || state.conversion;
     const qualLabel = {high: tr('wizard.quality.high'), balanced: tr('wizard.quality.balanced'), compact: tr('wizard.quality.compact')}[state.quality] || state.quality;
+    const subsLabel = state.subtitles === 'external' ? tr('wizard.subtitles.external') : tr('wizard.subtitles.embed');
     box.innerHTML = `
       <dt>${esc(tr('wizard.summary.folder'))}</dt><dd>${esc(state.folder || '—')}</dd>
       <dt>${esc(tr('wizard.summary.conversion'))}</dt><dd>${esc(convLabel)}${state.conversion === 'copy' ? '' : ` · ${esc(qualLabel)}`}</dd>
+      <dt>${esc(tr('wizard.summary.subtitles'))}</dt><dd>${esc(subsLabel)}</dd>
       <dt>${esc(tr('wizard.summary.profile'))}</dt><dd>${esc(profileLabel)}</dd>`;
   }
 
@@ -157,10 +183,9 @@ function wizardStepOrder() {
     if (state.step === 'conversion') {
       state.conversion = el('wizard-conversion')?.value || 'copy';
       state.quality = el('wizard-quality')?.value || 'balanced';
-      await api.put('/api/domain/settings', {
-        video_conversion: state.conversion,
-        ...(state.conversion !== 'copy' ? {video_quality: state.quality} : {}),
-      });
+      state.subtitles = el('wizard-subtitles')?.value || 'embed';
+      state.cpuFallback = !!el('wizard-cpu-fallback')?.checked;
+      await api.put('/api/domain/settings', wizardConversionPayload(state));
     }
     if (state.step === 'profile') {
       const picked = document.querySelector('#wizard-modal [name="wizard-profile"]:checked');
@@ -239,8 +264,14 @@ function wizardStepOrder() {
   async function loadCurrentSettings() {
     try {
       const s = await api.get('/api/domain/settings');
-      state.conversion = s.video_conversion || 'copy';
+      // First run: nothing saved yet, so the wizard proposes the compatible
+      // format. The server's "copy" there is only the plain default.
+      const firstRun = wizardNeeded(s);
+      const saved = s.video_conversion || 'copy';
+      state.conversion = firstRun && saved === 'copy' ? 'hevc' : saved;
       state.quality = s.video_quality || 'balanced';
+      state.subtitles = s.subtitle_mode === 'external' ? 'external' : 'embed';
+      state.cpuFallback = s.video_cpu_fallback !== false;
     } catch (_) { /* keep the defaults already in state */ }
   }
 
