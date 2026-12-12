@@ -164,9 +164,9 @@ function resyncIfUnknownJob(jobId) {
 // and back - the running job fell through to the grey fallback and lost its
 // colour, its border and its label. tests/test_assets.py now checks the set.
 const PHASE_LABELS = {
-  get scheduled() { return window.t("dynamic.ui1"); }, get queued() { return window.t("dynamic.ui2"); }, get paused() { return window.t("dynamic.ui3"); }, get running() { return window.t("dynamic.ui4"); },
-  video:'Video', joining:'Join', converting:'Conversione',
-  audio:'Audio', merging:'Merge', done:'Completato', error:'Errore', cancelled:'Annullato',
+  scheduled:'dynamic.ui1', queued:'dynamic.ui2', paused:'dynamic.ui3', running:'dynamic.ui4',
+  video:'ui.phase.video', joining:'ui.phase.join', converting:'dynamic.ui6',
+  audio:'ui.phase.audio', merging:'ui.phase.merge', done:'dynamic.ui8', error:'dynamic.ui9', cancelled:'dynamic.ui10',
 };
 const PHASE_BADGE = {
   scheduled:'bg-yellow-lt', queued:'bg-secondary-lt', paused:'bg-orange-lt', running:'bg-blue-lt',
@@ -236,7 +236,7 @@ function _updateSteps(jobId, phase) {
 
 function _phaseLabel(phase) {
   if (!phase) return '';
-  if (PHASE_LABELS[phase]) return PHASE_LABELS[phase];
+  if (PHASE_LABELS[phase]) return window.t(PHASE_LABELS[phase]);
   if (phase.startsWith('audio_')) return 'Audio ' + phase.slice(6).toUpperCase();
   return phase;
 }
@@ -378,7 +378,7 @@ function _buildJobCard(j) {
   return `<div class="card mb-2 job-card${j.status==='done'?' is-done':''}${j.status==='error'?' is-error':''}" id="job-card-${j.job_id}" style="border-left:3px solid ${borderColor} !important">
     <div class="card-body py-2 px-3">
       <div class="d-flex align-items-center gap-2">
-        <span class="badge ${isMovie?'bg-blue-lt':isAnimeJob?'bg-purple-lt':'bg-green-lt'} flex-shrink-0">${isMovie?'Film':isAnimeJob?'Anime':'TV'}</span>
+        <span class="badge ${isMovie?'bg-blue-lt':isAnimeJob?'bg-purple-lt':'bg-green-lt'} flex-shrink-0">${isMovie?window.t('ui.lib.type.film'):isAnimeJob?'Anime':'TV'}</span>
         <span class="fw-medium text-truncate flex-1" style="min-width:0" title="${escapeHtml(j.title)}">${escapeHtml(j.title)}</span>
         <span class="badge ${badgeClass} flex-shrink-0" id="job-badge-${j.job_id}">${escapeHtml(label)}</span>
         <span class="badge bg-secondary-lt flex-shrink-0" id="job-engine-${j.job_id}" title="${escapeHtml(window.t('ui.dl.engine'))}"${engineHidden}>${escapeHtml(_engineLabel(j.progress?.engine))}</span>
@@ -623,7 +623,7 @@ function renderAllJobCards() {
     ...loose.map(j => ({lead: j, html: () => _buildJobCard(j)})),
     ...[...groups].map(([batchId, jobs]) => {
       _dlSorted(jobs);
-      const label = jobs.find(j => j.batch_label)?.batch_label || 'Gruppo';
+      const label = jobs.find(j => j.batch_label)?.batch_label || window.t('ui.dl.group');
       return {lead: jobs[0], html: () => _buildJobGroup(batchId, label, jobs)};
     }),
   ].sort((a, b) => _jobOrder(a.lead, b.lead));

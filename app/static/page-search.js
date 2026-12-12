@@ -309,8 +309,8 @@ function renderResultCards(items, container, baseIndex,
     // result), otherwise the page's.
     const cardSource = options?.source || item.source || currentSource;
     card.dataset.source = String(cardSource || '');
-    const watchHtml = _cardButtonHtml(_cardWatchAttrs(item, cardSource), 'card-watch', 'ti-player-play', 'Guarda');
-    const downloadHtml = _cardButtonHtml(_cardDownloadAttrs(item, idx, cardSource), 'card-download', 'ti-download', 'Scarica');
+    const watchHtml = _cardButtonHtml(_cardWatchAttrs(item, cardSource), 'card-watch', 'ti-player-play', t('ui.card.watch'));
+    const downloadHtml = _cardButtonHtml(_cardDownloadAttrs(item, idx, cardSource), 'card-download', 'ti-download', t('title.download'));
     card.innerHTML = `${rankHtml}
       <div class="result-card" ${options?.action ? `data-action="${escapeHtml(options.action)}"` : 'data-action="search:open"'} data-idx="${idx}"
            role="button" tabindex="0" aria-label="${escapeHtml(t('ui.search.openItem', {name: item.name}))}">
@@ -459,7 +459,7 @@ function _cardPreviewFacts(item) {
     score: Number.isFinite(n) && n > 0 ? n.toFixed(1) : null,
     year: /^\d{4}/.test(date) ? date.slice(0, 4) : null,
     seasons: item?.type !== 'movie' && Number.isInteger(count) && count > 0
-      ? `${count} ${count === 1 ? 'stagione' : 'stagioni'}` : null,
+      ? t('title.seasonCount', {count}) : null,
     age: Number.isInteger(age) && age > 0 ? `${age}+` : null,
     genres,
   };
@@ -479,8 +479,8 @@ function _cardPreviewMarkup(card) {
   const facts = _cardPreviewFacts(item);
   const off = ' tabindex="-1"';
   const buttons =
-    _cardButtonHtml(_cardWatchAttrs(item, source), 'cp-btn cp-btn-play', 'ti-player-play-filled', 'Guarda', off) +
-    _cardButtonHtml(_cardDownloadAttrs(item, idx, source), 'cp-btn', 'ti-download', 'Scarica', off) +
+    _cardButtonHtml(_cardWatchAttrs(item, source), 'cp-btn cp-btn-play', 'ti-player-play-filled', t('ui.card.watch'), off) +
+    _cardButtonHtml(_cardDownloadAttrs(item, idx, source), 'cp-btn', 'ti-download', t('title.download'), off) +
     // No list or favourite exists in the panel: a placeholder, inert.
     `<button type="button" class="cp-btn" disabled${off} title="${escapeHtml(t('ui.search.unavailable'))}" aria-label="${escapeHtml(t('ui.search.unavailable'))}"><i class="ti ti-plus"></i></button>` +
     `<span class="cp-spacer"></span>` +

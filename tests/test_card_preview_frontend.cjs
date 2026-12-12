@@ -137,7 +137,7 @@ test('(b) the preview holds only payload fields and opens without any request', 
   const html = panel.innerHTML;
   assert.match(html, /Valutazione 8\.5/);
   assert.match(html, />2022</);
-  assert.match(html, />4 stagioni</);
+  assert.match(html, /title\.seasonCount/);
   assert.match(html, />18\+</);
   assert.match(html, /<div class="cp-title" title="[^"]+">[^<]+<\/div>/, "the panel repeats the title");
   assert.match(html, /src="\/api\/image\/backdrop\.jpg\?g=0"/, 'the artwork the card already shows');

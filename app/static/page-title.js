@@ -304,7 +304,7 @@ async function tpLoadSeason(n, token = _tpToken) {
   } catch (e) {
     if (token !== _tpToken) return;
     _tp.episodes = [];
-    _tp.episodesError = e.message || 'Errore';
+    _tp.episodesError = e.message || t('common.error');
   }
   _tpRenderEpisodes();
   _tpRenderFacts();      // the episode count is per season
@@ -335,7 +335,7 @@ async function _tpLoadAnime(token) {
   } catch (e) {
     if (token !== _tpToken) return;
     _tp.episodes = [];
-    _tp.episodesError = e.message || 'Errore';
+    _tp.episodesError = e.message || t('common.error');
   }
   _tpRenderEpisodes();
 }
@@ -790,7 +790,7 @@ function _tpRenderEpisodes() {
         </div>
         <div class="th-ep-head">
           <div class="th-ep-name" title="${name}">${name}</div>
-          ${_tp.source === 'streamingcommunity' ? `<button type="button" class="th-ep-icon th-ep-watch" data-action="tp:watch" data-index="${i}" title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"></i></button>` : ''}
+          ${_tp.source === 'streamingcommunity' ? `<button type="button" class="th-ep-icon th-ep-watch" data-action="tp:watch" data-index="${i}" title="${t('ui.card.watch')}" aria-label="${t('ui.card.watch')}"><i class="ti ti-player-play"></i></button>` : ''}
           <button type="button" class="th-ep-icon th-ep-action${wants ? ' is-request' : ''}"
                   data-action="${_tp.source === 'raiplay' ? 'tp:raiEpisode' : 'tp:episode'}" data-index="${i}"
                   title="${actionLabel}" aria-label="${actionLabel}">

@@ -214,7 +214,7 @@ function renderQueueStats() {
   _renderStats('queue-stats', [
     [n('action'), window.t('requests.toReview'), 'pg-stat-warn'],
     [n('in_progress'), window.t("dynamic.ui4"), 'pg-stat-live'],
-    [_queue.length, 'Totali', 'pg-stat-zero'],
+    [_queue.length, window.t('ui.req.total'), 'pg-stat-zero'],
   ]);
 }
 
@@ -555,7 +555,7 @@ function renderMineStats() {
   const active = _myRequests.filter(r => MINE_ACTIVE_STATUSES.includes(r.status)).length;
   _renderStats('mine-stats', [
     [active, window.t("dynamic.ui4"), 'pg-stat-live'],
-    [_myRequests.length - active, 'Concluse', 'pg-stat-ok'],
+    [_myRequests.length - active, window.t('ui.mine.closed'), 'pg-stat-ok'],
   ]);
 }
 

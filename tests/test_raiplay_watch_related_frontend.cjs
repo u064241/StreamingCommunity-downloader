@@ -59,7 +59,7 @@ test('a RaiPlay card with its public page shows "Guarda" like StreamingCommunity
     {id: 'programmi:docnelletuemani', source: 'raiplay', type: 'tv', name: 'Doc', page_url: PAGE}]);
   assert.match(html, /<button type="button" class="card-watch" data-action="search:watchPage"/);
   assert.match(html, new RegExp(`data-url="${PAGE.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}"`));
-  assert.match(html, /title="Guarda" aria-label="Guarda"><i class="ti ti-player-play"><\/i>/);
+  assert.match(html, /title="ui\.card\.watch" aria-label="ui\.card\.watch"><i class="ti ti-player-play"><\/i>/);
   assert.doesNotMatch(html, /search:watch"/, 'RaiPlay must not ask StreamingCommunity for a watch URL');
 });
 
