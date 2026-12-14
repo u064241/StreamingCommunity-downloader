@@ -578,9 +578,17 @@ function _tpRenderCta() {
       <i class="ti ${icon} me-1"></i>${label}
     </button>`;
 
+  // A film has no episode rows to press, so its watch page lives here. Series
+  // and anime watch per episode, from the rows below.
+  const watch = (_tp.type === 'movie' && _tp.source === 'streamingcommunity' && _tp.id != null) ? `
+    <button class="btn btn-outline-secondary" data-action="tp:watchTitle">
+      <i class="ti ti-player-play me-1"></i>${t('ui.card.watch')}
+    </button>` : '';
+
   document.getElementById('th-cta').innerHTML = `
     ${sched}
     ${primary}
+    ${watch}
     <button class="th-icon-btn" data-action="tp:tab" data-tab="tracks" title="${escapeHtml(t('title.tracksHint'))}">
       <i class="ti ti-adjustments"></i>
     </button>`;
@@ -1234,6 +1242,7 @@ registerActions({
   'tp:episode':       d => (_tp.type === 'anime' ? startAnimeDownload : startEpisodeDownload)(Number(d.index)),
   'tp:raiEpisode':    d => startRaiEpisodeDownload(Number(d.index)),
   'tp:watch':         d => { const ep = _tp.episodes?.[Number(d.index)]; if (ep) openWatch(_tp.id, ep.id); },
+  'tp:watchTitle':    () => openWatch(_tp.id),
   'tp:person':        d => window.open(`https://www.google.com/search?q=${encodeURIComponent(`${d.person} ${t('title.actorQuery')}`)}`, '_blank', 'noopener,noreferrer'),
 });
 
