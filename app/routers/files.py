@@ -412,6 +412,29 @@ class OpenFileRequest(BaseModel):
 # Launching a program on the server is not "viewing the library": it takes the
 # right to manage files, and it only makes sense — and is only allowed — from a
 # browser on the machine itself, where the player window will appear.
+SW_SHOWMAXIMIZED = 3
+
+
+def _open_maximized(target: Path) -> None:
+    """Open `target` with its default program, window maximised.
+
+    os.startfile hands the show state over as SW_SHOWNORMAL, so the player came
+    up minimised on some machines. ShellExecuteW takes the state explicitly.
+    Raises OSError when Windows does not start the program (result <= 32).
+    """
+    import ctypes
+
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    shell32.ShellExecuteW.argtypes = [
+        ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p,
+        ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_int,
+    ]
+    shell32.ShellExecuteW.restype = ctypes.c_ssize_t
+    result = shell32.ShellExecuteW(None, "open", str(target), None, str(target.parent), SW_SHOWMAXIMIZED)
+    if result <= 32:
+        raise OSError(f"ShellExecuteW failed with code {result}")
+
+
 @router.post("/open", dependencies=[*CAN_MANAGE, Depends(_local)])
 def open_with_system_player(body: OpenFileRequest):
     target = _safe_path(body.path)
@@ -419,7 +442,7 @@ def open_with_system_player(body: OpenFileRequest):
         raise HTTPException(status_code=400, detail="Formato non riproducibile")
     try:
         if os.name == "nt":
-            os.startfile(str(target))
+            _open_maximized(target)
         else:
             subprocess.Popen(["xdg-open", str(target)], start_new_session=True)
     except (OSError, FileNotFoundError) as exc:

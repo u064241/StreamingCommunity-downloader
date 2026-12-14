@@ -228,7 +228,7 @@ def test_entries_can_still_be_deleted(client, admin, library):
 @pytest.fixture
 def opened(monkeypatch):
     launched = []
-    monkeypatch.setattr(files.os, "startfile", lambda path: launched.append(path), raising=False)
+    monkeypatch.setattr(files, "_open_maximized", lambda path: launched.append(str(path)))
     monkeypatch.setattr(files.subprocess, "Popen", lambda cmd, **kw: launched.append(cmd[-1]))
     return launched
 
