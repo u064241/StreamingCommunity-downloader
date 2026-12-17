@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import threading
 import uuid
 from datetime import datetime
 from typing import Literal
@@ -232,13 +233,14 @@ def _check_size(count: int, skipped: int = 0):
         )
 
 
-def _run_batch(kind: str, label: str, user_id: int | None, submits: list) -> dict:
+def _run_batch(kind: str, label: str, user_id: int | None, submits: list,
+               batch_id: str | None = None) -> dict:
     """Register the batch, then submit. Never the other way round.
 
     A job can fail in the instant it is created, and a result arriving before
     its batch exists would be counted against nothing.
     """
-    batch_id = uuid.uuid4().hex
+    batch_id = batch_id or uuid.uuid4().hex
     downloads_notify.register(batch_id, kind=kind, label=label,
                               expected=len(submits), user_id=user_id)
     job_ids = []
@@ -295,18 +297,138 @@ def _episode_submits(body, tv_id, slug, tv_name, season, domain, version, token,
     return [make(i) for i in indices], skipped
 
 
+def _season_submits(body: "SeasonDownloadRequest", user_id, label: str):
+    domain, version, token = _tv_context(body.tv_id)
+    return _episode_submits(body, body.tv_id, body.slug, body.tv_name,
+                            body.season, domain, version, token, user_id,
+                            "season", label)
+
+
+def _series_submits(body: "SeriesDownloadRequest", user_id):
+    from app.core.tv import get_season_numbers
+
+    domain, version, token = _tv_context(body.tv_id)
+    # The seasons come from the source, never from the client.
+    seasons = get_season_numbers(body.tv_id, body.slug, version, domain)
+    submits, skipped = [], 0
+    for season in seasons:
+        try:
+            more, less = _episode_submits(body, body.tv_id, body.slug, body.tv_name, season,
+                                          domain, version, token, user_id, "series",
+                                          body.tv_name)
+            submits += more
+            skipped += less
+        except Exception:
+            # One unavailable season must not sink the whole series.
+            logger.exception("Series %s: season %s could not be listed", body.tv_id, season)
+    return submits, skipped
+
+
+# What a batch needs to be rebuilt after a restart, per batch id: the request
+# without its schedule, and the user it belongs to. Kept in memory; written to
+# the paused-batches file only when the batch is paused.
+_recipes: dict[str, dict] = {}
+_recipes_lock = threading.Lock()
+_paused_store = None
+
+
+def set_paused_store(store) -> None:
+    global _paused_store
+    _paused_store = store
+
+
+def _remember_recipe(batch_id: str, recipe: dict) -> None:
+    with _recipes_lock:
+        _recipes[batch_id] = recipe
+
+
+def _persist_pause(batch_id: str) -> bool:
+    """Write the batch's recipe to disk. False when it could not be saved: the
+    pause still holds in memory, but will not survive a restart."""
+    with _recipes_lock:
+        recipe = _recipes.get(batch_id)
+    if recipe is None or _paused_store is None:
+        return False
+    try:
+        _paused_store.add(batch_id, recipe)
+        return True
+    except Exception:
+        logger.exception("Batch %s: pause not saved to disk", batch_id)
+        return False
+
+
+def _forget_paused(batch_id: str) -> None:
+    """The batch left the paused state (resumed or cancelled): nothing to restore."""
+    if _paused_store is None:
+        return
+    try:
+        _paused_store.remove(batch_id)
+    except Exception:
+        logger.exception("Batch %s: paused entry not removed from disk", batch_id)
+
+
+def _restore_batch(entry: dict) -> None:
+    """Rebuild one paused batch from its recipe, held paused until resumed.
+
+    Enumerates the episodes again (a fresh stream token, through the source
+    budget) and skips what is already in the library when the batch asked for
+    that. An entry that yields nothing any more is dropped; one that fails
+    stays on disk for the next start.
+    """
+    batch_id = entry["batch_id"]
+    recipe = entry["recipe"]
+    try:
+        kind = recipe["kind"]
+        if kind == "season":
+            body = SeasonDownloadRequest.model_validate(recipe["body"])
+            submits, skipped = _season_submits(body, recipe["user_id"], recipe["label"])
+        elif kind == "series":
+            body = SeriesDownloadRequest.model_validate(recipe["body"])
+            submits, skipped = _series_submits(body, recipe["user_id"])
+        else:
+            raise ValueError(f"unknown kind {kind!r}")
+        if not submits:
+            logger.info("Paused batch %s has nothing left to download: dropped", batch_id)
+            _forget_paused(batch_id)
+            return
+        job_manager.hold_batch(batch_id)
+        try:
+            _run_batch(kind, recipe["label"], recipe["user_id"], submits, batch_id=batch_id)
+        finally:
+            job_manager.release_batch_hold(batch_id)
+        _remember_recipe(batch_id, recipe)
+        logger.info("Restored paused batch %s (%d episodes, %d skipped)",
+                    batch_id, len(submits), skipped)
+    except Exception:
+        logger.exception("Paused batch %s could not be restored; kept for the next start",
+                         batch_id)
+
+
+def restore_paused_batches(store) -> None:
+    """Bring back the batches paused before the last shutdown, in the background.
+
+    Runs in threads so startup does not wait on the source; the batches appear
+    paused in the queue as each one is rebuilt.
+    """
+    set_paused_store(store)
+    for entry in store.list_all():
+        threading.Thread(target=_restore_batch, args=(entry,),
+                         name=f"restore-batch-{entry['batch_id'][:8]}", daemon=True).start()
+
+
 @router.post("/season", status_code=202, dependencies=CAN_DOWNLOAD)
 async def download_season(body: SeasonDownloadRequest, http_request: HttpRequest):
     user_id = _acting_user_id(http_request)
     label = f"{body.tv_name} — Stagione {body.season}"
+    recipe = {"kind": "season", "label": label, "user_id": user_id,
+              "body": body.model_dump(mode="json", exclude={"scheduled_at"})}
 
     def work():
-        domain, version, token = _tv_context(body.tv_id)
-        submits, skipped = _episode_submits(body, body.tv_id, body.slug, body.tv_name,
-                                            body.season, domain, version, token, user_id,
-                                            "season", label)
+        submits, skipped = _season_submits(body, user_id, label)
         _check_size(len(submits), skipped)
-        return {**_run_batch("season", label, user_id, submits), "skipped": skipped}
+        result = _run_batch("season", label, user_id, submits)
+        _remember_recipe(result["batch_id"], recipe)
+        return {**result, "skipped": skipped}
 
     result = await asyncio.to_thread(_enumerate, work)
     return {**result, "status": "scheduled" if body.scheduled_at else "queued"}
@@ -315,26 +437,15 @@ async def download_season(body: SeasonDownloadRequest, http_request: HttpRequest
 @router.post("/series", status_code=202, dependencies=CAN_DOWNLOAD)
 async def download_series(body: SeriesDownloadRequest, http_request: HttpRequest):
     user_id = _acting_user_id(http_request)
+    recipe = {"kind": "series", "label": body.tv_name, "user_id": user_id,
+              "body": body.model_dump(mode="json", exclude={"scheduled_at"})}
 
     def work():
-        from app.core.tv import get_season_numbers
-
-        domain, version, token = _tv_context(body.tv_id)
-        # The seasons come from the source, never from the client.
-        seasons = get_season_numbers(body.tv_id, body.slug, version, domain)
-        submits, skipped = [], 0
-        for season in seasons:
-            try:
-                more, less = _episode_submits(body, body.tv_id, body.slug, body.tv_name, season,
-                                              domain, version, token, user_id, "series",
-                                              body.tv_name)
-                submits += more
-                skipped += less
-            except Exception:
-                # One unavailable season must not sink the whole series.
-                logger.exception("Series %s: season %s could not be listed", body.tv_id, season)
+        submits, skipped = _series_submits(body, user_id)
         _check_size(len(submits), skipped)
-        return {**_run_batch("series", body.tv_name, user_id, submits), "skipped": skipped}
+        result = _run_batch("series", body.tv_name, user_id, submits)
+        _remember_recipe(result["batch_id"], recipe)
+        return {**result, "skipped": skipped}
 
     result = await asyncio.to_thread(_enumerate, work)
     return {**result, "status": "scheduled" if body.scheduled_at else "queued"}
@@ -587,7 +698,9 @@ def pause_batch(batch_id: str):
     count = job_manager.pause_batch(batch_id)
     if not count:
         raise HTTPException(status_code=404, detail="Nessun download in attesa in questo gruppo")
-    return {"batch_id": batch_id, "paused": count}
+    # Saved while paused: a restart brings the rest of the batch back paused.
+    persisted = _persist_pause(batch_id)
+    return {"batch_id": batch_id, "paused": count, "persisted": persisted}
 
 
 @router.post("/batch/{batch_id}/resume", status_code=200, dependencies=CAN_CONTROL_JOBS)
@@ -595,6 +708,7 @@ def resume_batch(batch_id: str):
     count = job_manager.resume_batch(batch_id)
     if not count:
         raise HTTPException(status_code=404, detail="Nessun download in pausa in questo gruppo")
+    _forget_paused(batch_id)
     return {"batch_id": batch_id, "resumed": count}
 
 
@@ -610,6 +724,7 @@ def cancel_batch(batch_id: str, request: HttpRequest, delete_files: bool = False
     cancelled, removed = job_manager.cancel_batch(batch_id, delete_files=delete_files)
     if not cancelled and not removed:
         raise HTTPException(status_code=404, detail="Nessun download da annullare in questo gruppo")
+    _forget_paused(batch_id)
     return {"batch_id": batch_id, "cancelled": cancelled, "removed": removed}
 
 

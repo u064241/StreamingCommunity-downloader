@@ -449,6 +449,9 @@ class JobManager:
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._subscribers: list[asyncio.Queue] = []
         self._schedule_store = None  # set via set_schedule_store()
+        # Batches whose jobs are submitted straight into pause (a batch
+        # restored from disk after a restart). See hold_batch().
+        self._held_batches: set[str] = set()
         self._listeners: list = []
         # When the automatic protection last switched to the conservative
         # preset (ISO time), for the interface. In memory, like the backoff.
@@ -1236,8 +1239,22 @@ class JobManager:
         wait. Its ticket is what orders the "In attesa" list."""
         self._broadcast({"type": "job_queued", "job_id": job.job_id, "queue_seq": job.queue_seq})
 
+    def hold_batch(self, batch_id: str) -> None:
+        """Submit the jobs of this batch paused, so none starts before resume."""
+        with self._lock:
+            self._held_batches.add(batch_id)
+
+    def release_batch_hold(self, batch_id: str) -> None:
+        with self._lock:
+            self._held_batches.discard(batch_id)
+
     def _submit_job(self, job: DownloadJob, fn, *args, **kwargs) -> str:
         with self._lock:
+            if job.batch_id and job.batch_id in self._held_batches:
+                # Paused before it ever starts: _attempt finds it paused on
+                # its first slot request and parks it, like any paused job.
+                job.paused = True
+                job.status = "paused"
             self._jobs[job.job_id] = job
         self._remember_call(job, fn, args, kwargs)
         self._broadcast({"type": "job_created", "job": self._job_to_dict(job)})

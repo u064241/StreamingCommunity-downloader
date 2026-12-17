@@ -34,6 +34,7 @@ _DATA_DIR = default_data_dir()
 # script and Docker set them, and nothing is migrated in that case.
 DATA_FILE = Path(os.getenv("DATA_FILE") or _DATA_DIR / "data.json")
 SCHEDULE_FILE = Path(os.getenv("SCHEDULE_FILE") or _DATA_DIR / "schedule.json")
+PAUSED_BATCHES_FILE = Path(os.getenv("PAUSED_BATCHES_FILE") or _DATA_DIR / "paused_batches.json")
 # The user's TMDB key, alone in its own file: see app/core/tmdb.py.
 TMDB_KEY_FILE = Path(os.getenv("TMDB_KEY_FILE") or _DATA_DIR / "tmdb.json")
 TMP_DIR = Path(os.getenv("TMP_DIR", "tmp"))

@@ -146,6 +146,11 @@ async def lifespan(app: FastAPI):
     job_manager.set_schedule_store(store)
     job_manager.load_scheduled_from_store()
     job_manager.set_loop(asyncio.get_event_loop())
+    # After the loop: restored batches broadcast their jobs to listeners.
+    from app.paused_batches import PausedBatchStore
+    from app.routers.downloads import restore_paused_batches
+    from app.config import PAUSED_BATCHES_FILE
+    restore_paused_batches(PausedBatchStore(PAUSED_BATCHES_FILE))
     # The task checks the source domain immediately in a worker, without
     # blocking startup, then follows its configured polling interval.
     domain_task = asyncio.create_task(domain_recovery.domain_watch_loop())
