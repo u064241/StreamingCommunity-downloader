@@ -114,6 +114,7 @@
 - **Post-download webhooks** with a body template
 - **Configurable file and folder names**
 - Scheduled downloads
+- Pause a waiting season or series and resume it later, also after a restart
 - **Notifications to Discord, Telegram, ntfy and anything else Apprise speaks**, with per-channel
   event selection
 - One notification per download — and a single summary for a whole season or series
