@@ -54,6 +54,15 @@ def _fill_upcoming_series_dates(rows: list[dict]) -> None:
             row["coming_soon"] = True
 
 
+def fill_upcoming_quietly(rows: list[dict]) -> None:
+    """Same fill for the home rails, browse and archive pages: a failed date
+    lookup must not fail the page, the card just has no date."""
+    try:
+        _fill_upcoming_series_dates(rows)
+    except Exception:
+        logger.warning("Upcoming dates not filled", exc_info=True)
+
+
 def _domain() -> str:
     domain = configured_domain()
     if not domain:

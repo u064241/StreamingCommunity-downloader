@@ -10,6 +10,7 @@ from app.core import catalog, source_budget
 from app.core import home as home_core
 from app.providers import ProviderRegistry, get_registry
 from app.routers._providers import call_provider
+from app.routers.search import fill_upcoming_quietly
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,12 @@ async def home(
     kwargs = {"genre": genre} if genre is not None else {}
     result = await call_provider(registry.home, source, **kwargs)
     _cache_headers(response, [home_core.last_served(source) or {}])
-    return result.to_legacy()
+    legacy = result.to_legacy()
+    if source == "streamingcommunity":
+        # The rails' hover zoom reads these rows: same date banner as the grid.
+        rows = [item for shelf in legacy.get("shelves") or [] for item in shelf.get("items") or []]
+        await asyncio.to_thread(fill_upcoming_quietly, rows)
+    return legacy
 
 
 async def _home_all(registry: ProviderRegistry, response: Response | None):
@@ -124,6 +130,7 @@ async def browse(
     except Exception:
         logger.exception("Catalog fetch failed")
         raise HTTPException(status_code=502, detail="Catalogo sorgente non disponibile")
+    await asyncio.to_thread(fill_upcoming_quietly, result.get("items") or [])
     return result
 
 
@@ -155,6 +162,7 @@ async def archive(
     except Exception:
         logger.exception("Archive fetch failed")
         raise HTTPException(status_code=502, detail="Archivio sorgente non disponibile")
+    await asyncio.to_thread(fill_upcoming_quietly, result.get("items") or [])
     if response is not None and info:
         response.headers["X-Cache"] = "HIT" if info.get("cached") else "MISS"
         if info.get("updated_at"):

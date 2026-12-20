@@ -59,3 +59,17 @@ def test_series_with_a_past_date_and_no_season_out_is_not_coming_soon(monkeypatc
     rows = [_row(coming_soon=False, upcoming_seasons=[], seasons_count=0)]
     search_router._fill_upcoming_series_dates(rows)
     assert rows[0]["coming_soon"] is False
+
+
+def test_quiet_fill_for_rails_browse_and_archive_never_raises(monkeypatch):
+    # Home rails, browse and archive reuse the fill; a lookup failure only
+    # leaves the card without a date, it must not fail the page.
+    def boom(*a, **k):
+        raise RuntimeError("source down")
+
+    monkeypatch.setattr(search_router.metadata, "title_metadata", boom)
+    monkeypatch.setattr(search_router, "configured_domain", lambda: "d.test")
+    monkeypatch.setattr(search_router.source_budget, "version", lambda host: None)
+    rows = [_row()]
+    search_router.fill_upcoming_quietly(rows)
+    assert rows[0]["release_date"] is None
