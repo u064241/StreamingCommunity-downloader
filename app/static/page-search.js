@@ -985,7 +985,8 @@ function _wireShelfArrows(section) {
   // An arrow click moves six cards, but never more than fit whole on screen: a
   // longer step carries the cards between the two screenfuls past without ever
   // stopping on them, and an episode there could be neither seen nor
-  // downloaded. A rail too short for that steps by fewer (see scrollByCards).
+  // downloaded. A rail too short to scroll that far still steps as far: the
+  // cards that come round the loop are shown by copies for the glide (glideAround).
   // The episode rail (title page) is laid out as screenfuls of whole cards
   // (pages.css, --ep-per-view) and asks for one screenful per click with
   // data-shelf-step="fit": there the step is every card that fits, uncapped.
@@ -1049,14 +1050,18 @@ function _wireShelfArrows(section) {
   const GLIDE_MS = 520;
   let glideState = null;
 
+  // A glide over copies (glideAround) is finished at once when stopped: its
+  // copies go and the real cards take their place, where the glide was heading.
   function stopGlide(keepGliding) {
     if (!glideState) return;
-    cancelAnimationFrame(glideState.frame);
+    const state = glideState;
+    cancelAnimationFrame(state.frame);
     glideState = null;
+    if (state.done) { rail.scrollLeft = state.to; state.done(); }
     if (!keepGliding) rail.classList.remove('is-gliding');
   }
 
-  function glideTo(to) {
+  function glideTo(to, done) {
     // Snap stays off from the click to the end of the glide. Switched back on
     // between two glides, even just for the read below, it let the browser
     // snap the rail to a card mid-way and the cards jumped.
@@ -1064,9 +1069,14 @@ function _wireShelfArrows(section) {
     rail.classList.add('is-gliding');
     const from = rail.scrollLeft;
     const change = to - from;
-    if (Math.abs(change) < 1) { rail.scrollLeft = to; rail.classList.remove('is-gliding'); return; }
+    if (Math.abs(change) < 1) {
+      rail.scrollLeft = to;
+      if (done) done();
+      rail.classList.remove('is-gliding');
+      return;
+    }
     const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    const state = {to, frame: 0};
+    const state = {to, frame: 0, done};
     const startedAt = performance.now();
     const tick = now => {
       const t = Math.max(0, Math.min(1, (now - startedAt) / GLIDE_MS));
@@ -1075,6 +1085,7 @@ function _wireShelfArrows(section) {
         state.frame = requestAnimationFrame(tick);
       } else if (glideState === state) {
         glideState = null;
+        if (done) done();
         rail.classList.remove('is-gliding');
       }
     };
@@ -1087,13 +1098,15 @@ function _wireShelfArrows(section) {
   // the end the rail rotates so the first cards follow the last ones. A click
   // during a glide continues from where the rail is heading.
   function scrollByCards(direction) {
+    // A glide over copies ends before anything is measured: the copies widen the rail.
+    if (glideState?.done) stopGlide(true);
     const max = rail.scrollWidth - rail.clientWidth;
     if (max <= 4) return;
-    // A step never longer than the rail can scroll. A short rail (the title
-    // page's "Correlati" holds at most 12 titles) cannot absorb the scroll correction
-    // of a longer rotation: the browser clamps it and the cards jump.
-    let count = Math.min(stepCap, fitCount());
-    while (count > 1 && stepDistance(count) > max + SLACK) count--;
+    // Every rail moves the same number of cards per click, however many titles
+    // it holds or the kind filter leaves: the step used to shrink to what the
+    // rail could scroll, so a short rail (Top 10, a filtered row, "Correlati")
+    // moved one card a click while a long one moved five or six.
+    const count = Math.min(stepCap, fitCount());
     const distance = stepDistance(count);
     if (distance <= 0) return;
     // Snap off before any scroll position is set, including the rotation below:
@@ -1101,22 +1114,58 @@ function _wireShelfArrows(section) {
     rail.classList.add('is-gliding');
     let position = glideState ? glideState.to : rail.scrollLeft;
     // Rotate as soon as the step would be cut short by the end of the rail,
-    // provided the correction fits both the rail now and where it is heading;
-    // at the very end rotate anyway, so the rail still loops.
+    // provided the correction fits both the rail now and where it is heading.
+    // Where it does not (a rail shorter than two steps), the cards that come
+    // round the loop are copied for the glide instead (glideAround).
     const live = rail.scrollLeft;
     const clipped = direction > 0 ? position + distance > max + 2 : position - distance < -2;
     const room = direction > 0
       ? Math.min(position, live) >= distance - 2
       : Math.max(position, live) + distance <= max + 2;
-    const atEdge = direction > 0 ? position >= max - 2 : position <= 2;
-    if (clipped && (room || atEdge)) {
-      if (!room) { stopGlide(); rail.classList.add('is-gliding'); rail.scrollLeft = position; }
+    if (clipped && !room) { glideAround(direction, count, distance, position); return; }
+    if (clipped) {
       // The glide below restarts from the rail's live position, so a glide in
       // progress needs no correction of its own.
-      const shift = rotate(direction > 0 ? 1 : -1, count) || 0;
-      position = room ? position + shift : rail.scrollLeft;
+      position += rotate(direction > 0 ? 1 : -1, count) || 0;
     }
     glideTo(restOnCard(Math.max(0, Math.min(max, position + direction * distance)), position, direction, max));
+  }
+
+  // A full step on a rail that cannot scroll that far. The `count` cards that
+  // come round the loop are copied onto the far end (forward) or the near end
+  // (backward), so the rail glides the whole step over them; when the glide
+  // ends the real cards take the copies' place and the copies go, with a scroll
+  // correction that leaves the screen as it is. Each title is once in the
+  // loop and a screen is narrower than the loop, so no title shows twice.
+  function glideAround(direction, count, distance, position) {
+    stopGlide(true);
+    rail.classList.add('is-gliding');
+    rail.scrollLeft = position;
+    const kids = shownCards();
+    if (kids.length <= count) { rail.classList.remove('is-gliding'); return; }
+    const moving = direction > 0 ? kids.slice(0, count) : kids.slice(kids.length - count);
+    const copies = moving.map(node => {
+      const copy = node.cloneNode(true);
+      copy.setAttribute?.('aria-hidden', 'true');
+      copy.inert = true;
+      return copy;
+    });
+    // A card that neither moves nor is copied holds the screen in place.
+    const anchor = direction > 0 ? kids[count] : kids[0];
+    const before = anchor.getBoundingClientRect().left;
+    if (direction > 0) copies.forEach(copy => rail.appendChild(copy));
+    else copies.forEach(copy => rail.insertBefore(copy, kids[0]));
+    rail.scrollLeft += anchor.getBoundingClientRect().left - before;
+    const from = rail.scrollLeft;
+    const wide = rail.scrollWidth - rail.clientWidth;
+    const target = restOnCard(Math.max(0, Math.min(wide, from + direction * distance)), from, direction, wide);
+    glideTo(target, () => {
+      const mark = anchor.getBoundingClientRect().left;
+      if (direction > 0) moving.forEach(node => rail.appendChild(node));
+      else moving.forEach(node => rail.insertBefore(node, copies[0]));
+      copies.forEach(copy => rail.removeChild(copy));
+      rail.scrollLeft += anchor.getBoundingClientRect().left - mark;
+    });
   }
 
   // Scroll position at which `card` starts on the rail's padding edge: its snap

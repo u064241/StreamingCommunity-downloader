@@ -66,23 +66,35 @@ function makeRail(n, opts = {}) {
     },
     getBoundingClientRect() { return {left: 0, right: view}; },
     get firstChild() { return children[0]; },
-    appendChild(node) { children.splice(children.indexOf(node), 1); children.push(node); return node; },
+    // A node not yet in the rail (a copy) is inserted, one already there moves.
+    appendChild(node) { detach(node); children.push(node); return node; },
     insertBefore(node, ref) {
-      children.splice(children.indexOf(node), 1);
+      detach(node);
       const at = ref ? children.indexOf(ref) : children.length;
       children.splice(at, 0, node);
       return node;
     },
+    removeChild(node) { detach(node); return node; },
     addEventListener() {},
   };
+  function detach(node) {
+    const at = children.indexOf(node);
+    if (at >= 0) children.splice(at, 1);
+  }
   // Screen position of a card: its slot in the rail minus how far the rail is scrolled.
-  for (const card of children) {
+  // A copy (cloneNode) has its own id, `copy of <id>`, and the same width.
+  function dress(card) {
     Object.defineProperty(card, 'getBoundingClientRect', {value() {
       if (hidden.has(card.id)) return {left: 0, right: 0};
       const left = pad + shown().indexOf(card) * pitch - rail.scrollLeft;
       return {left, right: left + width};
     }});
+    Object.defineProperty(card, 'cloneNode', {value() {
+      return dress({id: `copy of ${card.id}`, offsetWidth: card.offsetWidth, classList: {contains: () => false}});
+    }});
+    return card;
   }
+  children.forEach(dress);
   return rail;
 }
 
@@ -324,9 +336,9 @@ function walk(n, opts, dir, clickCount = 2 * n) {
 for (const n of [7, 8, 10, 12, 13, 20, 31]) {
   test(`episode rail, six per view, season of ${n}: one screenful per click, nothing cut, full loop`, () => {
     const opts = episodeRail(6);
-    // A rail can only rotate as many cards as it can scroll: with fewer than
-    // twice six episodes it steps by the hidden ones (1 with 7, 4 with 10).
-    const expected = n >= 12 ? 6 : n - 6;
+    // One screenful per click whatever the season length: a rail shorter than
+    // two screenfuls glides over copies of the cards that come round the loop.
+    const expected = 6;
     for (const dir of [1, -1]) {
       const {seen, steps, rail} = walk(n, opts, dir);
       assert.equal(wholeOnScreen(rail).length, 6, 'six cards must be whole on screen');
@@ -421,7 +433,7 @@ test('pages.css: the related rail has no side padding and sizes its cards per vi
 
 // The rail holds the titles themselves, once each (no copy to fill the loop):
 // a screen never shows a title twice, no card is cut, the loop reaches every
-// title, and each click moves what fits or, past a short rail, the hidden ones.
+// title, and each click moves what fits, a short rail as much as a long one.
 // page-title.js keeps up to 12 titles (twice the widest screenful of six): 12
 // is the real rail at its fullest, where every width steps one whole screenful;
 // 7 and 8 stay as the shorter rails a title page with few neighbours gets.
@@ -436,7 +448,7 @@ for (const inner of [1276, 1100, 950, 760, 560, 380]) {
         const arrow = dir > 0 ? next : back;
         assert.deepEqual(cutCards(rail), [], 'cut card before any click');
         const fit = wholeOnScreen(rail).length;
-        const expected = Math.min(fit, n - fit);
+        const expected = fit;   // one screenful, even past a short rail
         const seen = new Set();
         let first = wholeOnScreen(rail)[0];
         for (let i = 0; i < 2 * titles; i++) {
@@ -642,4 +654,74 @@ test('a click during a glide does not let the rail snap mid-way', () => {
   }
   flush();
   assert.deepEqual(cutAtLeft(rail), [], 'a card is cut at the left edge');
+});
+
+// ── The same step on every start page rail ────────────────────────────────────
+// The step used to shrink to what a rail could scroll: a Top 10 row, a row the
+// kind filter thinned out or any short row moved one card a click, a long row
+// five or six. Now each click moves one screenful of whole cards on every rail,
+// whatever its card type (16:9, 2:3 portrait, Top 10 with its rank gutter, the
+// narrow layout) and however many titles it holds or the filter leaves.
+const RAIL_TYPES = [
+  ['16:9, 240 px', {width: 240, view: 1316}],
+  ['portrait, 160 px', {width: 160, view: 1316}],
+  ['Top 10, 160 + 108 px', {width: 268, view: 1316}],
+  ['narrow, 184 px', {width: 184, view: 830}],
+];
+for (const [name, geo] of RAIL_TYPES) {
+  test(`${name}: every rail length and filter steps the same screenful`, () => {
+    const opts = {...geo, ...railCss('.shelf-rail'), snap: true, round: true};
+    const fit = Math.floor((geo.view + 12 + 1) / (geo.width + 12));
+    const expected = Math.min(STEP, fit);
+    const cases = [[7], [10], [12], [30], [30, i => i % 3 !== 0]];
+    const stepsByCase = [];
+    for (const [n, hide] of cases) {
+      const hidden = new Set(hide ? Array.from({length: n}, (_, i) => i).filter(hide) : []);
+      if (n - hidden.size <= fit) continue;                 // fits: no arrows
+      for (const dir of [1, -1]) {
+        const {rail, next, prev: back, flush} = setup(n, 1, {...opts, hidden});
+        const arrow = dir > 0 ? next : back;
+        const order = () => rail.children.filter(c => !hidden.has(c.id)).map(c => c.id);
+        const lead = () => rail.children.find(c => !hidden.has(c.id)
+          && c.getBoundingClientRect().left >= -0.5).id;
+        const total = order().length;
+        let current = lead();
+        const steps = new Set();
+        for (let i = 0; i < 2 * total; i++) {
+          const before = new Map(rail.children.map(c => [c.id, c.getBoundingClientRect().left]));
+          arrow.listeners.click();
+          // The click itself never moves a card on screen: only the glide does.
+          for (const card of rail.children) {
+            const was = before.get(card.id), now = card.getBoundingClientRect().left;
+            if (was > -0.5 && was < geo.view - 0.5 && now > -0.5 && now < geo.view - 0.5) {
+              assert.equal(now, was, `${n} titles: card ${card.id} jumped on click ${i}`);
+            }
+          }
+          flush();
+          assert.ok(rail.children.every(c => typeof c.id === 'number'), 'a copy stayed in the rail');
+          assert.deepEqual(cutAtLeft(rail), [], `${n} titles, click ${i}: a card is cut at the left edge`);
+          const now = lead();
+          const ids = order();
+          steps.add(((ids.indexOf(now) - ids.indexOf(current)) * dir + total) % total);
+          current = now;
+        }
+        stepsByCase.push([n, hidden.size, dir, [...steps]]);
+        assert.deepEqual([...steps], [expected],
+          `${n} titles (${hidden.size} hidden), ${dir > 0 ? '">"' : '"<"'}: steps ${[...steps]}, expected ${expected}`);
+      }
+    }
+    assert.ok(stepsByCase.length >= 6, 'the short and the long rails must both be checked');
+  });
+}
+
+test('a click during a glide over copies finishes it first, with nothing left behind', () => {
+  const {rail, next, flush, frame} = setup(9);     // 9 cards, 7 fit: shorter than a step
+  next.listeners.click();
+  frame(0);
+  frame(170);
+  next.listeners.click();                          // the copies of the first glide go here
+  flush();
+  assert.equal(rail.children.length, 9);
+  assert.ok(rail.children.every(c => typeof c.id === 'number'), 'a copy stayed in the rail');
+  assert.equal(new Set(rail.children.map(c => c.id)).size, 9);
 });
