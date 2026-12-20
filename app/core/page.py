@@ -277,7 +277,10 @@ def normalize_title(t: dict) -> dict | None:
         # preview shows them, and nothing is fetched to get them.
         "genres": _genre_names(t.get("genres")),
         "score": t.get("score"),
-        "release_date": t.get("release_date"),
+        # A film's two dates are the same day (metadata._year): a film row
+        # that sends only last_air_date still gets its day for the card.
+        "release_date": t.get("release_date")
+            or (t.get("last_air_date") if t.get("type") == "movie" else None),
         "last_air_date": t.get("last_air_date"),
         "age": t.get("age"),
         "seasons_count": t.get("seasons_count", 0),
