@@ -287,12 +287,12 @@ test('(e) a coming-soon preview shows the release date, as the card badge does',
   app.run('_onCardPreviewOver(ev)');
   app.flush();
   const html = app.run('_cardPreviewEl.innerHTML');
-  assert.match(html, /<span class="cp-upcoming">title.upcomingOn 14 marzo 2027<\/span>/);
+  assert.match(html, /<span class="cp-upcoming upcoming-date">title.upcomingOn 14 marzo 2027<\/span>/);
   const other = fakeCard(1);
   app.context.ev = other.event;
   app.run('_onCardPreviewOver(ev)');
   app.flush();
   const html2 = app.run('_cardPreviewEl.innerHTML');
-  assert.match(html2, /<span class="cp-upcoming">catalog\.upcoming<\/span>/, 'no date: plain label');
+  assert.match(html2, /<span class="cp-upcoming upcoming-date">catalog\.upcoming<\/span>/, 'no date: plain label');
   assert.doesNotMatch(html2, /uscita il/);
 });

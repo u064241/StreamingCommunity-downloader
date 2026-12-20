@@ -502,7 +502,7 @@ function _cardPreviewMarkup(card) {
       `<div class="cp-title" title="${escapeHtml(item.name || '')}">${escapeHtml(item.name || '')}</div>` +
       `<div class="cp-actions">${buttons}</div>` +
       '<div class="cp-facts">' +
-        (upcoming ? `<span class="cp-upcoming">${escapeHtml(upcoming)}</span>` : '') +
+        (upcoming ? `<span class="cp-upcoming upcoming-date">${escapeHtml(upcoming)}</span>` : '') +
         (facts.score ? `<span class="cp-score">Valutazione ${escapeHtml(facts.score)}</span>` : '') +
         line.map(text => `<span>${text}</span>`).join('') +
         (facts.age ? `<span class="cp-age">${escapeHtml(facts.age)}</span>` : '') +
