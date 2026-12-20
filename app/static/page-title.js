@@ -550,7 +550,7 @@ function _tpRenderCta() {
   if (_tp.comingSoon) {
     const date = releaseDateLabel(_tp.releaseDate);
     const line = date ? t('title.upcomingOn', {date}) : t('title.unavailable');
-    document.getElementById('th-cta').innerHTML = `<span class="badge bg-orange-lt">${escapeHtml(line)}</span>`;
+    document.getElementById('th-cta').innerHTML = `<span class="badge bg-orange">${escapeHtml(line)}</span>`;
     return;
   }
   const wants = !can('DOWNLOAD');

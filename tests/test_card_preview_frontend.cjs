@@ -287,7 +287,7 @@ test('(e) a coming-soon preview shows the release date, as the card badge does',
   app.run('_onCardPreviewOver(ev)');
   app.flush();
   const html = app.run('_cardPreviewEl.innerHTML');
-  assert.match(html, /<span class="cp-upcoming">title.upcomingOn 14 mar 2027<\/span>/);
+  assert.match(html, /<span class="cp-upcoming">title.upcomingOn 14 marzo 2027<\/span>/);
   const other = fakeCard(1);
   app.context.ev = other.event;
   app.run('_onCardPreviewOver(ev)');

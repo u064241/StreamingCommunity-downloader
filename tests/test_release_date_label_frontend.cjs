@@ -23,7 +23,7 @@ test('a full release date is formatted in the panel language', () => {
   const en = load('en');
   assert.match(it('2027-03-14'), /14/);
   assert.match(it('2027-03-14'), /2027/);
-  assert.match(en('2027-03-14'), /Mar/);
+  assert.match(en("2027-03-14"), /March/);
 });
 
 test('missing, year-only or malformed dates give null', () => {

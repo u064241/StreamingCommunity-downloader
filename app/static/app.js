@@ -23,7 +23,7 @@ function releaseDateLabel(iso) {
   const day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   if (Number.isNaN(day.getTime())) return null;
   return new Intl.DateTimeFormat(document.documentElement.lang || 'it', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
   }).format(day);
 }
 
