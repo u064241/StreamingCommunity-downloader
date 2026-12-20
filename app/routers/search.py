@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
@@ -34,14 +35,23 @@ UPCOMING_DATE_LOOKUPS = 6
 
 def _fill_upcoming_series_dates(rows: list[dict]) -> None:
     version = source_budget.version(configured_domain()) or ""
+    # A series with no season out yet ("0 stagioni" on the site) is looked up
+    # too: its date is what tells it is coming.
     pending = [row for row in rows
-               if (row.get("coming_soon") or row.get("upcoming_seasons")) and row.get("type") == "tv"
-               and not row.get("release_date") and row.get("slug")][:UPCOMING_DATE_LOOKUPS]
+               if row.get("type") == "tv" and not row.get("release_date") and row.get("slug")
+               and (row.get("coming_soon") or row.get("upcoming_seasons")
+                    or row.get("seasons_count") == 0)][:UPCOMING_DATE_LOOKUPS]
+    today = date.today().isoformat()
     for row in pending:
         meta = metadata.title_metadata(
             "tv", str(row["id"]), row["slug"], version, source="streamingcommunity")
-        if meta.get("release_date"):
-            row["release_date"] = meta["release_date"]
+        day = meta.get("release_date")
+        if not day:
+            continue
+        row["release_date"] = day
+        # Future date and no season out yet: the title is coming soon.
+        if row.get("seasons_count") == 0 and day > today:
+            row["coming_soon"] = True
 
 
 def _domain() -> str:

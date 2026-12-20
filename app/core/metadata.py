@@ -26,6 +26,7 @@ nineteen of which nobody will read.
 """
 
 import logging
+from datetime import date
 import time
 
 from app.config import configured_domain
@@ -219,6 +220,14 @@ def _release_day(props: dict) -> str | None:
     return None
 
 
+def _unreleased_series(props: dict) -> bool:
+    """A series with no season out ("0 stagioni") and a premiere still ahead."""
+    if props.get("type") != "tv" or props.get("seasons_count") != 0:
+        return False
+    day = _day(props.get("release_date"))
+    return bool(day) and day > date.today().isoformat()
+
+
 def _from_props(props: dict) -> dict:
     """Everything the title page carries — which is nearly everything."""
     from app.core.tv import season_numbers
@@ -252,7 +261,7 @@ def _from_props(props: dict) -> dict:
         "poster": _source_image(props.get("images"), "poster"),
         "type": props.get("type") or None,
         "seasons_count": props.get("seasons_count"),
-        "coming_soon": bool(props.get("coming_soon")),
+        "coming_soon": bool(props.get("coming_soon")) or _unreleased_series(props),
         "upcoming_seasons": props.get("upcoming_seasons") or [],
         # The pills are drawn from these, not counted up to seasons_count:
         # numbering has holes (#40).

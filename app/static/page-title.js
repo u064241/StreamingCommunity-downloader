@@ -262,7 +262,8 @@ function _tpApplyMeta(meta) {
   _tp.meta = meta;
   if (typeof meta.coming_soon === 'boolean') _tp.comingSoon = meta.coming_soon;
   if (meta.release_date) _tp.releaseDate = meta.release_date;
-  if (Array.isArray(meta.upcoming_seasons)) _tp.seasonNotOut = meta.upcoming_seasons.length > 0;
+  // The search row said so too: a metadata answer with no list does not undo it.
+  if (meta.upcoming_seasons?.length) _tp.seasonNotOut = true;
   // The page's own name is authoritative, so a language change can bring the Italian back.
   _tp.name = meta.name || _tp.name || '';
   _tp.plot = meta.plot || _tp.plot;

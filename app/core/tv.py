@@ -131,6 +131,10 @@ def get_info_season(tv_id: int, tv_name: str, domain: str, version: str, token: 
     if not req.ok:
         raise RuntimeError(f"Cannot fetch season info: HTTP {req.status_code}")
     loaded = req.json()["props"]["loadedSeason"]
+    # A series not out yet has no season page: the site answers with null, so
+    # there are no episodes (not an error).
+    if loaded is None:
+        return []
     # A season the title does not have is answered with 200 and season 1, not
     # a 404 (#40). Taking it at its word would file season 1 under another
     # number, so the season the page actually loaded has to be the one asked.
@@ -219,7 +223,8 @@ def get_tv_languages(tv_id: int, slug: str, domain: str, version: str) -> dict:
     token = get_token(tv_id, domain)
     eps = get_info_season(tv_id, slug, domain, version, token, 1)
     if not eps:
-        raise RuntimeError("No episodes found in season 1")
+        # Nothing out yet: no tracks to detect, an empty answer, not an error.
+        return {"audio": [], "subtitles": [], "lang": None}
     embed_content, url_embed = _get_iframe(tv_id, eps[0]["id"], domain, token)
     json_win_video, json_win_param = _parse_content(embed_content, url_embed)
     m3u8_url = _get_m3u8_url(json_win_video, json_win_param)

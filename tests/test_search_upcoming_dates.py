@@ -38,3 +38,24 @@ def test_lookups_are_bounded_per_search(monkeypatch):
     rows = [_row(id=i) for i in range(20)]
     search_router._fill_upcoming_series_dates(rows)
     assert len(calls) == search_router.UPCOMING_DATE_LOOKUPS
+
+
+def test_series_with_no_season_out_and_a_future_date_is_coming_soon(monkeypatch):
+    monkeypatch.setattr(search_router.metadata, "title_metadata",
+                        lambda *a, **k: {"release_date": "2099-01-06"})
+    monkeypatch.setattr(search_router, "configured_domain", lambda: "d.test")
+    monkeypatch.setattr(search_router.source_budget, "version", lambda host: None)
+    rows = [_row(coming_soon=False, upcoming_seasons=[], seasons_count=0)]
+    search_router._fill_upcoming_series_dates(rows)
+    assert rows[0]["release_date"] == "2099-01-06"
+    assert rows[0]["coming_soon"] is True
+
+
+def test_series_with_a_past_date_and_no_season_out_is_not_coming_soon(monkeypatch):
+    monkeypatch.setattr(search_router.metadata, "title_metadata",
+                        lambda *a, **k: {"release_date": "2001-01-06"})
+    monkeypatch.setattr(search_router, "configured_domain", lambda: "d.test")
+    monkeypatch.setattr(search_router.source_budget, "version", lambda host: None)
+    rows = [_row(coming_soon=False, upcoming_seasons=[], seasons_count=0)]
+    search_router._fill_upcoming_series_dates(rows)
+    assert rows[0]["coming_soon"] is False
