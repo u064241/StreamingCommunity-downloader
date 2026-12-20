@@ -106,7 +106,7 @@ test('upcoming detail disables the primary action but available seasons remain u
   assert.match(app.element('th-cta').innerHTML, /non ancora disponibile/);
   // With the premiere date known, the page says when instead of the generic line.
   app.run('_tp = {comingSoon: true, releaseDate: "2027-03-14"}; _tpRenderCta();');
-  assert.match(app.element('th-cta').innerHTML, /uscita/);
+  assert.match(app.element("th-cta").innerHTML, /Uscita il 14 mar 2027/);
   assert.doesNotMatch(app.element('th-cta').innerHTML, /non ancora disponibile/);
   app.run('_tpApplyMeta({coming_soon: false, upcoming_seasons: [{number: 2}]});');
   assert.equal(app.run('_tp.comingSoon'), false);

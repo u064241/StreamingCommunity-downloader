@@ -358,7 +358,7 @@
     "title.tracks": {it: "Tracce", en: "Tracks"},
     "title.back": {it: "Torna alla ricerca", en: "Back to search"},
     "title.unavailable": {it: "In arrivo: contenuto non ancora disponibile", en: "Coming soon: content not yet available"},
-    "title.upcomingOn": {it: "In arrivo: uscita il {date}", en: "Coming soon: out on {date}"},
+    "title.upcomingOn": {it: "Uscita il {date}", en: "Out on {date}"},
     "title.request": {it: "Richiedi", en: "Request"},
     "title.schedule": {it: "Programma", en: "Schedule"},
     "title.download": {it: "Scarica", en: "Download"},
