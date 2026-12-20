@@ -61,6 +61,8 @@ async function loadTitlePage(route) {
     age: seed?.age || null,
     seasonsCount: seed?.seasons_count || 0,
     comingSoon: !!seed?.coming_soon,
+    // A series with a season not out yet (its date is the season's).
+    seasonNotOut: !!seed?.upcoming_seasons?.length,
     releaseDate: seed?.release_date || null,
     // The site's own season numbers, from the metadata. A count is not enough:
     // Bake Off Italia has 1-4 and 10-14, nine seasons (#40).
@@ -260,6 +262,7 @@ function _tpApplyMeta(meta) {
   _tp.meta = meta;
   if (typeof meta.coming_soon === 'boolean') _tp.comingSoon = meta.coming_soon;
   if (meta.release_date) _tp.releaseDate = meta.release_date;
+  if (Array.isArray(meta.upcoming_seasons)) _tp.seasonNotOut = meta.upcoming_seasons.length > 0;
   // The page's own name is authoritative, so a language change can bring the Italian back.
   _tp.name = meta.name || _tp.name || '';
   _tp.plot = meta.plot || _tp.plot;
@@ -589,7 +592,14 @@ function _tpRenderCta() {
       <i class="ti ti-player-play me-1"></i>${t('ui.card.watch')}
     </button>` : '';
 
+  // The date banner of a series with a season not out yet, beside the buttons.
+  const seasonDate = releaseDateLabel(_tp.releaseDate);
+  const seasonBanner = (_tp.type === 'tv' && _tp.seasonNotOut)
+    ? `<span class="badge upcoming-date">${escapeHtml(seasonDate ? t('title.upcomingOn', {date: seasonDate}) : t('catalog.upcomingSeason'))}</span>`
+    : '';
+
   document.getElementById('th-cta').innerHTML = `
+    ${seasonBanner}
     ${sched}
     ${primary}
     ${watch}
