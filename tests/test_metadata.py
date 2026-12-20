@@ -400,3 +400,17 @@ def test_a_failed_lookup_is_remembered_only_briefly(monkeypatch):
     assert entry is not None
     # Jittered, so compare with the miss TTL it replaces rather than an exact value.
     assert entry.expires_at - metadata._cache.now() < metadata._TTL_MISS / 2
+
+
+def test_the_release_day_is_the_full_premiere_date():
+    """A title not out yet shows its date instead of a generic line, so the
+    full YYYY-MM-DD premiere date rides in the payload (not only the year)."""
+    props = {"type": "movie", "release_date": "2027-03-14"}
+
+    assert metadata._from_props(props)["release_date"] == "2027-03-14"
+
+
+def test_no_release_day_when_the_date_is_missing_or_malformed():
+    assert metadata._from_props({"type": "tv"})["release_date"] is None
+    assert metadata._from_props({"type": "tv", "release_date": "2027"})["release_date"] is None
+    assert metadata._from_props({"type": "tv", "release_date": "27/03/2027"})["release_date"] is None

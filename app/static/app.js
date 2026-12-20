@@ -16,6 +16,17 @@ function itemYear(item) {
   return d ? d.slice(0, 4) : null;
 }
 
+// A YYYY-MM-DD release date as a short date in the panel's language, or null.
+function releaseDateLabel(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  if (!m) return null;
+  const day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (Number.isNaN(day.getTime())) return null;
+  return new Intl.DateTimeFormat(document.documentElement.lang || 'it', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+  }).format(day);
+}
+
 // ── Init ───────────────────────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', async () => {

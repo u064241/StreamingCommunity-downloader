@@ -182,6 +182,19 @@ def _year(props: dict) -> str | None:
     return date if len(date) == 4 and date.isdigit() else None
 
 
+def _release_day(props: dict) -> str | None:
+    """The full release date (YYYY-MM-DD) for a title that is not out yet.
+
+    Shown in place of the generic "coming soon" line, so the page says when.
+    Only the premiere date: a series' last_air_date is its latest season's.
+    """
+    date = str(props.get("release_date") or "")
+    if len(date) >= 10 and date[4:5] == "-" and date[7:8] == "-" and \
+            date[:4].isdigit() and date[5:7].isdigit() and date[8:10].isdigit():
+        return date[:10]
+    return None
+
+
 def _from_props(props: dict) -> dict:
     """Everything the title page carries — which is nearly everything."""
     from app.core.tv import season_numbers
@@ -230,6 +243,7 @@ def _from_props(props: dict) -> dict:
         "quality": props.get("quality") or None,
         "age": props.get("age"),
         "year": _year(props),
+        "release_date": _release_day(props),
     }
 
 

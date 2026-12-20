@@ -328,7 +328,7 @@ function renderResultCards(items, container, baseIndex,
           <div class="card-title-text" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
           <div class="card-badges">
             <span class="badge ${kind.cls}">${searchLabel(KIND_BADGES[String(item.media_type || item.type || '').toLowerCase()]?.label, kind.label)}</span>
-            ${item.coming_soon ? `<span class="badge bg-orange-lt">${searchLabel('catalog.upcoming')}</span>` : ''}
+            ${item.coming_soon ? `<span class="badge bg-orange-lt">${searchLabel('catalog.upcoming')}${releaseDateLabel(item.release_date) ? ` · ${escapeHtml(releaseDateLabel(item.release_date))}` : ''}</span>` : ''}
             ${!item.coming_soon && item.upcoming_seasons?.length ? `<span class="badge bg-orange-lt">${searchLabel('catalog.upcomingSeason')}</span>` : ''}
             ${score?`<span class="badge bg-yellow-lt">★ ${score}</span>`:''}
             ${year?`<span style="font-size:10px;color:var(--text-muted)">${year}</span>`:''}

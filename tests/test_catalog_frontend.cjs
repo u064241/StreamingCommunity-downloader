@@ -97,9 +97,17 @@ test('a late response cannot overwrite a different catalog', async () => {
 test('upcoming detail disables the primary action but available seasons remain usable', () => {
   const app = create();
   app.context.can = () => true;
+  // The date helper lives in app.js, which loads before the title page.
+  app.context.document.documentElement = {lang: 'it'};
+  const appSrc = fs.readFileSync('app/static/app.js', 'utf8').replace(/\r\n/g, '\n');
+  vm.runInContext(appSrc.match(/function releaseDateLabel\(iso\) \{[\s\S]*?\n\}\n/)[0], app.context);
   vm.runInContext(fs.readFileSync('app/static/page-title.js', 'utf8'), app.context);
   app.run('_tp = {comingSoon: true}; _tpRenderCta(); tpPrimary();');
   assert.match(app.element('th-cta').innerHTML, /non ancora disponibile/);
+  // With the premiere date known, the page says when instead of the generic line.
+  app.run('_tp = {comingSoon: true, releaseDate: "2027-03-14"}; _tpRenderCta();');
+  assert.match(app.element('th-cta').innerHTML, /uscita/);
+  assert.doesNotMatch(app.element('th-cta').innerHTML, /non ancora disponibile/);
   app.run('_tpApplyMeta({coming_soon: false, upcoming_seasons: [{number: 2}]});');
   assert.equal(app.run('_tp.comingSoon'), false);
 });

@@ -61,6 +61,7 @@ async function loadTitlePage(route) {
     age: seed?.age || null,
     seasonsCount: seed?.seasons_count || 0,
     comingSoon: !!seed?.coming_soon,
+    releaseDate: seed?.release_date || null,
     // The site's own season numbers, from the metadata. A count is not enough:
     // Bake Off Italia has 1-4 and 10-14, nine seasons (#40).
     seasonNumbers: [],
@@ -258,6 +259,7 @@ function _tpApplyMeta(meta) {
   if (!meta) return;
   _tp.meta = meta;
   if (typeof meta.coming_soon === 'boolean') _tp.comingSoon = meta.coming_soon;
+  if (meta.release_date) _tp.releaseDate = meta.release_date;
   // The page's own name is authoritative, so a language change can bring the Italian back.
   _tp.name = meta.name || _tp.name || '';
   _tp.plot = meta.plot || _tp.plot;
@@ -546,7 +548,9 @@ function _tpRenderCta() {
     return;
   }
   if (_tp.comingSoon) {
-    document.getElementById('th-cta').innerHTML = `<span class="badge bg-orange-lt">${t('title.unavailable')}</span>`;
+    const date = releaseDateLabel(_tp.releaseDate);
+    const line = date ? t('title.upcomingOn', {date}) : t('title.unavailable');
+    document.getElementById('th-cta').innerHTML = `<span class="badge bg-orange-lt">${escapeHtml(line)}</span>`;
     return;
   }
   const wants = !can('DOWNLOAD');
