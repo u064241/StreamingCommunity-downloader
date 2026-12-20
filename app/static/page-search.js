@@ -487,6 +487,11 @@ function _cardPreviewMarkup(card) {
     _cardButtonHtml({action: card.getAttribute('data-action') || 'search:open', idx: String(idx)},
       'cp-btn', 'ti-chevron-down', t('ui.search.openCard'), off);
   const line = [kindBadge(item).label, facts.year, facts.seasons].filter(Boolean).map(escapeHtml);
+  // A title not out yet: the release date, as on the card's badge.
+  const upcomingDate = item.coming_soon ? releaseDateLabel(item.release_date) : null;
+  const upcoming = item.coming_soon
+    ? (upcomingDate ? t('title.upcomingOn', {date: upcomingDate}) : t('catalog.upcoming'))
+    : '';
   // The panel repeats the title, then the facts; the "Aggiunto di recente"
   // strip stays on the artwork.
   const label = card.querySelector?.('.poster-label');
@@ -497,6 +502,7 @@ function _cardPreviewMarkup(card) {
       `<div class="cp-title" title="${escapeHtml(item.name || '')}">${escapeHtml(item.name || '')}</div>` +
       `<div class="cp-actions">${buttons}</div>` +
       '<div class="cp-facts">' +
+        (upcoming ? `<span class="cp-upcoming">${escapeHtml(upcoming)}</span>` : '') +
         (facts.score ? `<span class="cp-score">Valutazione ${escapeHtml(facts.score)}</span>` : '') +
         line.map(text => `<span>${text}</span>`).join('') +
         (facts.age ? `<span class="cp-age">${escapeHtml(facts.age)}</span>` : '') +

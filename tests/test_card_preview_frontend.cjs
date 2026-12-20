@@ -52,12 +52,13 @@ function create({hover = true} = {}) {
     document: {
       getElementById: () => null, querySelector: () => null,
       createElement: () => { calls.createElement++; return fakeElement(); },
+      documentElement: {lang: 'it'},
     },
     fetch: () => { calls.fetch++; return Promise.resolve({}); },
     api: {get: () => { calls.api++; return Promise.resolve({}); },
           post: () => { calls.api++; return Promise.resolve({}); }},
     currentSource: 'streamingcommunity', currentDomain: 'example.test',
-    registerActions() {}, t: key => key, escapeHtml, itemYear: () => null,
+    registerActions() {}, t: (key, vars) => (vars && vars.date ? `${key} ${vars.date}` : key), escapeHtml, itemYear: () => null,
     imageUrl: name => `/api/image/${name}?g=0`,
     setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {},
   });
@@ -66,6 +67,8 @@ function create({hover = true} = {}) {
     run(fs.readFileSync(`app/static/${file}`, 'utf8'));
   }
   run('loadRequestStatuses = () => {}; applyClientFilter = () => {}');
+  // The coming-soon date line uses the same helper as the card badge (app.js).
+  run(fs.readFileSync('app/static/app.js', 'utf8').match(/function releaseDateLabel\(iso\) \{[\s\S]*?\r?\n\}\r?\n/)[0]);
   const flush = () => { while (timers.length) timers.shift()(); };
   return {run, context, calls, timers, flush};
 }
@@ -271,4 +274,25 @@ test('a scroll under a resting mouse keeps the preview shut until it moves', () 
   app.run('_onCardPreviewOver(ev)');
   app.flush();
   assert.equal(app.run('_cardPreviewEl'), null, 'opened on a gliding rail');
+});
+
+test('(e) a coming-soon preview shows the release date, as the card badge does', () => {
+  const app = create();
+  const upcoming = {...movie, id: 11, coming_soon: true, release_date: '2027-03-14'};
+  const unknown = {...series, id: 12, coming_soon: true, release_date: null};
+  app.context.list = [upcoming, unknown];
+  app.run('_searchResults = list');
+  const film = fakeCard(0);
+  app.context.ev = film.event;
+  app.run('_onCardPreviewOver(ev)');
+  app.flush();
+  const html = app.run('_cardPreviewEl.innerHTML');
+  assert.match(html, /<span class="cp-upcoming">title.upcomingOn 14 mar 2027<\/span>/);
+  const other = fakeCard(1);
+  app.context.ev = other.event;
+  app.run('_onCardPreviewOver(ev)');
+  app.flush();
+  const html2 = app.run('_cardPreviewEl.innerHTML');
+  assert.match(html2, /<span class="cp-upcoming">catalog\.upcoming<\/span>/, 'no date: plain label');
+  assert.doesNotMatch(html2, /uscita il/);
 });
