@@ -476,8 +476,9 @@
     }
     .card-preview .cp-score { color: var(--green, #46d369); font-weight: 700; }
     .badge.upcoming-date, .card-preview .upcoming-date {
-      background: var(--orange); color: #fff; font-weight: 700; font-size: 12px;
-      line-height: 1.4; padding: 2px 8px; border-radius: 4px;
+      background: var(--orange); color: #fff; line-height: 1.4;
+      font-weight: 700 !important; font-size: 12px !important;
+      padding: 2px 8px !important; border-radius: 4px !important;
     }
     .card-preview .cp-age {
       padding: 0 5px;
