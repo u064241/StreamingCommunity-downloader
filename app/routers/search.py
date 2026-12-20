@@ -35,7 +35,7 @@ UPCOMING_DATE_LOOKUPS = 6
 def _fill_upcoming_series_dates(rows: list[dict]) -> None:
     version = source_budget.version(configured_domain()) or ""
     pending = [row for row in rows
-               if row.get("coming_soon") and row.get("type") == "tv"
+               if (row.get("coming_soon") or row.get("upcoming_seasons")) and row.get("type") == "tv"
                and not row.get("release_date") and row.get("slug")][:UPCOMING_DATE_LOOKUPS]
     for row in pending:
         meta = metadata.title_metadata(

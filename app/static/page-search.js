@@ -328,8 +328,7 @@ function renderResultCards(items, container, baseIndex,
           <div class="card-title-text" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
           <div class="card-badges">
             <span class="badge ${kind.cls}">${searchLabel(KIND_BADGES[String(item.media_type || item.type || '').toLowerCase()]?.label, kind.label)}</span>
-            ${item.coming_soon ? `<span class="badge upcoming-date">${releaseDateLabel(item.release_date) ? escapeHtml(t('title.upcomingOn', {date: releaseDateLabel(item.release_date)})) : searchLabel('catalog.upcoming')}</span>` : ''}
-            ${!item.coming_soon && item.upcoming_seasons?.length ? `<span class="badge bg-orange-lt">${searchLabel('catalog.upcomingSeason')}</span>` : ''}
+            ${upcomingBannerHtml(item)}
             ${score?`<span class="badge bg-yellow-lt">★ ${score}</span>`:''}
             ${year?`<span style="font-size:10px;color:var(--text-muted)">${year}</span>`:''}
           </div>
@@ -488,10 +487,7 @@ function _cardPreviewMarkup(card) {
       'cp-btn', 'ti-chevron-down', t('ui.search.openCard'), off);
   const line = [kindBadge(item).label, facts.year, facts.seasons].filter(Boolean).map(escapeHtml);
   // A title not out yet: the release date, as on the card's badge.
-  const upcomingDate = item.coming_soon ? releaseDateLabel(item.release_date) : null;
-  const upcoming = item.coming_soon
-    ? (upcomingDate ? t('title.upcomingOn', {date: upcomingDate}) : t('catalog.upcoming'))
-    : '';
+  const upcoming = upcomingBannerHtml(item, 'cp-upcoming');
   // The panel repeats the title, then the facts; the "Aggiunto di recente"
   // strip stays on the artwork.
   const label = card.querySelector?.('.poster-label');
@@ -502,7 +498,7 @@ function _cardPreviewMarkup(card) {
       `<div class="cp-title" title="${escapeHtml(item.name || '')}">${escapeHtml(item.name || '')}</div>` +
       `<div class="cp-actions">${buttons}</div>` +
       '<div class="cp-facts">' +
-        (upcoming ? `<span class="cp-upcoming upcoming-date">${escapeHtml(upcoming)}</span>` : '') +
+        upcoming +
         (facts.score ? `<span class="cp-score">Valutazione ${escapeHtml(facts.score)}</span>` : '') +
         line.map(text => `<span>${text}</span>`).join('') +
         (facts.age ? `<span class="cp-age">${escapeHtml(facts.age)}</span>` : '') +
@@ -1632,6 +1628,17 @@ registerPageHash('search', {
 });
 
 // Update labels in place: card indices, paging, scroll positions and requests stay intact.
+// The orange date banner of a title not out yet: a film or series flagged
+// coming_soon, or a series with a season not out yet. Date when known.
+function upcomingBannerHtml(item, cls = 'badge') {
+  const seasonNotOut = item.type === 'tv' && item.upcoming_seasons?.length;
+  if (!item.coming_soon && !seasonNotOut) return '';
+  const date = releaseDateLabel(item.release_date);
+  const label = date ? escapeHtml(t('title.upcomingOn', {date}))
+    : searchLabel(item.coming_soon ? 'catalog.upcoming' : 'catalog.upcomingSeason');
+  return `<span class="${cls} upcoming-date">${label}</span>`;
+}
+
 function searchLabel(key, fallback = '') {
   return key ? `<span data-i18n="${key}">${escapeHtml(t(key))}</span>` : escapeHtml(fallback);
 }

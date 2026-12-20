@@ -182,16 +182,40 @@ def _year(props: dict) -> str | None:
     return date if len(date) == 4 and date.isdigit() else None
 
 
+def _day(value) -> str | None:
+    date = str(value or "")
+    if len(date) >= 10 and date[4:5] == "-" and date[7:8] == "-" and \
+            date[:4].isdigit() and date[5:7].isdigit() and date[8:10].isdigit():
+        return date[:10]
+    return None
+
+
 def _release_day(props: dict) -> str | None:
     """The full release date (YYYY-MM-DD) for a title that is not out yet.
 
     Shown in place of the generic "coming soon" line, so the page says when.
-    Only the premiere date: a series' last_air_date is its latest season's.
+    The title's own premiere first. A series that has nothing out yet has no
+    premiere field: the source gives the date on its first season ("Stagione 1
+    in arrivo il ..."), so that season's date is used, and only for a series
+    the source flags as upcoming. last_air_date is never used for a series.
     """
-    date = str(props.get("release_date") or "")
-    if len(date) >= 10 and date[4:5] == "-" and date[7:8] == "-" and \
-            date[:4].isdigit() and date[5:7].isdigit() and date[8:10].isdigit():
-        return date[:10]
+    day = _day(props.get("release_date"))
+    if day or props.get("type") == "movie":
+        return day
+    if not (props.get("coming_soon") or props.get("upcoming_seasons")):
+        return None
+    # Only the season(s) not out yet: a later season's date must not name a
+    # series whose earlier seasons already aired.
+    upcoming = {u.get("number") for u in (props.get("upcoming_seasons") or [])
+                if isinstance(u, dict)}
+    seasons = [s for s in (props.get("seasons") or []) if isinstance(s, dict)]
+    if upcoming:
+        seasons = [s for s in seasons if s.get("number") in upcoming]
+    seasons.sort(key=lambda s: s.get("number") if isinstance(s.get("number"), int) else 1 << 30)
+    for season in seasons:
+        day = _day(season.get("release_date"))
+        if day:
+            return day
     return None
 
 

@@ -414,3 +414,22 @@ def test_no_release_day_when_the_date_is_missing_or_malformed():
     assert metadata._from_props({"type": "tv"})["release_date"] is None
     assert metadata._from_props({"type": "tv", "release_date": "2027"})["release_date"] is None
     assert metadata._from_props({"type": "tv", "release_date": "27/03/2027"})["release_date"] is None
+
+
+def test_upcoming_series_takes_the_date_of_its_season_not_out_yet():
+    from app.core import metadata
+    props = {"type": "tv", "coming_soon": True, "release_date": None,
+             "upcoming_seasons": [{"number": 1}],
+             "seasons": [{"number": 1, "release_date": "2026-12-25"},
+                         {"number": 2, "release_date": "2027-06-01"}]}
+    assert metadata._release_day(props) == "2026-12-25"
+
+
+def test_series_with_aired_seasons_and_a_later_one_gets_no_past_date():
+    from app.core import metadata
+    props = {"type": "tv", "coming_soon": False, "release_date": None,
+             "upcoming_seasons": [{"number": 3}],
+             "seasons": [{"number": 1, "release_date": "2020-01-01"},
+                         {"number": 3, "release_date": "2027-06-01"}]}
+    assert metadata._release_day(props) == "2027-06-01"
+    assert metadata._release_day({**props, "upcoming_seasons": []}) is None
