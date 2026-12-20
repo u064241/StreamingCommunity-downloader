@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from app.auth.deps import require
 from app.auth.permissions import Permission
 from app.config import configured_domain
+from app.core import metadata, source_budget
 from app.core import page as sc_page
 from app.core.film import get_film_languages
 from app.core.tv import get_tv_languages
@@ -23,6 +24,24 @@ router = APIRouter(
     tags=["search"],
     dependencies=[Depends(require(Permission.REQUEST, Permission.DOWNLOAD, mode="or"))],
 )
+
+
+# A coming-soon series' search row has no premiere date (its last_air_date is
+# the latest season's), so the card asks its title page, one lookup per row.
+# Cached by metadata, budgeted by source_budget; bounded per search.
+UPCOMING_DATE_LOOKUPS = 6
+
+
+def _fill_upcoming_series_dates(rows: list[dict]) -> None:
+    version = source_budget.version(configured_domain()) or ""
+    pending = [row for row in rows
+               if row.get("coming_soon") and row.get("type") == "tv"
+               and not row.get("release_date") and row.get("slug")][:UPCOMING_DATE_LOOKUPS]
+    for row in pending:
+        meta = metadata.title_metadata(
+            "tv", str(row["id"]), row["slug"], version, source="streamingcommunity")
+        if meta.get("release_date"):
+            row["release_date"] = meta["release_date"]
 
 
 def _domain() -> str:
@@ -56,9 +75,11 @@ async def search(
     if source != "all":
         results = await call_provider(
             registry.search, source, q, page=page, media_type=media_type, dubbed=dubbed)
+        rows = [result.to_legacy() for result in results]
         if source == "streamingcommunity":
+            await asyncio.to_thread(_fill_upcoming_series_dates, rows)
             _cache_headers(response, q, page, media_type, started)
-        return [result.to_legacy() for result in results]
+        return rows
 
     # A missing/broken source must not hide results from the other catalogues:
     # each one is asked on its own, and one that fails (RaiPlay answering
