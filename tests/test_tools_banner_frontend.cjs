@@ -105,11 +105,13 @@ test('Apri Impostazioni routes to Impostazioni > Download (Hardware section)', (
   ctx.routeFromHash();
   assert.deepEqual(opened, ['download']);
 
-  // The Download pane opens on the Hardware section, which holds the buttons.
+  // The Download pane: the Motori section holds the engine actions, Hardware follows.
   const tpl = fs.readFileSync('app/templates/pages/_settings.html', 'utf8');
   const pane = tpl.slice(tpl.indexOf('data-settings-pane="download"'));
-  assert.ok(pane.indexOf('settings.hardware.title') < pane.indexOf('cfg:checkYtdlp'));
-  assert.ok(pane.indexOf('cfg:checkYtdlp') < pane.indexOf('data-settings-pane=', 10));
+  assert.ok(pane.indexOf('engines.title') < pane.indexOf('cfg:checkYtdlp'));
+  assert.ok(pane.indexOf('cfg:checkYtdlp') < pane.indexOf('settings.hardware.title'));
+  assert.ok(pane.indexOf('settings.hardware.title') < pane.indexOf('data-settings-pane=', 10));
+  assert.equal(pane.includes('cfg:checkYtdlp', pane.indexOf('settings.hardware.title')), false);
 });
 
 function installHarness(status) {

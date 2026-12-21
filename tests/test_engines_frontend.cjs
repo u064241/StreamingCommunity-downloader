@@ -9,7 +9,7 @@ function slice(file, from, to) {
 }
 
 const appCode = slice('app/static/app.js', 'function engineDismissKey', 'function _enginesDismissed');
-const settingsCode = slice('app/static/page-settings.js', 'const ENGINE_ACTIONS', 'function renderEngines');
+const settingsCode = slice('app/static/page-settings.js', 'const ENGINE_LABELS', 'function renderEngines');
 
 // Values from the vm realm: compare as plain JSON, not by prototype.
 const plain = value => JSON.parse(JSON.stringify(value));

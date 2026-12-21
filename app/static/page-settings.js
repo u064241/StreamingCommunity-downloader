@@ -1832,10 +1832,9 @@ function _refreshToolsBanner() {
   if (typeof loadToolsPresence === 'function') loadToolsPresence();
 }
 
-// ── Motori: one row per engine ──────────────────────────────────────────────
-// A row's button presses the engine's existing control, so the confirmation
-// and the SHA-256 path are the ones already there. Nothing installs from here.
-const ENGINE_ACTIONS = {ytdlp: 'cfg:checkYtdlp', aria2: 'cfg:checkAria2', ffmpeg: 'cfg:updateFfmpeg'};
+// ── Motori: one status row per engine ───────────────────────────────────────
+// Rows only report state; the actions live in the Motori section and keep
+// their confirmation and SHA-256 path. Nothing installs from the rows.
 const ENGINE_LABELS = {ytdlp: 'yt-dlp', aria2: 'aria2c', ffmpeg: 'FFmpeg'};
 
 /** Pure: what a row says and whether its button applies. */
@@ -1865,6 +1864,8 @@ function engineRowText(row) {
   }
 }
 
+// Status only: the actions (Controlla / Aggiorna) are the buttons right below
+// this list in the same section, so the rows carry no button of their own.
 function renderEngines(list, snap) {
   list.replaceChildren();
   for (const key of ['ytdlp', 'aria2', 'ffmpeg']) {
@@ -1876,16 +1877,6 @@ function renderEngines(list, snap) {
     const text = document.createElement('span');
     _settingsText(text, engineRowText(row));
     line.append(name, text);
-    if (row.button) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn btn-sm btn-outline-secondary';
-      _settingsText(button, t(row.button === 'install' ? 'engines.action.install' : 'engines.action.update'));
-      button.addEventListener('click', () => {
-        document.querySelector(`[data-action="${ENGINE_ACTIONS[key]}"]`)?.click();
-      });
-      line.append(button);
-    }
     list.append(line);
   }
 }
