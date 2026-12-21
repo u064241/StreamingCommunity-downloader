@@ -127,6 +127,13 @@ async def lifespan(app: FastAPI):
     # one cannot delete it itself). Background thread, frozen builds only.
     from app import portable_updates
     portable_updates.start_staging_sweep()
+    # Copies of earlier versions in other folders and their stale uninstall
+    # keys: the setup removes them, the in-app update (EXE only) does not.
+    # Here, not in main.py beside register_portable: logging is configured by
+    # now, so every decision reaches server.log and the panel's log view.
+    # Background thread, frozen portable/installed builds only, never raises.
+    from app import old_copies
+    old_copies.start_cleanup()
     db.run_migrations()
     requests_service.register_job_listener()
     # Second listener, registered after the request one so a request's own row is
