@@ -475,10 +475,24 @@
       color: var(--text-sub);
     }
     .card-preview .cp-score { color: var(--green, #46d369); font-weight: 700; }
+    /* "In arrivo il ...": solid orange with dark text, as .bg-orange (white on
+       this orange is 2.7:1). One radius token everywhere it appears. In a grid
+       card it takes its own line under kind, score and year, and may wrap
+       rather than overflow the card. */
     .badge.upcoming-date, .card-preview .upcoming-date {
-      background: var(--orange); color: #fff; line-height: 1.4;
-      font-weight: 700 !important; font-size: 12px !important;
-      padding: 2px 8px !important; border-radius: 4px !important;
+      background: var(--orange); color: var(--bg-base); line-height: 1.4;
+      font-weight: 600 !important; font-size: 11px !important;
+      letter-spacing: 0;
+      padding: 2px 8px !important; border-radius: var(--radius-xs) !important;
+      white-space: normal; text-align: left; max-width: 100%;
+    }
+    .card-badges .upcoming-date { order: 1; }
+    /* Title hero: the banner sits in the row of 38px controls, so it takes
+       their height and radius instead of floating as a small tag. */
+    .th-cta .upcoming-date {
+      display: inline-flex; align-items: center;
+      min-height: 38px; padding: 0 12px !important;
+      font-size: 13px !important; border-radius: var(--radius-sm) !important;
     }
     .card-preview .cp-age {
       padding: 0 5px;
@@ -492,7 +506,9 @@
       font-size: 12px;
       color: var(--text);
     }
-    .card-preview .cp-genres span + span::before { content: " \2022 "; color: var(--text-muted); }
+    /* "\2022 " would swallow its trailing space as the escape's terminator:
+       the gap comes from a margin instead. */
+    .card-preview .cp-genres span + span::before { content: "\2022"; margin: 0 6px; color: var(--text-muted); }
 
     /* ═══════════════════════════════════════════════════════
        RESULT CARDS
@@ -671,6 +687,9 @@
       padding: 10px 11px 12px;
       flex: 1;
     }
+    /* Grid cards fill their column, so a row whose cards carry a date banner
+       ends on one line instead of a ragged edge. */
+    .row > [class*="col-"] > .result-card { height: 100%; }
 
     .card-meta .card-title-text {
       font-size: 12.5px;
