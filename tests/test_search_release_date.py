@@ -42,3 +42,15 @@ def test_real_old_film_year_is_kept():
     item = page.normalize_title({"id": 6, "name": "Film", "type": "movie",
                                  "release_date": "1970-03-12"})
     assert item["release_date"] == "1970-03-12"
+
+
+def test_epoch_placeholder_row_is_flagged_for_the_year_fill():
+    # I Pinguini di Madagascar: only 1970-01-01 sent, so the row is flagged.
+    item = page.normalize_title({"id": 7, "name": "I Pinguini di Madagascar", "type": "tv",
+                                 "last_air_date": "1970-01-01", "seasons_count": 3})
+    assert item["date_placeholder"] is True
+    real = page.normalize_title({"id": 8, "name": "Serie", "type": "tv",
+                                 "last_air_date": "2015-06-01"})
+    assert real["date_placeholder"] is False
+    none = page.normalize_title({"id": 9, "name": "Serie", "type": "tv"})
+    assert none["date_placeholder"] is False

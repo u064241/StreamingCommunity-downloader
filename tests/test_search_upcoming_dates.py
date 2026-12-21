@@ -73,3 +73,50 @@ def test_quiet_fill_for_rails_browse_and_archive_never_raises(monkeypatch):
     rows = [_row()]
     search_router.fill_upcoming_quietly(rows)
     assert rows[0]["release_date"] is None
+
+
+def _setup(monkeypatch, fake):
+    monkeypatch.setattr(search_router.metadata, "title_metadata", fake)
+    monkeypatch.setattr(search_router, "configured_domain", lambda: "d.test")
+    monkeypatch.setattr(search_router.source_budget, "version", lambda host: None)
+
+
+def test_placeholder_date_row_gets_the_premiere_year_from_its_title(monkeypatch):
+    # I Pinguini di Madagascar: the source row has only 1970-01-01; the title
+    # page's premiere gives 2008. Rows with a real date are never looked up.
+    calls = []
+
+    def fake(media_type, title_id, slug, version, *, source):
+        calls.append((media_type, title_id))
+        return {"year": "2008", "release_date": None}
+
+    _setup(monkeypatch, fake)
+    penguins = {"id": 5, "slug": "i-pinguini", "type": "tv", "release_date": None,
+                "last_air_date": None, "date_placeholder": True}
+    dup = dict(penguins)
+    dated = {"id": 6, "slug": "x", "type": "tv", "last_air_date": "2015-01-01",
+             "date_placeholder": False}
+    rows = [penguins, dup, dated]
+    search_router.fill_upcoming_quietly(rows)
+    assert penguins["year"] == "2008" and dup["year"] == "2008"
+    assert "year" not in dated
+    assert calls == [("tv", "5")]
+
+
+def test_placeholder_year_falls_back_to_the_release_day_and_rejects_epoch(monkeypatch):
+    _setup(monkeypatch, lambda *a, **k: {"year": None, "release_date": "2008-11-29"})
+    row = {"id": 5, "slug": "s", "type": "tv", "date_placeholder": True}
+    search_router.fill_placeholder_years([row])
+    assert row["year"] == "2008"
+    _setup(monkeypatch, lambda *a, **k: {"year": None, "release_date": None})
+    row = {"id": 5, "slug": "s", "type": "tv", "date_placeholder": True}
+    search_router.fill_placeholder_years([row])
+    assert "year" not in row
+
+
+def test_placeholder_year_lookups_are_bounded(monkeypatch):
+    calls = []
+    _setup(monkeypatch, lambda *a, **k: calls.append(a) or {})
+    rows = [{"id": i, "slug": "s", "type": "tv", "date_placeholder": True} for i in range(20)]
+    search_router.fill_placeholder_years(rows)
+    assert len(calls) == search_router.PLACEHOLDER_YEAR_LOOKUPS

@@ -253,6 +253,13 @@ def _genre_names(value) -> list[str]:
     return names
 
 
+def _only_placeholder_dates(t: dict) -> bool:
+    """True when the row carries dates and every one is the epoch placeholder."""
+    sent = [t.get(k) for k in ("release_date", "last_air_date")
+            if str(t.get(k) or "").strip()]
+    return bool(sent) and all(sane_date(v) is None for v in sent)
+
+
 def normalize_title(t: dict) -> dict | None:
     """One raw title into the shape the panel renders, or None if unusable.
 
@@ -283,6 +290,10 @@ def normalize_title(t: dict) -> dict | None:
         "release_date": sane_date(t.get("release_date"))
             or (sane_date(t.get("last_air_date")) if t.get("type") == "movie" else None),
         "last_air_date": sane_date(t.get("last_air_date")),
+        # The source sent only the epoch placeholder (1970-01-01) as a date:
+        # the card has no year until routers.search.fill_placeholder_years
+        # reads the premiere off the title page.
+        "date_placeholder": _only_placeholder_dates(t),
         "age": t.get("age"),
         "seasons_count": t.get("seasons_count", 0),
         "poster": _poster(t.get("images", [])),

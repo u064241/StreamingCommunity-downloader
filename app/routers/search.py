@@ -54,6 +54,33 @@ def _fill_upcoming_series_dates(rows: list[dict]) -> None:
             row["coming_soon"] = True
 
 
+# A row whose only date was the source's epoch placeholder (1970-01-01,
+# dropped by page.normalize_title, flagged date_placeholder) has no year on
+# its card, while the title page carries the premiere (metadata.year, e.g.
+# 2008 for "I Pinguini di Madagascar"). One lookup per title, through the
+# same metadata cache (a day) and source budget; bounded per page.
+PLACEHOLDER_YEAR_LOOKUPS = 6
+
+
+def fill_placeholder_years(rows: list[dict]) -> None:
+    version = source_budget.version(configured_domain()) or ""
+    pending: dict[tuple, list[dict]] = {}
+    for row in rows:
+        if not row.get("date_placeholder") or row.get("year") or not row.get("slug") \
+                or row.get("type") not in ("tv", "movie") or row.get("id") is None:
+            continue
+        key = (row["type"], str(row["id"]))
+        if key in pending or len(pending) < PLACEHOLDER_YEAR_LOOKUPS:
+            pending.setdefault(key, []).append(row)
+    for (media_type, title_id), same in pending.items():
+        meta = metadata.title_metadata(
+            media_type, title_id, same[0]["slug"], version, source="streamingcommunity")
+        year = str(meta.get("year") or meta.get("release_date") or "")[:4]
+        if len(year) == 4 and year.isdigit() and int(year) >= 1900:
+            for row in same:
+                row["year"] = year
+
+
 def fill_upcoming_quietly(rows: list[dict]) -> None:
     """Same fill for the home rails, browse and archive pages: a failed date
     lookup must not fail the page, the card just has no date."""
@@ -61,6 +88,15 @@ def fill_upcoming_quietly(rows: list[dict]) -> None:
         _fill_upcoming_series_dates(rows)
     except Exception:
         logger.warning("Upcoming dates not filled", exc_info=True)
+    fill_years_quietly(rows)
+
+
+def fill_years_quietly(rows: list[dict]) -> None:
+    """fill_placeholder_years that never fails the page: no year, no error."""
+    try:
+        fill_placeholder_years(rows)
+    except Exception:
+        logger.warning("Placeholder years not filled", exc_info=True)
 
 
 def _domain() -> str:
@@ -97,6 +133,7 @@ async def search(
         rows = [result.to_legacy() for result in results]
         if source == "streamingcommunity":
             await asyncio.to_thread(_fill_upcoming_series_dates, rows)
+            await asyncio.to_thread(fill_years_quietly, rows)
             _cache_headers(response, q, page, media_type, started)
         return rows
 

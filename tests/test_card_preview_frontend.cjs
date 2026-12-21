@@ -307,3 +307,58 @@ test('(e) a coming-soon preview shows the release date, as the card badge does',
   app.flush();
   assert.doesNotMatch(app.run('_cardPreviewEl.innerHTML'), /cp-btn-play/);
 });
+
+test('(f) a series with a season not out has no Riproduci on card, rail or zoom (Harry Potter)', () => {
+  // As on the "In arrivo" rail: 1 season, upcoming_seasons set, not coming_soon.
+  const potter = {...series, id: 21, name: 'Harry Potter', coming_soon: false, seasons_count: 1,
+    upcoming_seasons: [{number: 1}], release_date: '2027-01-01', score: '3.2'};
+  const aired = {...series, id: 22, coming_soon: false, upcoming_seasons: []};
+  const app = create();
+  const cards = [];
+  app.context.rail = {appendChild: card => cards.push(card)};
+  app.context.list = [potter, aired];
+  app.run("_searchResults = list; renderResultCards(list, rail, 0)");
+  app.run("renderResultCards(list, rail, 0, 'shelf-item', {bare: true, portrait: true})");
+  // Grid card: banner present, no Riproduci. Bare rail card: no Riproduci.
+  assert.match(cards[0].innerHTML, /upcoming-date/);
+  assert.doesNotMatch(cards[0].innerHTML, /search:watch|card-watch/);
+  assert.doesNotMatch(cards[2].innerHTML, /search:watch|card-watch/);
+  // A series already out keeps its Riproduci.
+  assert.match(cards[1].innerHTML, /search:watch/);
+  assert.match(cards[3].innerHTML, /search:watch/);
+  // Zoom: banner shown, no Riproduci.
+  const hp = fakeCard(0);
+  app.context.ev = hp.event;
+  app.run('_onCardPreviewOver(ev)');
+  app.flush();
+  const html = app.run('_cardPreviewEl.innerHTML');
+  assert.match(html, /cp-upcoming upcoming-date/);
+  assert.doesNotMatch(html, /cp-btn-play|search:watch/);
+  // The rule is shared: every item with a banner has no watch action.
+  for (const item of [potter, {...movie, coming_soon: true}, {...series, coming_soon: true}]) {
+    app.context.it = item;
+    assert.notEqual(app.run("upcomingBannerHtml(it)"), '');
+    assert.equal(app.run("_cardWatchAttrs(it, 'streamingcommunity')"), null);
+  }
+});
+
+test('(g) a row whose only date was the 1970 placeholder shows the premiere year filled in', () => {
+  // I Pinguini di Madagascar: the server drops 1970 and fills year from the
+  // title page (search.fill_placeholder_years); card and zoom show 2008.
+  const penguins = {...series, id: 31, name: 'I Pinguini di Madagascar', release_date: null,
+    last_air_date: null, date_placeholder: true, year: '2008'};
+  const app = create();
+  const cards = [];
+  app.context.rail = {appendChild: card => cards.push(card)};
+  app.context.list = [penguins];
+  app.run("_searchResults = list; renderResultCards(list, rail, 0)");
+  app.run("renderResultCards(list, rail, 0, 'shelf-item', {bare: true})");
+  assert.match(cards[0].innerHTML, />2008</);
+  assert.match(cards[1].innerHTML, /2008/);
+  assert.doesNotMatch(cards[0].innerHTML + cards[1].innerHTML, /1970/);
+  const card = fakeCard(0);
+  app.context.ev = card.event;
+  app.run('_onCardPreviewOver(ev)');
+  app.flush();
+  assert.match(app.run('_cardPreviewEl.innerHTML'), /2008/);
+});
