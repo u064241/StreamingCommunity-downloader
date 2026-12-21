@@ -64,9 +64,14 @@ def test_hidden_tab_gets_the_longer_timeout(monkeypatch):
     assert portal.should_stop_idle()
 
 
-def test_no_close_before_first_heartbeat(monkeypatch):
-    monkeypatch.setattr(portal.time, "monotonic", lambda: 50_000.0)
-    assert not portal.should_stop_idle()
+def test_no_portal_ever_closes_after_the_cap(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(portal.time, "monotonic", lambda: clock[0])
+    portal.mark_started(1000.0)
+    clock[0] += portal.NO_PORTAL_CAP - 1
+    assert not portal.should_stop_idle()  # browser may still be opening
+    clock[0] += 1
+    assert portal.should_stop_idle()  # no tab ever opened: stop at the cap
 
 
 def test_no_close_during_startup_grace(monkeypatch):

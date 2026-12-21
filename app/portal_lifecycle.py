@@ -31,6 +31,8 @@ HEARTBEAT_INTERVAL = 10.0  # frontend: app/static/portal-lifecycle.js
 HEARTBEAT_TIMEOUT = 30.0
 HIDDEN_TIMEOUT = 180.0
 STARTUP_GRACE = 60.0
+# Without any portal tab ever opened, the app stops after this many seconds.
+NO_PORTAL_CAP = 300.0
 # Seconds with no open portal tab, after a close beacon, before the app stops.
 CLOSE_GRACE_SECONDS = 3.0
 
@@ -76,8 +78,12 @@ def should_stop_idle(timeout: float = HEARTBEAT_TIMEOUT, *,
     """Whether every portal tab is gone (downloads and updates not considered)."""
     now = time.monotonic() if now is None else now
     with _lock:
-        if not _last_heartbeat or now - _started < startup_grace:
+        if now - _started < startup_grace:
             return False
+        if not _last_heartbeat:
+            # No portal ever opened: stop after NO_PORTAL_CAP so the app does
+            # not stay in memory forever when the browser never shows up.
+            return now - _started >= NO_PORTAL_CAP
         for client_id, (seen, visible) in list(_clients.items()):
             if now - seen >= (timeout if visible else hidden_timeout):
                 del _clients[client_id]  # silent tab: closed or frozen
