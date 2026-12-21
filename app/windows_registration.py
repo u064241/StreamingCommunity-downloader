@@ -187,3 +187,13 @@ def register_portable():
             logger.info("Removed stale Windows uninstall entries: %s", ", ".join(removed))
     except OSError:
         logger.warning("Could not update the Windows uninstall entry", exc_info=True)
+    record_install(root, mode)
+
+
+def record_install(root: Path, mode: str) -> None:
+    """installs.json: the setup finds older copies in other folders from it."""
+    from app import installs
+    try:
+        installs.record(root, __version__, mode)
+    except OSError:
+        logger.warning("Could not update %s", installs.FILE_NAME, exc_info=True)

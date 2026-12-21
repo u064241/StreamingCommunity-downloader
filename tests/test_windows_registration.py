@@ -19,6 +19,8 @@ def no_real_registry(monkeypatch):
                         lambda *a: (_ for _ in ()).throw(AssertionError('real registry write')))
     monkeypatch.setattr(windows_registration, 'sync_uninstall_entries',
                         lambda root, version, **kw: writes.append((root, version)) or [])
+    # Nor the real %LOCALAPPDATA%\StreamingCommunityDownloader\installs.json.
+    monkeypatch.setattr(windows_registration, 'record_install', lambda root, mode: None)
     return writes
 
 

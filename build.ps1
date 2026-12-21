@@ -508,6 +508,7 @@ var
   RemoveTemporaryData: Boolean;
   RemoveSettings: Boolean;
   RemoveLocalDownloads: Boolean;
+  Candidates: TArrayOfString;
 
 function IsUpdateExtract: Boolean;
 begin
@@ -610,10 +611,313 @@ begin
   end;
 end;
 
+// ---- Copies of earlier versions in other folders -------------------------
+// Sources, merged: installs.json (written by the app at every start, see
+// app/installs.py: ASCII, one object per line), legacy per-folder keys, the
+// Start menu and desktop shortcuts, and the previous {AppId}_is1 folder.
+// Read before the files are installed (the setup rewrites the shortcuts),
+// acted upon after a successful install. A folder is removed only when every
+// check in OldCopyRefusal passes, and then only the program's own files; any
+// other file keeps the folder. Every decision is written to the setup log.
+
+function InstallsFile: String;
+begin
+  Result := ExpandConstant('{localappdata}\StreamingCommunityDownloader\installs.json');
+end;
+
+function NormFolder(Folder: String): String;
+begin
+  Result := Trim(Folder);
+  if (Length(Result) >= 2) and (Copy(Result, 1, 1) = '"') and (Copy(Result, Length(Result), 1) = '"') then
+    Result := Copy(Result, 2, Length(Result) - 2);
+  if Result <> '' then Result := RemoveBackslashUnlessRoot(ExpandFileName(Result));
+end;
+
+// True when Child is Parent or lies below it.
+function IsWithin(Child, Parent: String): Boolean;
+begin
+  Result := False;
+  if (Trim(Child) = '') or (Trim(Parent) = '') then Exit;
+  Child := Lowercase(AddBackslash(NormFolder(Child)));
+  Parent := Lowercase(AddBackslash(NormFolder(Parent)));
+  Result := Copy(Child, 1, Length(Parent)) = Parent;
+end;
+
+procedure AddCandidate(Folder: String);
+var
+  I: Integer;
+begin
+  Folder := NormFolder(Folder);
+  if Folder = '' then Exit;
+  for I := 0 to GetArrayLength(Candidates) - 1 do
+    if SameFolder(Candidates[I], Folder) then Exit;
+  I := GetArrayLength(Candidates);
+  SetArrayLength(Candidates, I + 1);
+  Candidates[I] := Folder;
+end;
+
+function HexValue(S: String): Integer;
+var
+  I, D: Integer;
+begin
+  Result := -1;
+  if Length(S) <> 4 then Exit;
+  Result := 0;
+  for I := 1 to 4 do begin
+    D := Pos(Lowercase(Copy(S, I, 1)), '0123456789abcdef') - 1;
+    if D < 0 then begin
+      Result := -1;
+      Exit;
+    end;
+    Result := Result * 16 + D;
+  end;
+end;
+
+// String value of "Key": "..." in one installs.json line; '' if absent or malformed.
+function JsonField(Line, Key: String): String;
+var
+  P, I, Code: Integer;
+  C, E: String;
+begin
+  Result := '';
+  P := Pos('"' + Key + '": "', Line);
+  if P = 0 then Exit;
+  I := P + Length(Key) + 5;
+  while I <= Length(Line) do begin
+    C := Copy(Line, I, 1);
+    if C = '"' then Exit;
+    if C = '\' then begin
+      E := Copy(Line, I + 1, 1);
+      if E = 'u' then begin
+        Code := HexValue(Copy(Line, I + 2, 4));
+        if Code < 0 then Break;
+        Result := Result + Chr(Code);
+        I := I + 6;
+        Continue;
+      end;
+      if (E <> '\') and (E <> '"') and (E <> '/') then Break;
+      Result := Result + E;
+      I := I + 2;
+      Continue;
+    end;
+    Result := Result + C;
+    I := I + 1;
+  end;
+  Result := '';
+end;
+
+function EntryLine(Line: String): String;
+begin
+  Result := Trim(Line);
+  if Copy(Result, Length(Result), 1) = ',' then Result := Trim(Copy(Result, 1, Length(Result) - 1));
+  if (Copy(Result, 1, 1) <> '{') or (Copy(Result, Length(Result), 1) <> '}') or
+     (JsonField(Result, 'path') = '') then Result := '';
+end;
+
+// Remove the entry of Folder from installs.json. A file in another layout is
+// left alone; the app rewrites it at its next start anyway.
+procedure DropInstallEntry(Folder: String);
+var
+  Lines, Kept, Output: TArrayOfString;
+  I, Count, Found: Integer;
+  Entry: String;
+begin
+  if not LoadStringsFromFile(InstallsFile, Lines) then Exit;
+  Count := 0;
+  Found := 0;
+  for I := 0 to GetArrayLength(Lines) - 1 do begin
+    Entry := EntryLine(Lines[I]);
+    if Entry = '' then Continue;
+    if SameFolder(NormFolder(JsonField(Entry, 'path')), Folder) then begin
+      Found := Found + 1;
+      Continue;
+    end;
+    SetArrayLength(Kept, Count + 1);
+    Kept[Count] := Entry;
+    Count := Count + 1;
+  end;
+  if Found = 0 then Exit;
+  if Count = 0 then begin
+    DeleteFile(InstallsFile);
+    Log('installs.json: last entry removed (' + Folder + ')');
+    Exit;
+  end;
+  SetArrayLength(Output, Count + 5);
+  Output[0] := '{';
+  Output[1] := '  "schema": 1,';
+  Output[2] := '  "installs": [';
+  for I := 0 to Count - 1 do
+    if I < Count - 1 then Output[I + 3] := '    ' + Kept[I] + ','
+    else Output[I + 3] := '    ' + Kept[I];
+  Output[Count + 3] := '  ]';
+  Output[Count + 4] := '}';
+  if SaveStringsToFile(InstallsFile, Output, False) then
+    Log('installs.json: entry removed (' + Folder + ')')
+  else
+    Log('installs.json: could not rewrite the file');
+end;
+
+procedure CollectCandidates;
+var
+  Lines, Names: TArrayOfString;
+  I: Integer;
+  Location: String;
+begin
+  SetArrayLength(Candidates, 0);
+  if LoadStringsFromFile(InstallsFile, Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      if EntryLine(Lines[I]) <> '' then AddCandidate(JsonField(EntryLine(Lines[I]), 'path'));
+  if RegGetSubkeyNames(HKEY_CURRENT_USER, UninstallRoot, Names) then
+    for I := 0 to GetArrayLength(Names) - 1 do
+      if CompareText(Copy(Names[I], 1, Length(LegacyPrefix)), LegacyPrefix) = 0 then begin
+        Location := '';
+        if RegQueryStringValue(HKEY_CURRENT_USER, UninstallRoot + '\' + Names[I], 'InstallLocation', Location) then
+          AddCandidate(Location);
+      end;
+  AddCandidate(ExtractFileDir(ShortcutTarget(ExpandConstant('{userprograms}\StreamingCommunity Downloader\StreamingCommunity Downloader.lnk'))));
+  AddCandidate(ExtractFileDir(ShortcutTarget(ExpandConstant('{userprograms}\StreamingCommunity Downloader (portable)\StreamingCommunity Downloader.lnk'))));
+  AddCandidate(ExtractFileDir(ShortcutTarget(ExpandConstant('{autodesktop}\StreamingCommunity Downloader.lnk'))));
+  AddCandidate(WizardForm.PrevAppDir);
+  for I := 0 to GetArrayLength(Candidates) - 1 do
+    Log('Old copy candidate: ' + Candidates[I]);
+end;
+
+function IsReparsePoint(Folder: String): Boolean;
+var
+  Rec: TFindRec;
+begin
+  Result := False;
+  if FindFirst(RemoveBackslashUnlessRoot(Folder), Rec) then begin
+    Result := (Rec.Attributes and 1024) <> 0;  // FILE_ATTRIBUTE_REPARSE_POINT
+    FindClose(Rec);
+  end;
+end;
+
+// '' when Folder may be removed, otherwise the reason to keep it.
+function OldCopyRefusal(Folder, App: String): String;
+var
+  Guarded: TArrayOfString;
+  I: Integer;
+  Profile, Marker: String;
+  Content: AnsiString;
+begin
+  Result := '';
+  if not DirExists(Folder) then begin Result := 'folder not found'; Exit; end;
+  if IsWithin(Folder, App) or IsWithin(App, Folder) then begin
+    Result := 'it is, contains or lies inside the install folder'; Exit; end;
+  if Copy(Folder, 1, 2) = '\\' then begin Result := 'network path'; Exit; end;
+  if Length(Folder) <= 3 then begin Result := 'drive root'; Exit; end;
+  if IsWithin(Folder, ExpandConstant('{localappdata}\StreamingCommunityDownloader')) or
+     IsWithin(ExpandConstant('{localappdata}\StreamingCommunityDownloader'), Folder) then begin
+    Result := 'settings and database folder'; Exit; end;
+  if IsWithin(Folder, GetEnv('SystemRoot')) then begin Result := 'inside Windows'; Exit; end;
+  Profile := GetEnv('USERPROFILE');
+  Guarded := [GetEnv('SystemRoot'), GetEnv('ProgramFiles'), GetEnv('ProgramFiles(x86)'),
+    GetEnv('ProgramW6432'), GetEnv('ProgramData'), GetEnv('PUBLIC'), Profile,
+    GetEnv('LOCALAPPDATA'), AddBackslash(GetEnv('LOCALAPPDATA')) + 'Programs', GetEnv('APPDATA'),
+    AddBackslash(Profile) + 'Desktop', AddBackslash(Profile) + 'Documents',
+    AddBackslash(Profile) + 'Downloads', AddBackslash(Profile) + 'Videos',
+    AddBackslash(Profile) + 'OneDrive'];
+  for I := 0 to GetArrayLength(Guarded) - 1 do
+    if IsWithin(Guarded[I], Folder) then begin
+      Result := 'system or user folder (' + Guarded[I] + ')'; Exit; end;
+  if IsReparsePoint(Folder) then begin Result := 'link or junction'; Exit; end;
+  if not HasApp(Folder) then begin Result := 'no $AppName.exe'; Exit; end;
+  Marker := AddBackslash(Folder) + 'sc-distribution.json';
+  if not LoadStringFromFile(Marker, Content) or
+     (Pos('u064241/StreamingCommunity-downloader', String(Content)) = 0) then begin
+    Result := 'no sc-distribution.json marker of this app'; Exit; end;
+  Guarded := ['data.json', 'panel.db', 'schedule.json', 'tmdb.json', 'videos'];
+  for I := 0 to GetArrayLength(Guarded) - 1 do
+    if FileExists(AddBackslash(Folder) + Guarded[I]) or DirExists(AddBackslash(Folder) + Guarded[I]) then begin
+      Result := 'user data present (' + Guarded[I] + ')'; Exit; end;
+end;
+
+procedure DeleteMatching(Folder, Pattern: String);
+var
+  Rec: TFindRec;
+begin
+  if FindFirst(AddBackslash(Folder) + Pattern, Rec) then begin
+    try
+      repeat
+        if (Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0 then
+          if not DeleteFile(AddBackslash(Folder) + Rec.Name) then
+            Log('Old copy: could not delete ' + AddBackslash(Folder) + Rec.Name);
+      until not FindNext(Rec);
+    finally
+      FindClose(Rec);
+    end;
+  end;
+end;
+
+// Shortcuts (Start menu groups, desktop) that point into a removed folder.
+procedure DeleteShortcutsInto(Folder, Group: String);
+var
+  Rec: TFindRec;
+begin
+  if FindFirst(AddBackslash(Group) + '*.lnk', Rec) then begin
+    try
+      repeat
+        if IsWithin(ExtractFileDir(ShortcutTarget(AddBackslash(Group) + Rec.Name)), Folder) then begin
+          DeleteFile(AddBackslash(Group) + Rec.Name);
+          Log('Old copy: shortcut removed ' + AddBackslash(Group) + Rec.Name);
+        end;
+      until not FindNext(Rec);
+    finally
+      FindClose(Rec);
+    end;
+  end;
+  RemoveDir(Group);  // only when now empty
+end;
+
+procedure RemoveOldCopy(Folder: String);
+var
+  Files, Dirs: TArrayOfString;
+  I: Integer;
+  Desktop: String;
+begin
+  Files := ['$AppName.exe', '$AppName-Updater.exe', 'sc-distribution.json',
+    '$AppName.previous-*.exe', '$AppName.failed*.exe', '.portable-update-*.exe',
+    'unins000.exe', 'unins000.dat', 'unins000.msg', 'Register-Portable.ps1', 'Register-Portable.cmd'];
+  Dirs := ['yt-dlp', 'aria2', 'ffmpeg', 'tmp', 'logs', '__pycache__'];
+  for I := 0 to GetArrayLength(Files) - 1 do DeleteMatching(Folder, Files[I]);
+  for I := 0 to GetArrayLength(Dirs) - 1 do
+    if DirExists(AddBackslash(Folder) + Dirs[I]) then DelTree(AddBackslash(Folder) + Dirs[I], True, True, True);
+  if HasApp(Folder) then begin
+    Log('Old copy kept (program file in use or not deletable): ' + Folder);
+    Exit;
+  end;
+  if RemoveDir(Folder) then Log('Old copy removed: ' + Folder)
+  else Log('Old copy: program files removed, folder kept (other files inside): ' + Folder);
+  DropInstallEntry(Folder);
+  DeleteShortcutsInto(Folder, ExpandConstant('{userprograms}\StreamingCommunity Downloader'));
+  DeleteShortcutsInto(Folder, ExpandConstant('{userprograms}\StreamingCommunity Downloader (portable)'));
+  Desktop := ExpandConstant('{autodesktop}\StreamingCommunity Downloader.lnk');
+  if IsWithin(ExtractFileDir(ShortcutTarget(Desktop)), Folder) and DeleteFile(Desktop) then
+    Log('Old copy: shortcut removed ' + Desktop);
+end;
+
+procedure RemoveOldCopies(App: String);
+var
+  I: Integer;
+  Reason: String;
+begin
+  for I := 0 to GetArrayLength(Candidates) - 1 do begin
+    if SameFolder(Candidates[I], App) then Continue;
+    Reason := OldCopyRefusal(Candidates[I], App);
+    if Reason <> '' then Log('Old copy kept (' + Reason + '): ' + Candidates[I])
+    else RemoveOldCopy(Candidates[I]);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and not IsUpdateExtract then
+  if IsUpdateExtract then Exit;
+  if CurStep = ssInstall then CollectCandidates;
+  if CurStep = ssPostInstall then begin
+    RemoveOldCopies(ExpandConstant('{app}'));
     RemoveLegacyEntries(ExpandConstant('{app}'));
+  end;
 end;
 
 function ShouldRemoveTemporaryData: Boolean;
@@ -652,6 +956,9 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  // Before [UninstallDelete], so an emptied data folder can still go.
+  if CurUninstallStep = usUninstall then
+    DropInstallEntry(RemoveBackslashUnlessRoot(ExpandConstant('{app}')));
   if CurUninstallStep = usPostUninstall then
     RemoveLegacyEntries(ExpandConstant('{app}'));
 end;

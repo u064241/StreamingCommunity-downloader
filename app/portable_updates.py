@@ -76,6 +76,8 @@ STAGING_PREFIX = "sc-portable-update-"
 # to a preparation (30 min TTL) or an extraction still in progress.
 STALE_AFTER = 60 * 60
 MODES = frozenset({"portable", "installed"})
+# The newest <exe>.previous-*.exe backup is kept this long after the update.
+BACKUP_KEEP = 7 * 24 * 60 * 60
 HELPER_TIMEOUT = 300
 ERROR_CANCELLED = 1223
 _lock = threading.Lock()
@@ -477,12 +479,50 @@ def sweep_stale_staging(root=None, now=None):
     return removed
 
 
+def prune_update_backups(exe, now=None):
+    """Keep at most one ``<exe>.previous-*.exe`` backup, for BACKUP_KEEP.
+
+    Each in-app update leaves a copy of the replaced EXE (~110 MB) beside the
+    app, written when the update ran (its mtime). Called once the new version
+    has started: only the newest backup is kept, and only while younger than
+    BACKUP_KEEP. Regular files only (no links); the running EXE is never a
+    candidate. Returns the removed paths.
+    """
+    exe = Path(exe)
+    now = time.time() if now is None else now
+    backups = []
+    for entry in os.scandir(exe.parent):
+        name = entry.name.lower()
+        if (not name.startswith(Path(EXE).stem.lower() + ".previous-") or not name.endswith(".exe")
+                or entry.is_symlink() or not entry.is_file(follow_symlinks=False)
+                or os.path.normcase(entry.path) == os.path.normcase(str(exe))):
+            continue
+        backups.append((entry.stat(follow_symlinks=False).st_mtime, Path(entry.path)))
+    backups.sort(reverse=True)
+    removed = []
+    for index, (mtime, path) in enumerate(backups):
+        if index == 0 and now - mtime < BACKUP_KEEP:
+            continue
+        try:
+            path.unlink()
+            removed.append(path)
+        except OSError:
+            logger.warning("Update backup not removed: %s", path, exc_info=True)
+    if removed:
+        logger.info("Removed update backups: %s", ", ".join(p.name for p in removed))
+    return removed
+
+
 def start_staging_sweep(delays=(0, 15, 45)):
     """Startup sweep, repeated briefly while the previous helper exits."""
     if distribution.mode() not in MODES:
         return None
 
     def run():
+        try:
+            prune_update_backups(Path(sys.executable))
+        except OSError:
+            logger.warning("Update backup clean-up failed", exc_info=True)
         for delay in delays:
             time.sleep(delay)
             try:

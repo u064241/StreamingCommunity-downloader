@@ -34,6 +34,7 @@ $recipeText = $recipeText.Replace('StreamingCommunityDownloader-Portable-', $leg
 $recipeText = $recipeText.Replace('{localappdata}\StreamingCommunityDownloader', $localData)
 $recipeText = $recipeText.Replace('{userprograms}\StreamingCommunity Downloader', (Join-Path $fixture 'programs'))
 $recipeText = $recipeText.Replace('{autoprograms}\StreamingCommunity Downloader', (Join-Path $fixture 'autoprograms'))
+$recipeText = $recipeText.Replace('{autodesktop}\StreamingCommunity Downloader', (Join-Path $fixture 'desktop\StreamingCommunity Downloader'))
 $recipeText = [regex]::Replace($recipeText, '(?s)\[Icons\].*?\[Run\]', "[Icons]`r`n[Run]")
 # DefaultDirName may stay: every run below passes /DIR or reuses the test entry.
 if (($recipeText -replace 'DefaultDirName=.*', '') -match '\{(localappdata|userprograms|autoprograms|userdesktop|autodesktop)\}') {
@@ -54,8 +55,57 @@ $location = Join-Path $fixture 'app'
 $other = Join-Path $fixture 'other'
 New-Item -ItemType Directory -Path $other | Out-Null
 [IO.File]::WriteAllText((Join-Path $other "$AppName.exe"), 'other real copy')
+$realMarker = '{"schema":1,"repository":"u064241/StreamingCommunity-downloader","mode":"portable"}'
+function New-OldCopy([string]$Folder, [string[]]$Extra = @()) {
+    New-Item -ItemType Directory -Path $Folder -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $Folder "$AppName.exe"), 'old copy')
+    [IO.File]::WriteAllText((Join-Path $Folder 'sc-distribution.json'), $realMarker)
+    foreach ($name in $Extra) { [IO.File]::WriteAllText((Join-Path $Folder $name), 'x') }
+    $Folder
+}
+# Same layout as app/installs.py: ASCII (json ensure_ascii), one object per line.
+function ConvertTo-JsonText([string]$Text) {
+    $out = [Text.StringBuilder]::new()
+    foreach ($c in $Text.ToCharArray()) {
+        if ($c -eq '\') { [void]$out.Append('\\') }
+        elseif ($c -eq '"') { [void]$out.Append('\"') }
+        elseif ([int]$c -gt 126) { [void]$out.Append(('\u{0:x4}' -f [int]$c)) }
+        else { [void]$out.Append($c) }
+    }
+    $out.ToString()
+}
+function Write-Installs([string[]]$Paths) {
+    $lines = @($Paths | ForEach-Object {
+        '    {"path": "' + (ConvertTo-JsonText $_) + '", "version": "2.8.10", "kind": "portable", "last_start": "2026-12-01T00:00:00Z"}' })
+    New-Item -ItemType Directory -Path $localData -Force | Out-Null
+    $text = "{`r`n  `"schema`": 1,`r`n  `"installs`": [`r`n" + ($lines -join ",`r`n") + "`r`n  ]`r`n}`r`n"
+    [IO.File]::WriteAllText((Join-Path $localData 'installs.json'), $text, [Text.Encoding]::ASCII)
+}
+function Get-InstallPaths {
+    $file = Join-Path $localData 'installs.json'
+    if (-not (Test-Path -LiteralPath $file)) { return @() }
+    @((Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).installs | ForEach-Object { $_.path })
+}
+function New-Shortcut([string]$Path, [string]$Target) {
+    New-Item -ItemType Directory -Path (Split-Path $Path) -Force | Out-Null
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($Path)
+    $link.TargetPath = $Target
+    $link.Save()
+}
+# Old copies of earlier versions, found from installs.json, a legacy key and
+# the Start menu/desktop shortcuts.
+$oldJson = New-OldCopy (Join-Path $fixture "old-citt$([char]0xE0)") @("$AppName.previous-0123456789abcdef.exe", 'Register-Portable.ps1', "$AppName-Updater.exe")
+New-Item -ItemType Directory -Path (Join-Path $oldJson 'logs') | Out-Null
+[IO.File]::WriteAllText((Join-Path $oldJson 'logs\app.log'), 'log')
+$oldLegacy = New-OldCopy (Join-Path $fixture 'old-legacy')
+$oldShortcut = New-OldCopy (Join-Path $fixture 'old-shortcut')
+$oldData = New-OldCopy (Join-Path $fixture 'old-data') @('data.json')
+$oldExtra = New-OldCopy (Join-Path $fixture 'old-extra') @('notes.txt')
+$startLink = Join-Path $fixture 'programs\StreamingCommunity Downloader.lnk'
+$portableLink = Join-Path $fixture 'programs (portable)\StreamingCommunity Downloader.lnk'
+$desktopLink = Join-Path $fixture 'desktop\StreamingCommunity Downloader.lnk'
 $legacy = @{
-    same = $location; orphan = (Join-Path $fixture 'gone'); empty = ''; other = $other
+    same = $location; orphan = (Join-Path $fixture 'gone'); empty = ''; other = $other; oldlegacy = $oldLegacy
 }
 function Get-Entries {
     @(Get-ChildItem -LiteralPath $uninstallRoot | Where-Object {
@@ -75,6 +125,14 @@ try {
         New-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '2.8.1' -Force | Out-Null
         if ($legacy[$name]) { New-ItemProperty -LiteralPath $key -Name InstallLocation -Value $legacy[$name] -Force | Out-Null }
     }
+    New-Shortcut $startLink (Join-Path $oldShortcut "$AppName.exe")
+    New-Shortcut $portableLink (Join-Path $oldShortcut "$AppName.exe")
+    New-Shortcut $desktopLink (Join-Path $oldShortcut "$AppName.exe")
+    # Refused: user data, settings folder, drive root, profile root, a folder
+    # that contains the install folder, a copy without the marker.
+    $dataCopy = New-OldCopy $localData
+    $refused = @($oldData, $dataCopy, 'C:\', $env:USERPROFILE, $fixture, $other)
+    Write-Installs (@($oldJson, $oldExtra) + $refused)
 
     Invoke-Setup @('/DIR="' + $location + '"') 'install.log'
     $marker = Get-Content -LiteralPath (Join-Path $location 'sc-distribution.json') -Raw | ConvertFrom-Json
@@ -88,7 +146,43 @@ try {
     if (Compare-Object $names $expected) { throw "Legacy keys not cleaned: $($names -join ', ')" }
     Write-Output 'PASS: one Installed apps entry; legacy and orphan keys removed, other real copy kept'
 
+    $installLog = Get-Content -LiteralPath (Join-Path $fixture 'install.log') -Raw
+    foreach ($gone in @($oldJson, $oldLegacy, $oldShortcut)) {
+        if (Test-Path -LiteralPath $gone) { throw "Old copy not removed: $gone" }
+    }
+    foreach ($link in @($startLink, $portableLink, $desktopLink)) {
+        if (Test-Path -LiteralPath $link) { throw "Shortcut to a removed copy kept: $link" }
+    }
+    if ((Test-Path -LiteralPath (Join-Path $oldExtra "$AppName.exe")) -or
+        -not (Test-Path -LiteralPath (Join-Path $oldExtra 'notes.txt'))) { throw 'Old copy with a foreign file: wrong clean-up' }
+    foreach ($kept in $refused) {
+        if (-not (Test-Path -LiteralPath $kept)) { throw "Refused folder removed: $kept" }
+        if (-not $installLog.Contains('Old copy kept (')) { throw 'No refusal in the setup log' }
+        if (-not ($installLog -split "`r?`n" | Where-Object { $_.Contains('Old copy kept (') -and $_.TrimEnd('\').EndsWith(': ' + $kept.TrimEnd('\')) })) {
+            throw "No logged reason for: $kept"
+        }
+    }
+    foreach ($file in @((Join-Path $oldData "$AppName.exe"), (Join-Path $oldData 'data.json'), (Join-Path $dataCopy "$AppName.exe"))) {
+        if (-not (Test-Path -LiteralPath $file)) { throw "Refused copy was touched: $file" }
+    }
+    if (-not $installLog.Contains('Old copy kept (user data present (data.json)): ' + $oldData)) { throw 'Wrong reason for the copy with data' }
+    if (-not $installLog.Contains('Old copy kept (settings and database folder): ' + $dataCopy)) { throw 'Wrong reason for the settings folder' }
+    if (-not $installLog.Contains('Old copy kept (drive root): C:\')) { throw 'Wrong reason for the drive root' }
+    $paths = Get-InstallPaths
+    if ($paths -contains $oldJson -or $paths -contains $oldExtra -or -not ($paths -contains $oldData)) {
+        throw "installs.json not updated: $($paths -join ', ')"
+    }
+    Write-Output 'PASS: old copies (installs.json, legacy key, shortcuts) removed with their shortcuts; data, system and foreign folders kept with a logged reason'
+
+    # Reinstall over the same folder: program files replaced, data untouched.
+    [IO.File]::WriteAllText((Join-Path $location 'data.json'), '{"keep":"app"}')
+    [IO.File]::WriteAllText((Join-Path $localData 'data.json'), '{"keep":"local"}')
+    [IO.File]::WriteAllText((Join-Path $localData 'panel.db'), 'db-before-upgrade')
     Invoke-Setup @() 'upgrade.log'
+    if ((Get-Content -LiteralPath (Join-Path $location 'data.json') -Raw) -ne '{"keep":"app"}' -or
+        (Get-Content -LiteralPath (Join-Path $localData 'data.json') -Raw) -ne '{"keep":"local"}' -or
+        (Get-Content -LiteralPath (Join-Path $localData 'panel.db') -Raw) -ne 'db-before-upgrade') { throw 'Reinstall changed user data' }
+    Write-Output 'PASS: reinstall over the same folder keeps settings and database'
     if (@(Get-Entries | Where-Object PSChildName -eq "{$identity}_is1").Count -ne 1) { throw 'Upgrade duplicated the entry' }
     if (-not (Test-Path -LiteralPath (Join-Path $location "$AppName.exe"))) { throw 'Upgrade did not reuse the previous folder' }
     Write-Output 'PASS: upgrade reuses the previous folder and the same entry'
@@ -107,6 +201,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $localData 'panel.db'), 'db')
     New-Item -ItemType Directory -Path (Join-Path $localData 'yt-dlp') -Force | Out-Null
     [IO.File]::WriteAllText((Join-Path $location "$AppName.previous-0123456789abcdef.exe"), 'old')
+    Write-Installs @($location, $oldData)
     $process = Start-Process -FilePath (Join-Path $location 'unins000.exe') -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw 'Test uninstaller failed' }
     Start-Sleep -Seconds 2  # the uninstaller finishes from a temporary copy
@@ -117,7 +212,10 @@ try {
     if (Test-Path -LiteralPath (Join-Path $location "$AppName.exe")) { throw 'Program not removed' }
     if (Test-Path -LiteralPath (Join-Path $location "$AppName.previous-0123456789abcdef.exe")) { throw 'Update backup not removed' }
     if (Test-Path -LiteralPath (Join-Path $localData 'yt-dlp')) { throw 'Managed engines not removed' }
-    Write-Output 'PASS: uninstall removes program, entry, backups and engines; keeps settings and database'
+    $paths = Get-InstallPaths
+    if ($paths -contains $location -or -not ($paths -contains $oldData)) { throw "Uninstall did not update installs.json: $($paths -join ', ')" }
+    if (-not (Test-Path -LiteralPath (Join-Path $oldData "$AppName.exe"))) { throw 'Uninstall touched another copy' }
+    Write-Output 'PASS: uninstall removes program, entry, backups and engines; keeps settings and database; installs.json loses only its entry'
 } finally {
     foreach ($name in @("{$identity}_is1") + @($legacy.Keys | ForEach-Object { $legacyPrefix + $_ })) {
         $key = Join-Path $uninstallRoot $name
@@ -127,4 +225,6 @@ try {
     if (Test-Path -LiteralPath $uninstaller) {
         Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -WindowStyle Hidden -Wait | Out-Null
     }
+    Start-Sleep -Seconds 1
+    Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction SilentlyContinue
 }
