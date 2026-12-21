@@ -24,10 +24,10 @@ logger = logging.getLogger(__name__)
 
 EVENT_PREFIX = "Local\\StreamingCommunityDownloaderShutdown-"
 UPDATING_MUTEX = "Local\\StreamingCommunityDownloaderUpdating"
-# After Uvicorn was asked to stop: lifespan shutdown waits up to
-# SHUTDOWN_TIMEOUT (20 s) for downloads, so this leaves it room. A frozen
-# process that keeps a thread or loop resource alive past it is ended.
-FORCE_EXIT_AFTER = 35.0
+# After Uvicorn was asked to stop. Closing with no active work takes about 1 s
+# in the logs (the lifespan waits for downloads only when there are some; close
+# is refused then). A process still alive after this is ended.
+FORCE_EXIT_AFTER = 5.0
 
 _exit_lock = threading.Lock()
 _exit_requested = False
@@ -91,7 +91,25 @@ def request_exit(app, reason: str, *, force_after: float = FORCE_EXIT_AFTER,
     timer = threading.Timer(force_after, force)
     timer.daemon = True
     timer.start()
+    _log_at_interpreter_exit()
     return True
+
+
+def _log_at_interpreter_exit() -> None:
+    # Runs after non-daemon threads have been joined and before logging shuts
+    # down (atexit is LIFO and this is registered after logging's handler):
+    # the last line tells how long the process lived after the close request.
+    import atexit
+    import time
+    requested = time.monotonic()
+    if getattr(_log_at_interpreter_exit, "done", False):
+        return
+    _log_at_interpreter_exit.done = True
+
+    def last_line():
+        logger.info("Process exiting %.1f s after the close request", time.monotonic() - requested)
+
+    atexit.register(last_line)
 
 
 def start_shutdown_listener(app, folder: str | Path | None = None):
