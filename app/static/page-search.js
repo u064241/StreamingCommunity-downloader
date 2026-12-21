@@ -486,10 +486,6 @@ function _cardPreviewMarkup(card) {
   const buttons =
     _cardButtonHtml(_cardWatchAttrs(item, source), 'cp-btn cp-btn-play', 'ti-player-play-filled', t('ui.card.watch'), off) +
     _cardButtonHtml(_cardDownloadAttrs(item, idx, source), 'cp-btn', 'ti-download', t('title.download'), off) +
-    // No list or favourite exists in the panel: a placeholder, inert. A title
-    // with the "In arrivo" banner (film or series) has no "+" at all.
-    (isUpcomingItem(item) ? '' :
-      `<button type="button" class="cp-btn" disabled${off} title="${escapeHtml(t('ui.search.unavailable'))}" aria-label="${escapeHtml(t('ui.search.unavailable'))}"><i class="ti ti-plus"></i></button>`) +
     `<span class="cp-spacer"></span>` +
     _cardButtonHtml({action: card.getAttribute('data-action') || 'search:open', idx: String(idx)},
       'cp-btn', 'ti-chevron-down', t('ui.search.openCard'), off);

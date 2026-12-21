@@ -151,7 +151,7 @@ test('(b) the preview holds only payload fields and opens without any request', 
   assert.equal(panel.dataset.idx, '0');
   assert.match(html, /data-action="search:watch" data-title-id="7"/);
   assert.doesNotMatch(html, /search:download/, 'Scarica is for films only');
-  assert.match(html, /<button type="button" class="cp-btn" disabled/, 'inert placeholder');
+  assert.doesNotMatch(html, /ti-plus/, 'no inert "+" placeholder');
   // Inside the rail: never over the arrow gutters.
   const left = parseFloat(panel.style.left), width = parseFloat(panel.style.width);
   assert.ok(left >= 52 && left + width <= 948, `left ${left} width ${width}`);
@@ -373,14 +373,14 @@ test('(h) "In arrivo": no "+" in the zoom; the rail card carries title and banne
   app.context.rail = {appendChild: card => cards.push(card)};
   app.context.list = [upcomingFilm, upcomingSeries, aired];
   app.run("_searchResults = list; renderResultCards(list, rail, 0, 'shelf-item', {bare: true})");
-  // Zoom: the inert "+" is gone for every title with the banner, film or series.
-  for (const [idx, plus] of [[0, false], [1, false], [2, true]]) {
+  // Zoom: no inert "+" placeholder for any title (it had no function).
+  for (const idx of [0, 1, 2]) {
     const card = fakeCard(idx);
     app.context.ev = card.event;
     app.run('_onCardPreviewOver(ev)');
     app.flush();
     const html = app.run('_cardPreviewEl.innerHTML');
-    assert.equal(/ti-plus/.test(html), plus, `"+" for item ${idx}`);
+    assert.equal(/ti-plus/.test(html), false, `no "+" for item ${idx}`);
   }
   // Rail card: title on the artwork, the "In arrivo" banner only where due,
   // and the score as in a grid card; nothing under the card.
