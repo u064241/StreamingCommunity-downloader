@@ -255,8 +255,9 @@ function _cardButtonHtml(attrs, cls, icon, label, extra = '') {
 // options.ranked: the source's "Top 10 di oggi" shelf. Each card carries its
 // position as a large outlined number behind the artwork, as on the original.
 // options.portrait: a vertical 2:3 poster instead of the 16:9 backdrop (the
-// backdrop is kept for the hover preview). options.bare: no title or badges
-// under the card, as on the source's rows; the hover preview shows them.
+// backdrop is kept for the hover preview). options.bare: nothing under the
+// card, as on the source's rows; title, kind, year, score and the "In arrivo"
+// banner sit on the artwork instead (the same facts as a grid card).
 // options.label: an i18n key shown as a strip at the foot of the artwork.
 function renderResultCards(items, container, baseIndex,
                            wrapperClass = 'col-6 col-sm-4 col-md-3 col-lg-2',
@@ -324,7 +325,7 @@ function renderResultCards(items, container, baseIndex,
           <div class="poster-noimg" style="${posterUrl?'display:none':''}">&#127916;</div>
           <div class="poster-overlay"></div>
           ${label ? `<div class="poster-label">${searchLabel(label)}</div>` : ''}
-          ${bare ? `<div class="poster-title" title="${escapeHtml(item.name)}"><span class="poster-title-name">${escapeHtml(item.name)}</span><span class="poster-title-meta">${escapeHtml([kind.label, cardYear(item)].filter(Boolean).join(' · '))}</span></div>` : ''}
+          ${bare ? `<div class="poster-title" title="${escapeHtml(item.name)}"><span class="poster-title-name">${escapeHtml(item.name)}</span><span class="poster-title-meta">${escapeHtml([kind.label, year, score && `★ ${score}`].filter(Boolean).join(' · '))}</span>${upcomingBannerHtml(item, 'badge poster-title-upcoming')}</div>` : ''}
           ${ribbonHtml}
           <div class="poster-play"><i class="ti ti-player-play-filled" style="font-size:16px"></i></div>
           ${watchHtml}${downloadHtml}
@@ -485,8 +486,10 @@ function _cardPreviewMarkup(card) {
   const buttons =
     _cardButtonHtml(_cardWatchAttrs(item, source), 'cp-btn cp-btn-play', 'ti-player-play-filled', t('ui.card.watch'), off) +
     _cardButtonHtml(_cardDownloadAttrs(item, idx, source), 'cp-btn', 'ti-download', t('title.download'), off) +
-    // No list or favourite exists in the panel: a placeholder, inert.
-    `<button type="button" class="cp-btn" disabled${off} title="${escapeHtml(t('ui.search.unavailable'))}" aria-label="${escapeHtml(t('ui.search.unavailable'))}"><i class="ti ti-plus"></i></button>` +
+    // No list or favourite exists in the panel: a placeholder, inert. A title
+    // with the "In arrivo" banner (film or series) has no "+" at all.
+    (isUpcomingItem(item) ? '' :
+      `<button type="button" class="cp-btn" disabled${off} title="${escapeHtml(t('ui.search.unavailable'))}" aria-label="${escapeHtml(t('ui.search.unavailable'))}"><i class="ti ti-plus"></i></button>`) +
     `<span class="cp-spacer"></span>` +
     _cardButtonHtml({action: card.getAttribute('data-action') || 'search:open', idx: String(idx)},
       'cp-btn', 'ti-chevron-down', t('ui.search.openCard'), off);

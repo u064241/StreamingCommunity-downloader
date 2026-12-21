@@ -362,3 +362,34 @@ test('(g) a row whose only date was the 1970 placeholder shows the premiere year
   app.flush();
   assert.match(app.run('_cardPreviewEl.innerHTML'), /2008/);
 });
+
+test('(h) "In arrivo": no "+" in the zoom; the rail card carries title and banner', () => {
+  const upcomingFilm = {...movie, id: 41, name: 'Film Futuro', coming_soon: true, release_date: '2027-03-14'};
+  const upcomingSeries = {...series, id: 42, name: 'Serie Futura', coming_soon: false, seasons_count: 1,
+    upcoming_seasons: [{number: 2}], score: '7.4'};
+  const aired = {...series, id: 43, name: 'Serie Uscita', coming_soon: false, upcoming_seasons: [], score: '8.1'};
+  const app = create();
+  const cards = [];
+  app.context.rail = {appendChild: card => cards.push(card)};
+  app.context.list = [upcomingFilm, upcomingSeries, aired];
+  app.run("_searchResults = list; renderResultCards(list, rail, 0, 'shelf-item', {bare: true})");
+  // Zoom: the inert "+" is gone for every title with the banner, film or series.
+  for (const [idx, plus] of [[0, false], [1, false], [2, true]]) {
+    const card = fakeCard(idx);
+    app.context.ev = card.event;
+    app.run('_onCardPreviewOver(ev)');
+    app.flush();
+    const html = app.run('_cardPreviewEl.innerHTML');
+    assert.equal(/ti-plus/.test(html), plus, `"+" for item ${idx}`);
+  }
+  // Rail card: title on the artwork, the "In arrivo" banner only where due,
+  // and the score as in a grid card; nothing under the card.
+  assert.match(cards[0].innerHTML, /poster-title-name">Film Futuro</);
+  assert.match(cards[0].innerHTML, /badge poster-title-upcoming upcoming-date">title.upcomingOn 14 marzo 2027</);
+  assert.match(cards[1].innerHTML, /poster-title-upcoming upcoming-date/);
+  assert.match(cards[1].innerHTML, /★ 7\.4/);
+  assert.doesNotMatch(cards[2].innerHTML, /upcoming-date/);
+  assert.match(cards[2].innerHTML, /poster-title-name">Serie Uscita</);
+  for (const card of cards) assert.doesNotMatch(card.innerHTML, /card-meta/);
+  assert.match(css, /\.poster-title \.poster-title-upcoming \{[^}]*margin-top/);
+});

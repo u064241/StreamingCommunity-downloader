@@ -327,6 +327,8 @@
       overflow: hidden;
     }
     .poster-title-meta { display: block; font-size: 11px; font-weight: 500; opacity: .85; }
+    /* "In arrivo" on a rail card: its own line under kind and year, as in a grid card. */
+    .poster-title .poster-title-upcoming { display: inline-block; margin-top: 4px; }
     /* On the narrower "Aggiunti di recente" poster the label may take two
        short lines rather than lose its end to an ellipsis. */
     .shelf-latest .poster-label {
