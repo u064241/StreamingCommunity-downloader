@@ -408,3 +408,14 @@ def test_a_transaction_is_rolled_back_by_any_way_out(tmp_path):
     with db.tx() as conn:   # and the next one can begin
         conn.execute("INSERT INTO jf_setting(key, value) VALUES('k', 'v2')")
     assert db.query_one("SELECT value FROM jf_setting WHERE key = 'k'")["value"] == "v2"
+
+def test_retired_notification_tables_are_dropped(at_version):
+    """Channels and webhooks were removed: their tables, and the URLs they
+    hold, go with them."""
+    at_version(12)
+
+    db.run_migrations()
+
+    assert db.query_one(
+        "SELECT COUNT(*) AS n FROM sqlite_master "
+        "WHERE name IN ('jf_notification_channel', 'jf_download_hook')")["n"] == 0

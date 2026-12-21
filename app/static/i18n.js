@@ -91,7 +91,6 @@
 "settings.hardware.conversion": {it:"Conversione suggerita: {encoder}, {codec}, qualità bilanciata. Parallelismo iniziale consigliato: {count}.",en:"Suggested conversion: {encoder}, {codec}, balanced quality. Suggested initial concurrency: {count}."},
 "settings.parallelConversions": {it:"Conversioni GPU simultanee (CPU: 1)",en:"Concurrent GPU conversions (CPU: 1)"},
 "settings.hardware.downloads": {it:"Punto di partenza: {count} download simultanei, {workers} segmenti complessivi, {connections} connessioni alla sorgente, {requests} richieste/ora.",en:"Starting point: {count} concurrent downloads, {workers} segments overall, {connections} source connections, {requests} requests/hour."},
-"settings.hardware.applied": {it:"Impostazioni consigliate applicate: {count} download simultanei e {workers} segmenti in parallelo.",en:"Recommended settings applied: {count} concurrent downloads and {workers} parallel segments."},
 "settings.hardware.advice": {it:"Mantieni Originale per evitare la ricodifica. Per convertire, scegli manualmente l'encoder suggerito e usa il fallback CPU solo se risulta disponibile. Rete, sorgente e disco possono richiedere limiti inferiori; non sono stati misurati.",en:"Keep Original to avoid re-encoding. To convert, manually select the suggested encoder and enable CPU fallback only if available. Network, source and disk may require lower limits; they have not been measured."},
 "settings.hardware.partial": {it:"Analisi parziale: alcuni dati non sono disponibili.",en:"Partial analysis: some information is unavailable."},
 "settings.hardware.failed": {it:"Analisi hardware non riuscita. Riprova.",en:"Hardware analysis failed. Try again."},
@@ -122,8 +121,6 @@
 "downloads.removedCount": {it:", {count} eliminati dalla libreria",en:", {count} removed from library"},
 "downloads.notQueued": {it:"{count} download non sono stati rimessi in coda",en:"{count} downloads could not be queued again"},
 "requests.confirmCancel": {it:"Annullare {count} richieste?",en:"Cancel {count} requests?"},
-"updates.badgeHint": {it:"Disponibile la v{version}: apri le note di rilascio",en:"Version {version} available: open release notes"},
-"updates.confirmRestart": {it:"Aggiornare il pannello alla v{version}? Verrà riavviato: qualche istante senza interfaccia.",en:"Update the panel to v{version}? It will restart and be unavailable briefly."},
 "dynamic.hint0": {it:"Pausa",en:"Pause"},
 "dynamic.hint1": {it:"In pausa · riparte quando riprendi il gruppo",en:"Paused · resumes when you resume the group"},
 "dynamic.hint2": {it:"Elimina questa notifica",en:"Delete this notification"},
@@ -295,7 +292,6 @@
     "catalog.unavailable": {it: "Catalogo non disponibile", en: "Catalog unavailable"},
     "catalog.upcoming": {it: "In arrivo", en: "Coming soon"},
     "catalog.upcomingSeason": {it: "Nuova stagione in arrivo", en: "New season coming soon"},
-    "catalog.preview": {it: "Anteprima", en: "Preview"},
     "catalog.previous": {it: "Titoli precedenti", en: "Previous titles"},
     "catalog.next": {it: "Titoli successivi", en: "Next titles"},
     "catalog.trending": {it: "Di tendenza", en: "Trending"},
@@ -442,11 +438,6 @@
     "en": "Naming"
   },
   {
-    "key": "settings.access",
-    "it": "Accesso",
-    "en": "Access"
-  },
-  {
     "key": "settings.notifications",
     "it": "Notifiche",
     "en": "Notifications"
@@ -567,69 +558,9 @@
     "en": "Save folder"
   },
   {
-    "key": "settings.where.downloaded.files.are.stored.with.one.folder",
-    "it": "Dove finiscono i file scaricati, una cartella per tipo di contenuto.",
-    "en": "Where downloaded files are stored, with one folder for each content type."
-  },
-  {
-    "key": "settings.docker.requires.the.path.inside.the.container",
-    "it": "Su Docker serve il percorso interno al container",
-    "en": "Docker requires the path inside the container"
-  },
-  {
-    "key": "settings.for.example",
-    "it": "— per esempio",
-    "en": "— for example"
-  },
-  {
-    "key": "settings.belongs.in",
-    "it": ") va nel",
-    "en": ") belongs in"
-  },
-  {
-    "key": "settings.not.here.it.is.the.part.before.the",
-    "it": ", non qui: è la parte a sinistra dei due punti nel volume montato su",
-    "en": ", not here: it is the part before the colon in the volume mounted at"
-  },
-  {
-    "key": "settings.excluded.folders",
-    "it": "Cartelle escluse",
-    "en": "Excluded folders"
-  },
-  {
-    "key": "settings.comma.separated.names.ignored.when.browsing.libraries",
-    "it": "Nomi separati da virgola, ignorati sfogliando le librerie.",
-    "en": "Comma-separated names, ignored when browsing libraries."
-  },
-  {
-    "key": "settings.save.libraries.and.folders",
-    "it": "Salva librerie e cartelle",
-    "en": "Save libraries and folders"
-  },
-  {
     "key": "settings.all",
     "it": "Tutte",
     "en": "All"
-  },
-  {
-    "key": "settings.matched.by.year",
-    "it": "Riconosciute per anno",
-    "en": "Matched by year"
-  },
-  {
-    "key": "settings.corrected.or.removed.pairs.the.panel.no.longer",
-    "it": "Coppie corrette o rimosse. Il pannello non le ripropone; ripristinarne una la rende di nuovo riconoscibile in automatico.",
-    "en": "Corrected or removed pairs. The panel no longer suggests them; restoring a pair enables automatic recognition again."
-  },
-  {
-    "key": "settings.search.title.or.folder",
-    "it": "Cerca titolo o cartella",
-    "en": "Search title or folder"
-  },
-  {
-    "key": "settings.look.for.renamed.or.removed.folders",
-    "it": "Cerca le cartelle rinominate o rimosse",
-    "en": "Look for renamed or removed folders"
   },
   {
     "key": "settings.naming.templates",
@@ -872,69 +803,9 @@
     "en": "Save format"
   },
   {
-    "key": "settings.connected.to",
-    "it": "Collegato a",
-    "en": "Connected to"
-  },
-  {
-    "key": "settings.update.configuration",
-    "it": "Aggiorna configurazione",
-    "en": "Update configuration"
-  },
-  {
     "key": "settings.or",
     "it": "oppure",
     "en": "or"
-  },
-  {
-    "key": "settings.full.list.of.services.and.url.formats",
-    "it": "Elenco completo dei servizi e formato delle URL",
-    "en": "Full list of services and URL formats"
-  },
-  {
-    "key": "settings.the.panel.not.individual.users",
-    "it": "del pannello, non del singolo utente",
-    "en": "the panel, not individual users"
-  },
-  {
-    "key": "settings.they.receive.events.from",
-    "it": ": ricevono gli eventi di",
-    "en": ": they receive events from"
-  },
-  {
-    "key": "settings.everyone",
-    "it": "tutti",
-    "en": "everyone"
-  },
-  {
-    "key": "settings.including.requests.and.downloads.started.by.others.treat",
-    "it": ", comprese le richieste e i download avviati da altri. Pensali come un canale di amministrazione — un webhook su un canale Discord privato, non un gruppo condiviso con chi usa il pannello. Con «Tutti gli eventi» attivo su una libreria usata da più persone il volume può essere notevole: conviene scegliere solo gli eventi che ti interessano davvero.",
-    "en": ", including requests and downloads started by others. Treat them as administration channels, such as a webhook in a private Discord channel rather than a shared group. With “All events” enabled in a shared library, notification volume can be high: select only the events you need."
-  },
-  {
-    "key": "settings.name.e.g.discord.admin",
-    "it": "Nome (es. Discord admin)",
-    "en": "Name (e.g. Discord admin)"
-  },
-  {
-    "key": "settings.add",
-    "it": "Aggiungi",
-    "en": "Add"
-  },
-  {
-    "key": "settings.an.http.call.when.a.download.finishes.the",
-    "it": "Una chiamata HTTP quando un download finisce. Nel corpo si possono usare",
-    "en": "An HTTP call when a download finishes. The body supports"
-  },
-  {
-    "key": "settings.leaving.the.body.empty.sends.json.containing.all",
-    "it": ". Con il corpo vuoto viene inviato un JSON con tutti i campi.",
-    "en": ". Leaving the body empty sends JSON containing all fields."
-  },
-  {
-    "key": "settings.name.e.g.jellyfin",
-    "it": "Nome (es. Jellyfin)",
-    "en": "Name (e.g. Jellyfin)"
   },
   {
     "key": "settings.mcp.server",
@@ -1002,26 +873,6 @@
     "en": "Copy token"
   },
   {
-    "key": "settings.select.at.least.one.event.or.enable.all",
-    "it": "Seleziona almeno un evento, oppure attiva «Tutti gli eventi».",
-    "en": "Select at least one event, or enable “All events”."
-  },
-  {
-    "key": "settings.events.updated",
-    "it": "Eventi aggiornati.",
-    "en": "Events updated."
-  },
-  {
-    "key": "settings.failed.to.update.events",
-    "it": "Errore aggiornamento eventi.",
-    "en": "Failed to update events."
-  },
-  {
-    "key": "settings.enter.a.name.and.url",
-    "it": "Compila nome e URL.",
-    "en": "Enter a name and URL."
-  },
-  {
     "key": "settings.saving",
     "it": "Salvataggio...",
     "en": "Saving..."
@@ -1030,36 +881,6 @@
     "key": "settings.failed.to.save",
     "it": "Errore salvataggio.",
     "en": "Failed to save."
-  },
-  {
-    "key": "settings.update.failed",
-    "it": "Errore aggiornamento.",
-    "en": "Update failed."
-  },
-  {
-    "key": "settings.deletion.failed",
-    "it": "Errore eliminazione.",
-    "en": "Deletion failed."
-  },
-  {
-    "key": "settings.sending.failed.check.the.url",
-    "it": "Invio fallito: controlla la URL.",
-    "en": "Sending failed: check the URL."
-  },
-  {
-    "key": "settings.enter.the.url.and.administrator.username",
-    "it": "Compila URL e utente amministratore.",
-    "en": "Enter the URL and administrator username."
-  },
-  {
-    "key": "settings.connection.failed",
-    "it": "Collegamento fallito.",
-    "en": "Connection failed."
-  },
-  {
-    "key": "settings.connected.reloading",
-    "it": "Collegato. Ricaricamento...",
-    "en": "Connected. Reloading..."
   },
   {
     "key": "settings.network.error",
@@ -1107,34 +928,14 @@
     "en": "Defaults restored: press Save to apply them."
   },
   {
-    "key": "settings.completed",
-    "it": "Completato",
-    "en": "Completed"
-  },
-  {
     "key": "settings.failed",
     "it": "Fallito",
     "en": "Failed"
   },
   {
-    "key": "settings.cancelled",
-    "it": "Annullato",
-    "en": "Cancelled"
-  },
-  {
     "key": "settings.setting.saved",
     "it": "Impostazione salvata",
     "en": "Setting saved"
-  },
-  {
-    "key": "settings.name.and.url.are.required",
-    "it": "Nome e URL sono obbligatori.",
-    "en": "Name and URL are required."
-  },
-  {
-    "key": "settings.added",
-    "it": "Aggiunto.",
-    "en": "Added."
   },
   {
     "key": "settings.the.interval.must.be.between.1.and.1440",
@@ -1207,19 +1008,9 @@
     "en": "OK — version {version}"
   },
   {
-    "key": "settings.domain.saved",
-    "it": "Domain salvato",
-    "en": "Domain saved"
-  },
-  {
     "key": "settings.network.error.233",
     "it": "Errore di rete",
     "en": "Network error"
-  },
-  {
-    "key": "settings.libraries.saved",
-    "it": "Librerie salvate",
-    "en": "Libraries saved"
   },
   {
     "key": "settings.no.token.generate.one.to.allow.an.agent",
@@ -1396,7 +1187,6 @@
     'wizard.back': ['Indietro', 'Back'],
     'wizard.finish': ['Fine', 'Finish'],
     'wizard.reopen': ['Configurazione guidata', 'Setup guide'],
-    'wizard.reopen.hint': ['Riapre le domande iniziali su cartella, conversione, analisi, profilo e motori.', 'Reopens the first questions: folder, conversion, analysis, profile and engines.'],
     'wizard.welcome.title': ['Benvenuto', 'Welcome'],
     'wizard.welcome.text': ['Cinque domande brevi per preparare il portale. Ogni risposta ha già un valore consigliato: puoi lasciarlo così e cambiarlo in seguito da Impostazioni.', 'Five short questions to set up the portal. Every answer has a recommended value: keep it or change it later in Settings.'],
     'wizard.folder.title': ['Cartella dei download', 'Download folder'],
@@ -1501,27 +1291,6 @@
     'softether.wizard.profile': ['3. Scegli un server e premi “Crea profilo”. Poi premi “Connetti”.', '3. Choose a server and select “Create profile”. Then select “Connect”.'],
     'softether.wizard.connected': ['4. Connessione avviata. Verifica il nuovo IP pubblico.', '4. Connection started. Check the new public IP.'],
     'settings.encoder.status': ['{label} · {codec}: {status}', '{label} · {codec}: {status}'],
-    'settings.folderUnavailable': ['Cartella download non utilizzabile: {reason}', 'Download folder cannot be used: {reason}'],
-    'settings.windowsOnly': ['La scelta cartella nativa è disponibile solo su Windows.', 'The native folder picker is available only on Windows.'],
-    'settings.domainEmpty': ['Il dominio non può essere vuoto', 'Domain cannot be empty'],
-    'settings.genericError': ['Errore', 'Error'],
-    'settings.backend.validation': ['Valore non valido: {reason}', 'Invalid value: {reason}'],
-    'settings.backend.absolutePath': ['Indica un percorso assoluto per la cartella download.', 'Enter an absolute path for the download folder.'],
-    'settings.backend.unknownSlot': ['Sezione sconosciuta: {slot}', 'Unknown section: {slot}'],
-    'settings.backend.emptyTemplate': ['Il modello non può essere vuoto', 'The template cannot be empty'],
-    'settings.backend.pathTemplate': ['Il modello non può contenere / o \\: è un solo nome, non un percorso', 'The template cannot contain / or \\: it is a single name, not a path'],
-    'settings.backend.dotsTemplate': ['Il modello non può contenere ..', 'The template cannot contain ..'],
-    'settings.backend.dotEdges': ['Il modello non può iniziare o finire con un punto', 'The template cannot start or end with a dot'],
-    'settings.backend.brackets': ['Parentesi quadre non bilanciate', 'Unbalanced square brackets'],
-    'settings.backend.nestedGroups': ['I gruppi opzionali non possono essere annidati', 'Optional groups cannot be nested'],
-    'settings.backend.invalidTokens': ['Segnaposto non validi qui: {tokens}. Disponibili: {available}', 'Invalid placeholders here: {tokens}. Available: {available}'],
-    'settings.backend.emptyPreview': ['Con valori di esempio il modello produce un nome vuoto', 'The template produces an empty name with example values'],
-    'settings.backend.invalidFilename': ['Il modello contiene caratteri non ammessi in un nome di file', 'The template contains characters that are not allowed in a file name'],
-    'settings.backend.domainLevel': ['non è un dominio di secondo livello', 'not a second-level domain'],
-    'settings.backend.domainName': ['nome «{name}» non riconosciuto', 'unrecognized name “{name}”'],
-    'settings.backend.domainAddress': ['risolve a un indirizzo non pubblico', 'resolves to a non-public address'],
-    'settings.backend.domainUrl': ['Usa un URL HTTP o HTTPS', 'Use an HTTP or HTTPS URL'],
-    'settings.backend.validDomain': ['Inserisci un dominio valido o un URL HTTP(S)', 'Enter a valid domain or HTTP(S) URL'],
     // ── Interface strings formerly hardcoded in templates and page scripts ──
     'ui.apply': ['Applica', 'Apply'],
     'ui.move': ['Sposta', 'Move'],
@@ -1634,7 +1403,6 @@
     'ui.search.raiplayCatalogOnly': ['Solo catalogo: i contenuti RaiPlay non sono scaricabili dal pannello', 'Catalog only: RaiPlay content cannot be downloaded from the panel'],
     'ui.search.openItem': ['Apri {name}', 'Open {name}'],
     'ui.search.openCard': ['Apri scheda', 'Open details'],
-    'ui.search.unavailable': ['Non disponibile', 'Not available'],
     'ui.search.sourcePausedCopy': ['La sorgente è in pausa: copia salvata', 'The source is paused: saved copy'],
     'ui.search.updatedAt': ['Aggiornato alle {time}', 'Updated at {time}'],
     'ui.search.watchError': ['Impossibile aprire la visione', 'Could not open playback'],

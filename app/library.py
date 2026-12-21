@@ -27,20 +27,14 @@ change it:
 The panel never overrides a person: an automatic filing leaves manual and
 rejected rows exactly as they are.
 
-Nothing here renames, moves or deletes a file. A registered folder that is
-missing is looked for under another name by the size of a file known to be in
-it (``reconcile``), and forgotten only after it has been missing for a month
-from a library that was readable the whole time — it may be a sleeping
-network mount.
+Nothing here renames, moves or deletes a file.
 """
 
 import logging
 import os
 import re
-import sqlite3
 import threading
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
 
 from app import db
 from app.requests.models import now_iso
@@ -63,7 +57,6 @@ SOURCE_BY_KIND = LEGACY_SOURCE_BY_KIND
 
 # How long a folder may be missing, from a library that could be read, before
 # its association is forgotten.
-MISSING_GRACE = timedelta(days=30)
 
 # "S01E07", "S10E04", "s02e07.5", as the default templates write them. Not
 # anchored to a title, which is the point: a series renamed at the source still
@@ -108,9 +101,6 @@ def get(association_id: int) -> Association | None:
     return _row(row) if row else None
 
 
-def list_all() -> list[Association]:
-    rows = db.query(f"SELECT * FROM library_folder ORDER BY title COLLATE NOCASE, {_ORDER}")
-    return [_row(r) for r in rows]
 
 
 def for_title(source: str, media_type: str, external_id,
@@ -279,12 +269,6 @@ def reject(association_id: int) -> None:
     )
 
 
-def restore(association_id: int) -> bool:
-    """Undo a rejection: the pair goes back to being the panel's to find."""
-    cursor = db.execute(
-        "DELETE FROM library_folder WHERE id = ? AND origin = 'rejected'", (association_id,)
-    )
-    return cursor.rowcount > 0
 
 
 # ── Numbers ───────────────────────────────────────────────────────────────────
@@ -573,94 +557,10 @@ def register_job_listener():
         _listener_registered = True
 
 
-# ── Folders renamed or removed outside the panel ──────────────────────────────
-
-def _now() -> datetime:
-    """Indirected so tests can move the clock."""
-    return datetime.now(timezone.utc)
 
 
-def _sizes_by_folder(root: str, names: set[str]) -> dict[int, set[str]]:
-    """Every video's size in these folders, mapped to the folders holding it."""
-    sizes: dict[int, set[str]] = {}
-    for name in names:
-        for path in _video_files(os.path.join(root, name)):
-            try:
-                sizes.setdefault(os.path.getsize(path), set()).add(name)
-            except OSError:
-                continue
-    return sizes
 
 
-def reconcile() -> dict:
-    """Follow folders renamed outside the panel, and forget removed ones.
-
-    A missing folder is looked for among the library's folders that nothing is
-    associated with, by the size of a file known to be in it: a video's size in
-    bytes is as good as unique, and survives renaming the folder and the file
-    alike. Exactly one candidate or none — two folders holding a file of that
-    size is a copy, and guessing between them is how a wrong answer is made.
-
-    Nothing is concluded from a library that cannot be read or reads empty:
-    that is an unmounted volume far more often than a deleted collection.
-    """
-    summary = {"renamed": 0, "missing": 0, "forgotten": 0}
-    active = [a for a in list_all() if a.origin != REJECTED]
-    by_root: dict[str, list[Association]] = {}
-    for association in active:
-        by_root.setdefault(library_root(association.media_type), []).append(association)
-
-    for root, associations in by_root.items():
-        try:
-            with os.scandir(root) as entries:
-                names = {e.name for e in entries if not e.name.startswith(".") and e.is_dir()}
-        except OSError:
-            continue
-        if not names:
-            continue
-        missing = [a for a in associations if a.folder not in names]
-        for association in associations:
-            if association.folder in names and association.missing_since:
-                db.execute("UPDATE library_folder SET missing_since = NULL WHERE id = ?",
-                           (association.id,))
-        if not missing:
-            continue
-
-        taken = {a.folder for a in active}
-        sizes = None
-        for association in missing:
-            if association.anchor_size:
-                if sizes is None:
-                    sizes = _sizes_by_folder(root, names - taken)
-                holders = sizes.get(association.anchor_size, set())
-                if len(holders) == 1:
-                    _move(association, next(iter(holders)))
-                    summary["renamed"] += 1
-                    continue
-            if association.missing_since is None:
-                db.execute("UPDATE library_folder SET missing_since = ? WHERE id = ?",
-                           (now_iso(), association.id))
-                summary["missing"] += 1
-            elif _now() - datetime.fromisoformat(association.missing_since) > MISSING_GRACE:
-                db.execute("DELETE FROM library_folder WHERE id = ?", (association.id,))
-                summary["forgotten"] += 1
-            else:
-                summary["missing"] += 1
-
-    if summary["renamed"] or summary["forgotten"]:
-        logger.info("Library associations reconciled: %s", summary)
-    return summary
 
 
-def _move(association: Association, new_folder: str) -> None:
-    logger.info("Folder «%s» found again as «%s» (%s %s)", association.folder, new_folder,
-                association.media_type, association.external_id)
-    try:
-        db.execute(
-            "UPDATE library_folder SET folder = ?, missing_since = NULL, updated_at = ? "
-            "WHERE id = ?",
-            (new_folder, now_iso(), association.id),
-        )
-    except sqlite3.IntegrityError:
-        # The title already has that folder: the row that moved is redundant.
-        db.execute("DELETE FROM library_folder WHERE id = ?", (association.id,))
+

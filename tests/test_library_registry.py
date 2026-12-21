@@ -307,13 +307,6 @@ def test_changing_only_the_offsets_keeps_the_pair(root):
     assert edited.id == row.id and edited.origin == "manual" and edited.season_offset == 1
 
 
-def test_a_restored_rejection_is_the_panels_again(root):
-    row = _assoc(root, "X")
-    library.reject(row.id)
-
-    assert library.restore(row.id) is True
-    assert library.get(row.id) is None
-    assert library.restore(row.id) is False
 
 
 def test_associating_again_overrides_a_rejection(root):
@@ -408,79 +401,17 @@ def test_episode_numbers_shift(episode, offset, expected):
     assert library.shift_episode(episode, offset) == expected
 
 
-# ── Folders renamed or removed outside the panel ──────────────────────────────
-
-def _payload(path, size):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as f:
-        f.write(b"x" * size)
-    return str(path)
 
 
-def test_a_renamed_folder_is_followed_by_its_files_size(root):
-    path = _payload(root / "I Simpson (1989)" / "Season 10" / "I Simpson S10E01.mkv", 1234)
-    library.on_job_finished(_job(path))
-    os.rename(root / "I Simpson (1989)", root / "The Simpsons")
-
-    summary = library.reconcile()
-
-    assert summary["renamed"] == 1
-    assert library.folders("streamingcommunity", "episode", "1234") == ["The Simpsons"]
 
 
-def test_two_folders_with_the_same_size_are_not_guessed_between(root):
-    path = _payload(root / "A" / "Season 01" / "A S01E01.mkv", 999)
-    library.on_job_finished(_job(path, title="A", year=None))
-    os.rename(root / "A", root / "B")
-    _payload(root / "C" / "copia.mkv", 999)
-
-    library.reconcile()
-
-    row = library.for_title("streamingcommunity", "episode", "1234")[0]
-    assert row.folder == "A" and row.missing_since is not None
 
 
-def test_a_removed_folder_is_forgotten_after_a_month(root, monkeypatch):
-    from datetime import timedelta
-
-    path = _payload(root / "Via" / "Season 01" / "Via S01E01.mkv", 10)
-    library.on_job_finished(_job(path, title="Via", year=None))
-    import shutil
-    shutil.rmtree(root / "Via")
-    (root / "Altro").mkdir()  # the library is readable and not empty
-
-    library.reconcile()
-    assert library.folders("streamingcommunity", "episode", "1234") == ["Via"]
-
-    later = library._now() + timedelta(days=31)
-    monkeypatch.setattr(library, "_now", lambda: later)
-    assert library.reconcile()["forgotten"] == 1
-    assert library.folders("streamingcommunity", "episode", "1234") == []
 
 
-def test_an_empty_or_unreadable_library_concludes_nothing(root):
-    """An unmounted volume looks exactly like a deleted collection."""
-    path = _payload(root / "Via" / "Season 01" / "Via S01E01.mkv", 10)
-    library.on_job_finished(_job(path, title="Via", year=None))
-    import shutil
-    shutil.rmtree(root / "Via")
-
-    library.reconcile()
-
-    assert library.for_title("streamingcommunity", "episode", "1234")[0].missing_since is None
 
 
-def test_a_folder_that_came_back_is_no_longer_missing(root):
-    path = _payload(root / "Via" / "Season 01" / "Via S01E01.mkv", 10)
-    library.on_job_finished(_job(path, title="Via", year=None))
-    os.rename(root / "Via", root / "Temp")
-    _payload(root / "Temp" / "extra.mkv", 10)  # ambiguous: no rename
-    library.reconcile()
-    os.rename(root / "Temp", root / "Via")
 
-    library.reconcile()
-
-    assert library.for_title("streamingcommunity", "episode", "1234")[0].missing_since is None
 
 
 # ── The API ───────────────────────────────────────────────────────────────────
@@ -496,7 +427,7 @@ def admin(client, admin_credentials, root):
     return {"X-CSRF-Token": session_for(client, user.id)}
 
 
-def test_the_api_associates_lists_edits_and_removes(client, admin, root):
+def test_the_api_associates_and_edits(client, admin, root):
     (root / "Uno").mkdir()
     (root / "Due").mkdir()
 
@@ -514,14 +445,9 @@ def test_the_api_associates_lists_edits_and_removes(client, admin, root):
                           headers=admin, json={"folder": "Due"})
     assert edited.status_code == 200 and edited.json()["folder"] == "Due"
 
-    listed = client.get("/api/library/associations").json()["associations"]
-    assert {(a["folder"], a["origin"]) for a in listed} == {("Uno", "rejected"), ("Due", "manual")}
-
-    removed = client.delete(f"/api/library/associations/{edited.json()['id']}", headers=admin)
-    assert removed.status_code == 200
     title = client.get("/api/library/associations/title", params={
         "source": "streamingcommunity", "media_type": "episode", "external_id": "77"}).json()
-    assert title["associations"] == []
+    assert [(a["folder"], a["origin"]) for a in title["associations"]] == [("Due", "manual")]
 
 
 @pytest.mark.parametrize("body", [

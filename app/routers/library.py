@@ -117,10 +117,6 @@ def _public(associations: list[library.Association]) -> list[dict]:
     return out
 
 
-@router.get("/associations")
-async def list_associations():
-    items = await asyncio.to_thread(lambda: _public(library.list_all()))
-    return {"associations": items}
 
 
 @router.get("/associations/title")
@@ -173,24 +169,7 @@ async def edit_association(association_id: int, body: AssociationEdit):
     return _public([edited])[0]
 
 
-@router.delete("/associations/{association_id}")
-async def remove_association(association_id: int):
-    """Removing is rejecting: the pair stays, so the panel cannot guess it back."""
-    current = await asyncio.to_thread(library.get, association_id)
-    if current is None:
-        raise HTTPException(status_code=404, detail="Associazione non trovata")
-    await asyncio.to_thread(library.reject, association_id)
-    return {"ok": True}
 
 
-@router.post("/associations/{association_id}/restore")
-async def restore_association(association_id: int):
-    if not await asyncio.to_thread(library.restore, association_id):
-        raise HTTPException(status_code=404, detail="Nessuna esclusione da ripristinare")
-    return {"ok": True}
 
 
-@router.post("/reconcile")
-async def reconcile():
-    """Look for renamed or removed folders now instead of at the next poll."""
-    return await asyncio.to_thread(library.reconcile)

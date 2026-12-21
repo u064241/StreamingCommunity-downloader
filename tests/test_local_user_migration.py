@@ -47,7 +47,7 @@ def test_upgrading_keeps_legacy_rows_and_adds_the_local_one(tmp_path):
 
     db.run_migrations()
 
-    assert db.query_one("PRAGMA user_version")[0] == len(db.MIGRATIONS) == 12
+    assert db.query_one("PRAGMA user_version")[0] == len(db.MIGRATIONS) == 13
     assert db.query_one("SELECT username FROM jf_user WHERE id = ?", (legacy_id,))["username"] == "old"
     (local,) = _local_rows()
     assert local["id"] != legacy_id

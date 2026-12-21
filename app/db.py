@@ -560,6 +560,18 @@ _V12_LOCAL_USER = [
 ]
 
 
+# Notification channels (Apprise) and outbound webhooks were removed from the
+# panel. Their tables go too: the stored URLs carry the secrets (bot tokens,
+# webhook keys) and nothing reads them any more. Existing databases are backed
+# up by the migration runner before this runs.
+_V13_DROP_RETIRED_NOTIFICATION_TABLES = [
+    "DROP INDEX IF EXISTS jf_notification_channel_enabled",
+    "DROP TABLE IF EXISTS jf_notification_channel",
+    "DROP INDEX IF EXISTS jf_download_hook_enabled",
+    "DROP TABLE IF EXISTS jf_download_hook",
+]
+
+
 Migration = list[str] | Callable[[sqlite3.Connection, bool], None]
 
 MIGRATIONS: list[Migration] = [
@@ -575,6 +587,7 @@ MIGRATIONS: list[Migration] = [
     _V10_LIBRARY_FOLDERS,
     _V11_WATCH_EPISODE_ATTEMPTS,
     _V12_LOCAL_USER,
+    _V13_DROP_RETIRED_NOTIFICATION_TABLES,
 ]
 
 
