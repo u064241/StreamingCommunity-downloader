@@ -116,6 +116,17 @@ test('upcoming detail disables the primary action but available seasons remain u
   assert.equal(app.run('_tp.comingSoon'), false);
 });
 
+test('upcoming film has no Riproduci: the source has no page for it (404)', () => {
+  const app = create();
+  app.context.document.documentElement = {lang: 'it'};
+  const appSrc = fs.readFileSync('app/static/app.js', 'utf8').replace(/\r\n/g, '\n');
+  vm.runInContext(appSrc.match(/function releaseDateLabel\(iso\) \{[\s\S]*?\n\}\n/)[0], app.context);
+  vm.runInContext(fs.readFileSync('app/static/page-title.js', 'utf8'), app.context);
+  app.run('_tp = {comingSoon: true, type: "movie", source: "streamingcommunity", id: 9003, releaseDate: "2027-03-14"}; _tpRenderCta();');
+  assert.match(app.element('th-cta').innerHTML, /In arrivo il 14 marzo 2027/);
+  assert.doesNotMatch(app.element('th-cta').innerHTML, /Riproduci|tp:watchTitle/);
+});
+
 test('home cache expires and never reuses another domain', async () => {
   const app = create();
   app.context.renderShelves = () => {};
