@@ -123,12 +123,11 @@
 - Request queue with approval, preserving the audio and subtitle tracks chosen
 - Request status on the search result cards, and an in-app notification bell
 - MCP server for AI agents (Claude Code, Cursor, …): search, download and work the request queue
-- Windows installer with an Install/Portable wizard
-- Portable installations can be removed from Windows Installed apps; extracted ZIPs register on first launch
+- One Windows installer and one uninstaller: files go to a folder you choose, one entry in Installed apps
+- The Installed apps entry always shows the running version, also after an in-app update; stale entries of 2.8.12 and earlier are removed
 - Prominent panel version badges and highlighted **Browse all** buttons on catalogue shelves
 - Higher-contrast secondary text and placeholders throughout the dark interface
 - Floating up/down arrows for quick navigation through long card lists
-- Portable mode inside the Windows setup wizard
 - Update badge, release notes and manual update check from the panel
 - Portable in-place updates are closed in this version: install the latest setup to update (see [docs/portable-updates.md](docs/portable-updates.md))
 - Release artifacts for this fork are published independently from the upstream project
@@ -137,16 +136,20 @@
 
 ## Quick Start
 
-### Windows installer and portable mode
+### Windows installer
 
 Download the latest release from the
 [u064241 releases page](https://github.com/u064241/StreamingCommunity-downloader/releases/latest).
 
-- `StreamingCommunityDownloader-Setup-v<version>.exe` opens a wizard where you can choose **Install** or
-  **Portable only**.
-- The setup wizard contains both modes: normal **Install** and **Portable only**.
-- No separate portable ZIP is published; both modes are delivered by
-  `StreamingCommunityDownloader-Setup-v<version>.exe`.
+- `StreamingCommunityDownloader-Setup-v<version>.exe` copies the application into a folder of your
+  choice (default `%LOCALAPPDATA%\Programs\StreamingCommunity Downloader`). There is no separate
+  portable mode any more: the folder can be anywhere, including a USB drive.
+- One uninstaller, from Windows Installed apps or the Start menu, removes that folder. It asks
+  separately (default **No**) before deleting logs, the settings and database in
+  `%LOCALAPPDATA%\StreamingCommunityDownloader` (`data.json`, `panel.db`), and downloaded videos.
+- Running the setup over an older Install or Portable copy reuses its folder and replaces its
+  `StreamingCommunityDownloader-Portable-*` entry with the single standard one.
+- No separate portable ZIP is published.
 - The installed version receives update notices and release notes in the panel. Updates are
   user-confirmed and guided by Inno Setup.
 - Updates are read only from this fork's releases. The upstream repository is used by the
@@ -531,7 +534,6 @@ On Windows, `build.ps1 -IncludeSoftEtherInstaller` bundles the verified official
 SoftEther client setup under `tools/softether` in the Inno Setup distribution.
 It checks the pinned SHA256, size and Authenticode signer before building.
 It does not run the VPN setup; installation remains a separate guided action.
-The setup's portable mode does not include this optional bundle.
 See [bundle preparation and limitations](tools/softether/README.md) and the
 [VPN update-check design](tools/softether/UPDATE-DESIGN.md).
 SoftEther and its dependencies retain their own licenses and notices.

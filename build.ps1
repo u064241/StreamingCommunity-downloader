@@ -407,18 +407,27 @@ if getattr(sys, "frozen", False):
 AppId={{4C51C76A-2F6D-4B0E-A0DD-39AC03C3F60C}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
+AppPublisher=u064241
+; One installer, one uninstaller, one entry in Installed apps: the standard
+; {AppId}_is1 key. The folder is free (default per-user Programs); there is no
+; Install/Portable choice any more. The app keeps DisplayVersion current after
+; in-app updates (app/windows_registration.py).
+UninstallDisplayName={#MyAppName}
 DefaultDirName={localappdata}\Programs\StreamingCommunity Downloader
+UsePreviousAppDir=yes
+DisableDirPage=auto
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DefaultGroupName=StreamingCommunity Downloader
-; /SCUPDATEEXTRACT=1 (portable in-app update only): copy the EXE and helper
+; /SCUPDATEEXTRACT=1 (in-app update only): copy the EXE and helper
 ; into /DIR and nothing else. No uninstaller, registry entry, marker, shortcut
 ; or [Run]; refused unless very silent, non-admin (/CURRENTUSER) and with /DIR.
 ; The running-app mutex is skipped because the running app performs the update.
 PrivilegesRequiredOverridesAllowed=commandline
 Uninstallable=not IsUpdateExtract
 AppMutex={code:RunningMutex}
-CreateUninstallRegKey=not IsPortable and not IsUpdateExtract
+CreateUninstallRegKey=not IsUpdateExtract
 OutputDir="$DistDir"
 OutputBaseFilename=StreamingCommunityDownloader-Setup-v$Version
 PrivilegesRequired=lowest
@@ -429,69 +438,57 @@ LicenseFile="$ProjectRoot\LICENSE"
 Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
-italian.ModeTitle=Modalità di installazione
-italian.ModeSubtitle=Scegli come vuoi usare StreamingCommunity Downloader.
-italian.ModeInstall=&Installa (menu Start, disinstallazione da Impostazioni)
-italian.ModePortable=&Solo versione portable (file in una cartella scelta)
-italian.PortableDirName=StreamingCommunity Downloader
 italian.DesktopIcon=Crea un collegamento sul &desktop
-italian.LinkTitle=Collegamenti portable
-italian.LinkSubtitle=Vuoi creare anche collegamenti per la versione portable?
 italian.UninstallName=Disinstalla StreamingCommunity Downloader
 italian.LaunchApp=Avvia StreamingCommunity Downloader
 italian.RemoveData=Vuoi eliminare log e file temporanei di StreamingCommunity Downloader? Impostazioni e database saranno conservati.
+italian.RemoveSettings=Vuoi eliminare anche impostazioni, cronologia, chiave TMDB e database (data.json, panel.db) in %1? Questa operazione è definitiva. Rispondi No per conservarli e ritrovarli con una nuova installazione.
 italian.RemoveDownloads=Vuoi eliminare anche i file scaricati nelle cartelle videos dell'applicazione e del suo profilo utente? Questa operazione è definitiva. Le cartelle esterne a queste due posizioni non saranno toccate.
 italian.CloseBeforeUninstall=StreamingCommunity Downloader è ancora in esecuzione. Chiudi tutte le schede del portale e attendi il termine dei download, poi ripeti la disinstallazione.
-english.ModeTitle=Installation mode
-english.ModeSubtitle=Choose how you want to use StreamingCommunity Downloader.
-english.ModeInstall=&Install (Start menu, uninstall from Settings)
-english.ModePortable=&Portable only (files in a folder of your choice)
-english.PortableDirName=StreamingCommunity Downloader
 english.DesktopIcon=Create a &desktop shortcut
-english.LinkTitle=Portable shortcuts
-english.LinkSubtitle=Would you also like shortcuts for the portable version?
 english.UninstallName=Uninstall StreamingCommunity Downloader
 english.LaunchApp=Launch StreamingCommunity Downloader
 english.RemoveData=Delete StreamingCommunity Downloader logs and temporary files? Settings and the database will be kept.
+english.RemoveSettings=Also permanently delete settings, history, TMDB key and database (data.json, panel.db) in %1? Answer No to keep them for a later installation.
 english.RemoveDownloads=Also permanently delete downloaded files in the application and user profile videos folders? Folders outside these two locations will not be touched.
 english.CloseBeforeUninstall=StreamingCommunity Downloader is still running. Close all portal tabs and wait for downloads to finish, then run the uninstaller again.
 [Files]
 $SoftEtherFileEntries
 Source: "$exePath"; DestDir: "{app}"; Flags: ignoreversion
 Source: "$helperExePath"; DestDir: "{app}"; Flags: ignoreversion
-Source: "$portableMarker"; DestDir: "{app}"; DestName: "sc-distribution.json"; Flags: ignoreversion; Check: IsPortable and not IsUpdateExtract
-Source: "$installedMarker"; DestDir: "{app}"; DestName: "sc-distribution.json"; Flags: ignoreversion; Check: not IsPortable and not IsUpdateExtract
-[Registry]
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "DisplayName"; ValueData: "StreamingCommunity Downloader"; Flags: uninsdeletekey; Check: IsPortable and not IsUpdateExtract
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "DisplayVersion"; ValueData: "{#MyAppVersion}"; Check: IsPortable and not IsUpdateExtract
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "Publisher"; ValueData: "u064241"; Check: IsPortable and not IsUpdateExtract
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"; Check: IsPortable and not IsUpdateExtract
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "DisplayIcon"; ValueData: "{app}\$AppName.exe"; Check: IsPortable and not IsUpdateExtract
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "UninstallString"; ValueData: """{uninstallexe}"""; Check: IsPortable and not IsUpdateExtract
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: string; ValueName: "QuietUninstallString"; ValueData: """{uninstallexe}"" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART"; Check: IsPortable and not IsUpdateExtract
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: dword; ValueName: "NoModify"; ValueData: "1"; Check: IsPortable and not IsUpdateExtract
-Root: HKCU64; Subkey: "{code:PortableUninstallKey}"; ValueType: dword; ValueName: "NoRepair"; ValueData: "1"; Check: IsPortable and not IsUpdateExtract
+Source: "$installedMarker"; DestDir: "{app}"; DestName: "sc-distribution.json"; Flags: ignoreversion; Check: not IsUpdateExtract
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"
 [Icons]
-Name: "{group}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Check: not IsPortable and not IsUpdateExtract
-Name: "{group}\{cm:UninstallName}"; Filename: "{uninstallexe}"; Check: not IsPortable and not IsUpdateExtract
-Name: "{autodesktop}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsPortable and not IsUpdateExtract
-Name: "{userprograms}\StreamingCommunity Downloader\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Check: IsPortable and not IsUpdateExtract
-Name: "{userprograms}\StreamingCommunity Downloader\{cm:UninstallName}"; Filename: "{uninstallexe}"; Check: IsPortable and not IsUpdateExtract
-Name: "{userdesktop}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Check: PortableDesktop and not IsUpdateExtract
+Name: "{group}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Check: not IsUpdateExtract
+Name: "{group}\{cm:UninstallName}"; Filename: "{uninstallexe}"; Check: not IsUpdateExtract
+Name: "{autodesktop}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsUpdateExtract
 [Run]
 Filename: "{app}\$AppName.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runascurrentuser; Check: not IsUpdateExtract
 [UninstallDelete]
+; Program files the app itself creates in {app}: always removed with it.
+Type: files; Name: "{app}\$AppName.previous-*.exe"
+Type: files; Name: "{app}\$AppName.failed*.exe"
+Type: files; Name: "{app}\Register-Portable.ps1"
+Type: files; Name: "{app}\Register-Portable.cmd"
+Type: filesandordirs; Name: "{app}\yt-dlp"
+Type: filesandordirs; Name: "{app}\aria2"
+Type: filesandordirs; Name: "{app}\ffmpeg"
 Type: filesandordirs; Name: "{app}\tmp"; Check: ShouldRemoveTemporaryData
 Type: filesandordirs; Name: "{app}\logs"; Check: ShouldRemoveTemporaryData
 Type: filesandordirs; Name: "{app}\__pycache__"; Check: ShouldRemoveTemporaryData
 Type: filesandordirs; Name: "{app}\videos"; Check: ShouldRemoveLocalDownloads
+; Settings copies left in {app} by versions that kept them in the working folder.
+Type: files; Name: "{app}\*.json"; Check: ShouldRemoveSettings
+Type: files; Name: "{app}\panel.db*"; Check: ShouldRemoveSettings
 Type: dirifempty; Name: "{app}"
 Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\tmp"; Check: ShouldRemoveTemporaryData
 Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\logs"; Check: ShouldRemoveTemporaryData
 Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\__pycache__"; Check: ShouldRemoveTemporaryData
 Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\videos"; Check: ShouldRemoveLocalDownloads
+; data.json, panel.db(-wal/-shm), schedule.json, tmdb.json, source_*.json...:
+; top-level files only, after an explicit Yes (default No).
+Type: files; Name: "{localappdata}\StreamingCommunityDownloader\*"; Check: ShouldRemoveSettings
 ; Managed engines are installed by the app, not shipped: always removed with it.
 Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\yt-dlp"
 Type: filesandordirs; Name: "{localappdata}\StreamingCommunityDownloader\aria2"
@@ -501,19 +498,16 @@ Type: dirifempty; Name: "{userprograms}\StreamingCommunity Downloader"
 Type: dirifempty; Name: "{userprograms}\StreamingCommunity Downloader (portable)"
 Type: dirifempty; Name: "{autoprograms}\StreamingCommunity Downloader"
 [Code]
-var
-  ModePage: TInputOptionWizardPage;
-  LinkPage: TInputOptionWizardPage;
-  InstallDir: String;
-  LastPortable: Boolean;
-  RemoveTemporaryData: Boolean;
-  RemoveLocalDownloads: Boolean;
+const
+  UninstallRoot = 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
+  // Per-folder keys written up to 2.8.12 (setup "portable" mode and
+  // Register-Portable.ps1). Superseded by the single {AppId}_is1 key.
+  LegacyPrefix = 'StreamingCommunityDownloader-Portable-';
 
-function PortableUninstallKey(Param: String): String;
-begin
-  Result := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\StreamingCommunityDownloader-Portable-' +
-    Lowercase(GetSHA256OfUnicodeString(Lowercase(RemoveBackslashUnlessRoot(ExpandConstant('{app}')))));
-end;
+var
+  RemoveTemporaryData: Boolean;
+  RemoveSettings: Boolean;
+  RemoveLocalDownloads: Boolean;
 
 function IsUpdateExtract: Boolean;
 begin
@@ -526,19 +520,110 @@ begin
   else Result := 'Local\StreamingCommunityDownloaderRunning';
 end;
 
+function SameFolder(A, B: String): Boolean;
+begin
+  Result := CompareText(RemoveBackslashUnlessRoot(A), RemoveBackslashUnlessRoot(B)) = 0;
+end;
+
+function HasApp(Folder: String): Boolean;
+begin
+  Result := (Folder <> '') and FileExists(AddBackslash(Folder) + '$AppName.exe');
+end;
+
+// Delete legacy per-folder keys for this folder (now covered by _is1) and
+// orphans: empty location, or a mounted drive where the EXE is gone. A key
+// of another folder that still holds the app is kept (real copy).
+procedure RemoveLegacyEntries(Folder: String);
+var
+  Names: TArrayOfString;
+  I: Integer;
+  Key, Location: String;
+begin
+  if not RegGetSubkeyNames(HKEY_CURRENT_USER, UninstallRoot, Names) then Exit;
+  for I := 0 to GetArrayLength(Names) - 1 do begin
+    if CompareText(Copy(Names[I], 1, Length(LegacyPrefix)), LegacyPrefix) <> 0 then Continue;
+    Key := UninstallRoot + '\' + Names[I];
+    Location := '';
+    RegQueryStringValue(HKEY_CURRENT_USER, Key, 'InstallLocation', Location);
+    if (Location = '') or SameFolder(Location, Folder) or
+       (DirExists(AddBackslash(ExtractFileDrive(Location))) and not HasApp(Location)) then
+      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, Key);
+  end;
+end;
+
+// Up to 2.8.12 the "portable" mode wrote no _is1 key, so Inno cannot offer
+// that folder again. Find it from the legacy key or the Start menu shortcut,
+// so the upgrade replaces it instead of creating a second copy.
+function ShortcutTarget(Path: String): String;
+var
+  Shell, Link: Variant;
+begin
+  Result := '';
+  if not FileExists(Path) then Exit;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Link := Shell.CreateShortcut(Path);
+    Result := Link.TargetPath;
+  except
+    Result := '';
+  end;
+end;
+
+function LegacyAppDir: String;
+var
+  Names: TArrayOfString;
+  I: Integer;
+  Location: String;
+begin
+  Result := '';
+  if RegGetSubkeyNames(HKEY_CURRENT_USER, UninstallRoot, Names) then
+    for I := 0 to GetArrayLength(Names) - 1 do
+      if CompareText(Copy(Names[I], 1, Length(LegacyPrefix)), LegacyPrefix) = 0 then begin
+        Location := '';
+        if RegQueryStringValue(HKEY_CURRENT_USER, UninstallRoot + '\' + Names[I], 'InstallLocation', Location) and
+           HasApp(Location) then begin
+          Result := RemoveBackslashUnlessRoot(Location);
+          Exit;
+        end;
+      end;
+  Location := ExtractFileDir(ShortcutTarget(ExpandConstant('{userprograms}\StreamingCommunity Downloader\StreamingCommunity Downloader.lnk')));
+  if HasApp(Location) then Result := Location;
+end;
+
 function InitializeSetup: Boolean;
 begin
   Result := True;
-  // Extract mode only as the portable updater runs it: very silent,
+  // Extract mode only as the in-app updater runs it: very silent,
   // per-user (no elevation, no HKLM) and into an explicit folder.
   if IsUpdateExtract and ((not WizardSilent) or IsAdminInstallMode or
      (ExpandConstant('{param:DIR|}') = '')) then
     Result := False;
 end;
 
+procedure InitializeWizard;
+var
+  Legacy: String;
+begin
+  if (WizardForm.PrevAppDir = '') and (ExpandConstant('{param:DIR|}') = '') and not IsUpdateExtract then begin
+    Legacy := LegacyAppDir;
+    if Legacy <> '' then WizardForm.DirEdit.Text := Legacy;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and not IsUpdateExtract then
+    RemoveLegacyEntries(ExpandConstant('{app}'));
+end;
+
 function ShouldRemoveTemporaryData: Boolean;
 begin
   Result := RemoveTemporaryData;
+end;
+
+function ShouldRemoveSettings: Boolean;
+begin
+  Result := RemoveSettings;
 end;
 
 function ShouldRemoveLocalDownloads: Boolean;
@@ -553,72 +638,22 @@ begin
     MsgBox(CustomMessage('CloseBeforeUninstall'), mbInformation, MB_OK);
     Exit;
   end;
+  // Silent uninstall never deletes user data. Every question defaults to No.
   RemoveTemporaryData := False;
+  RemoveSettings := False;
   RemoveLocalDownloads := False;
   if not UninstallSilent then begin
     RemoveTemporaryData := MsgBox(CustomMessage('RemoveData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+    RemoveSettings := MsgBox(FmtMessage(CustomMessage('RemoveSettings'), [ExpandConstant('{localappdata}\StreamingCommunityDownloader')]),
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
     RemoveLocalDownloads := MsgBox(CustomMessage('RemoveDownloads'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
   end;
 end;
 
-function IsPortable: Boolean;
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  Result := Assigned(ModePage) and ModePage.Values[1];
-end;
-
-function PortableDesktop: Boolean;
-begin
-  Result := IsPortable and LinkPage.Values[0];
-end;
-
-procedure ApplyModeDir;
-begin
-  if IsPortable = LastPortable then Exit;
-  if ExpandConstant('{param:DIR|}') <> '' then Exit;
-  LastPortable := IsPortable;
-  if IsPortable then begin
-    InstallDir := WizardForm.DirEdit.Text;
-    WizardForm.DirEdit.Text := ExpandConstant('{src}\') + CustomMessage('PortableDirName');
-  end else begin
-    WizardForm.DirEdit.Text := InstallDir;
-  end;
-end;
-
-procedure InitializeWizard;
-begin
-  ModePage := CreateInputOptionPage(wpWelcome, CustomMessage('ModeTitle'), CustomMessage('ModeSubtitle'), '', True, False);
-  ModePage.Add(CustomMessage('ModeInstall'));
-  ModePage.Add(CustomMessage('ModePortable'));
-  ModePage.Values[0] := True;
-  if ExpandConstant('{param:PORTABLE|0}') = '1' then begin
-    ModePage.Values[0] := False;
-    ModePage.Values[1] := True;
-  end;
-
-  LinkPage := CreateInputOptionPage(wpSelectDir, CustomMessage('LinkTitle'), CustomMessage('LinkSubtitle'), '', False, False);
-  LinkPage.Add(CustomMessage('DesktopIcon'));
-  LinkPage.Values[0] := True;
-  InstallDir := WizardForm.DirEdit.Text;
-  LastPortable := False;
-  ApplyModeDir;
-end;
-
-function NextButtonClick(CurPageID: Integer): Boolean;
-begin
-  Result := True;
-  if CurPageID = ModePage.ID then ApplyModeDir;
-end;
-
-procedure CurPageChanged(CurPageID: Integer);
-begin
-  if CurPageID = wpSelectDir then ApplyModeDir;
-end;
-
-function ShouldSkipPage(PageID: Integer): Boolean;
-begin
-  Result := False;
-  if (PageID = wpSelectTasks) and IsPortable then Result := True;
-  if Assigned(LinkPage) and (PageID = LinkPage.ID) and not IsPortable then Result := True;
+  if CurUninstallStep = usPostUninstall then
+    RemoveLegacyEntries(ExpandConstant('{app}'));
 end;
 "@
             [IO.File]::WriteAllText($issPath, $iss, [Text.UTF8Encoding]::new($false))
@@ -638,8 +673,8 @@ end;
                     }
                 }
             }
-            # The setup already contains both Install and Portable modes, so
-            # the standalone ZIP is only a build intermediate.
+            # The setup is the only package (one installer, one uninstaller),
+            # so the standalone ZIP is only a build intermediate.
             if (Test-Path -LiteralPath $portablePath -PathType Leaf) {
                 Remove-Item -LiteralPath $portablePath -Force
             }
@@ -649,8 +684,8 @@ end;
     }
 
     if ($Release) {
-        # The installer is the only release asset. It contains both the normal
-        # installation and the portable mode selected in its wizard.
+        # The installer is the only release asset: one installer into a folder
+        # of the user's choice, one uninstaller, one Installed apps entry.
         if (Test-Path -LiteralPath $portablePath -PathType Leaf) {
             Remove-Item -LiteralPath $portablePath -Force
         }

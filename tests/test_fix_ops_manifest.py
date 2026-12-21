@@ -106,7 +106,17 @@ def test_build_publishes_only_the_installer_package():
         assert name not in release_files
     # The setup's extract mode leaves no registry entry, shortcut or uninstaller.
     assert "Uninstallable=not IsUpdateExtract" in build
-    assert "CreateUninstallRegKey=not IsPortable and not IsUpdateExtract" in build
+    # One installer, one uninstaller, one Installed apps entry ({AppId}_is1):
+    # no Install/Portable choice and no per-folder uninstall keys.
+    assert "CreateUninstallRegKey=not IsUpdateExtract" in build
+    assert "UninstallDisplayName={#MyAppName}" in build
+    assert "IsPortable" not in build and "ModePage" not in build
+    assert "PortableUninstallKey" not in build
+    # Legacy per-folder keys are removed after install and uninstall.
+    assert "RemoveLegacyEntries(ExpandConstant('{app}'))" in build
+    # Settings and database go only after an explicit Yes (default No).
+    assert "Check: ShouldRemoveSettings" in build
+    assert "MsgBox(FmtMessage(CustomMessage('RemoveSettings')" in build
     assert "AppMutex={code:RunningMutex}" in build
     assert "PrivilegesRequiredOverridesAllowed=commandline" in build
     recipe = build[build.index("[Files]"):build.index("[UninstallDelete]")]
