@@ -607,11 +607,6 @@
     "en": "Save libraries and folders"
   },
   {
-    "key": "settings.which.library.folder.contains.each.title.the.panel",
-    "it": "Quale cartella della libreria contiene quale titolo. Il pannello le registra da solo a fine download, e riconosce le cartelle più vecchie della stessa serie salvate con un anno diverso. Qui si correggono: cambiare ID o cartella sostituisce l’associazione, e quella vecchia non viene più proposta. Nessun file viene spostato o rinominato.",
-    "en": "Which library folder contains each title. The panel records associations after downloading and recognizes older folders for the same series saved with a different year. Correct them here: changing the ID or folder replaces the association, and the old one is no longer suggested. No files are moved or renamed."
-  },
-  {
     "key": "settings.all",
     "it": "Tutte",
     "en": "All"
@@ -620,11 +615,6 @@
     "key": "settings.matched.by.year",
     "it": "Riconosciute per anno",
     "en": "Matched by year"
-  },
-  {
-    "key": "settings.excluded.associations",
-    "it": "Associazioni escluse (",
-    "en": "Excluded associations ("
   },
   {
     "key": "settings.corrected.or.removed.pairs.the.panel.no.longer",
@@ -892,11 +882,6 @@
     "en": "Update configuration"
   },
   {
-    "key": "settings.forward.panel.notifications.to.discord.telegram.ntfy.email",
-    "it": "Inoltra le notifiche del pannello a Discord, Telegram, ntfy, email e altri servizi. Un canale è una URL Apprise, ad esempio",
-    "en": "Forward panel notifications to Discord, Telegram, ntfy, email and other services. A channel is an Apprise URL, for example"
-  },
-  {
     "key": "settings.or",
     "it": "oppure",
     "en": "or"
@@ -905,11 +890,6 @@
     "key": "settings.full.list.of.services.and.url.formats",
     "it": "Elenco completo dei servizi e formato delle URL",
     "en": "Full list of services and URL formats"
-  },
-  {
-    "key": "settings.these.channels.belong.to",
-    "it": "Questi canali sono",
-    "en": "These channels belong to"
   },
   {
     "key": "settings.the.panel.not.individual.users",
@@ -942,11 +922,6 @@
     "en": "Add"
   },
   {
-    "key": "settings.refresh.the.library.after.downloading",
-    "it": "Aggiorna la libreria a fine download",
-    "en": "Refresh the library after downloading"
-  },
-  {
     "key": "settings.an.http.call.when.a.download.finishes.the",
     "it": "Una chiamata HTTP quando un download finisce. Nel corpo si possono usare",
     "en": "An HTTP call when a download finishes. The body supports"
@@ -955,11 +930,6 @@
     "key": "settings.leaving.the.body.empty.sends.json.containing.all",
     "it": ". Con il corpo vuoto viene inviato un JSON con tutti i campi.",
     "en": ". Leaving the body empty sends JSON containing all fields."
-  },
-  {
-    "key": "settings.a.webhook.can.also.point.to.local.network",
-    "it": "Un webhook può puntare anche a servizi della rete locale. Il pannello non restituisce mai la risposta ricevuta, solo l’esito: chi configura un hook sa se ha funzionato, non cosa ha risposto l’altro capo.",
-    "en": "A webhook can also point to local network services. The panel returns only the outcome, never the response body: whoever configures a hook can tell whether it worked, but cannot read the remote response."
   },
   {
     "key": "settings.name.e.g.jellyfin",
@@ -1032,16 +1002,6 @@
     "en": "Copy token"
   },
   {
-    "key": "settings.choose.which.notifications.to.receive",
-    "it": "Scegli quali notifiche ricevere",
-    "en": "Choose which notifications to receive"
-  },
-  {
-    "key": "settings.no.channels.configured",
-    "it": "Nessun canale configurato.",
-    "en": "No channels configured."
-  },
-  {
     "key": "settings.select.at.least.one.event.or.enable.all",
     "it": "Seleziona almeno un evento, oppure attiva «Tutti gli eventi».",
     "en": "Select at least one event, or enable “All events”."
@@ -1067,24 +1027,9 @@
     "en": "Saving..."
   },
   {
-    "key": "settings.channel.added",
-    "it": "Canale aggiunto.",
-    "en": "Channel added."
-  },
-  {
     "key": "settings.failed.to.save",
     "it": "Errore salvataggio.",
     "en": "Failed to save."
-  },
-  {
-    "key": "settings.channel.enabled",
-    "it": "Canale attivo.",
-    "en": "Channel enabled."
-  },
-  {
-    "key": "settings.channel.disabled",
-    "it": "Canale disattivato.",
-    "en": "Channel disabled."
   },
   {
     "key": "settings.update.failed",
@@ -1092,29 +1037,9 @@
     "en": "Update failed."
   },
   {
-    "key": "settings.channel.deleted",
-    "it": "Canale eliminato.",
-    "en": "Channel deleted."
-  },
-  {
     "key": "settings.deletion.failed",
     "it": "Errore eliminazione.",
     "en": "Deletion failed."
-  },
-  {
-    "key": "settings.sending.test.notification",
-    "it": "Invio notifica di test...",
-    "en": "Sending test notification..."
-  },
-  {
-    "key": "settings.test.notification.sent",
-    "it": "Notifica di test inviata.",
-    "en": "Test notification sent."
-  },
-  {
-    "key": "settings.test.notification.sent.189",
-    "it": "Notifica di test inviata",
-    "en": "Test notification sent"
   },
   {
     "key": "settings.sending.failed.check.the.url",
@@ -1202,11 +1127,6 @@
     "en": "Setting saved"
   },
   {
-    "key": "settings.no.webhooks.configured",
-    "it": "Nessun webhook configurato.",
-    "en": "No webhooks configured."
-  },
-  {
     "key": "settings.name.and.url.are.required",
     "it": "Nome e URL sono obbligatori.",
     "en": "Name and URL are required."
@@ -1215,11 +1135,6 @@
     "key": "settings.added",
     "it": "Aggiunto.",
     "en": "Added."
-  },
-  {
-    "key": "settings.sending.test.request",
-    "it": "Invio chiamata di prova...",
-    "en": "Sending test request..."
   },
   {
     "key": "settings.the.interval.must.be.between.1.and.1440",
@@ -1586,24 +1501,6 @@
     'softether.wizard.profile': ['3. Scegli un server e premi “Crea profilo”. Poi premi “Connetti”.', '3. Choose a server and select “Create profile”. Then select “Connect”.'],
     'softether.wizard.connected': ['4. Connessione avviata. Verifica il nuovo IP pubblico.', '4. Connection started. Check the new public IP.'],
     'settings.encoder.status': ['{label} · {codec}: {status}', '{label} · {codec}: {status}'],
-    'settings.notification.created': ['Nuova richiesta', 'New request'],
-    'settings.notification.joined': ['Richiesta già presente', 'Request already exists'],
-    'settings.notification.approved': ['Richiesta approvata', 'Request approved'],
-    'settings.notification.denied': ['Richiesta rifiutata', 'Request denied'],
-    'settings.notification.downloading': ['Richiesta in download', 'Request downloading'],
-    'settings.notification.completed': ['Richiesta completata', 'Request completed'],
-    'settings.notification.failed': ['Richiesta fallita', 'Request failed'],
-    'settings.notification.attention': ['Richiesta da verificare', 'Request needs attention'],
-    'settings.notification.available': ['Già in libreria', 'Already in library'],
-    'settings.notification.downloadCompleted': ['Download completato', 'Download completed'],
-    'settings.notification.downloadFailed': ['Download fallito', 'Download failed'],
-    'settings.notification.batchCompleted': ['Stagione o serie completata', 'Season or series completed'],
-    'settings.notification.batchFailed': ['Stagione o serie fallita', 'Season or series failed'],
-    'settings.notification.domainFound': ['Nuovo dominio trovato', 'New domain found'],
-    'settings.notification.domainApplied': ['Dominio aggiornato', 'Domain updated'],
-    'settings.notification.hookFailed': ['Hook fallito', 'Hook failed'],
-    'settings.notification.requests': ['Richieste', 'Requests'],
-    'settings.notification.directDownloads': ['Download diretti', 'Direct downloads'],
     'settings.folderUnavailable': ['Cartella download non utilizzabile: {reason}', 'Download folder cannot be used: {reason}'],
     'settings.windowsOnly': ['La scelta cartella nativa è disponibile solo su Windows.', 'The native folder picker is available only on Windows.'],
     'settings.domainEmpty': ['Il dominio non può essere vuoto', 'Domain cannot be empty'],
@@ -1746,7 +1643,6 @@
     'ui.title.raiplayNeedsPermission': ['Serve il permesso Download per RaiPlay', 'RaiPlay requires the Download permission'],
     // Library associations
     'ui.lib.type.film': ['Film', 'Movie'],
-    'ui.lib.type.episode': ['Serie', 'Series'],
     'ui.lib.type.anime': ['Anime', 'Anime'],
     'ui.lib.origin.download': ['Scaricata', 'Downloaded'],
     'ui.lib.origin.matched': ['Riconosciuta per anno', 'Matched by year'],

@@ -28,4 +28,4 @@ Senza queste informazioni è quasi impossibile capire quale codice stia girando.
 
 **Log**
 Output rilevante del container (`docker compose logs web`) o della console del
-pannello. Rimuovi token, URL di webhook e canali di notifica prima di incollarlo.
+pannello. Rimuovi token e altri dati sensibili prima di incollarlo.
