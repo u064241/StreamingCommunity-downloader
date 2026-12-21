@@ -297,4 +297,13 @@ test('(e) a coming-soon preview shows the release date, as the card badge does',
   const html2 = app.run('_cardPreviewEl.innerHTML');
   assert.match(html2, /<span class="cp-upcoming upcoming-date"><span data-i18n="catalog\.upcoming">catalog\.upcoming<\/span><\/span>/, "no date: plain label");
   assert.doesNotMatch(html2, /uscita il/);
+  // A series with no season out, even without the coming_soon flag: no Riproduci.
+  const noSeasons = {...series, id: 13, coming_soon: false, seasons_count: 0, release_date: null};
+  app.context.list = [noSeasons];
+  app.run('_searchResults = list');
+  const zero = fakeCard(0);
+  app.context.ev = zero.event;
+  app.run('_onCardPreviewOver(ev)');
+  app.flush();
+  assert.doesNotMatch(app.run('_cardPreviewEl.innerHTML'), /cp-btn-play/);
 });

@@ -221,7 +221,9 @@ function cardArtworkUrl(value, item) {
 // address the catalogue already gave (page_url). Nothing else is resolved.
 function _cardWatchAttrs(item, source) {
   // A title not out yet has no playable page on the source: no Riproduci.
-  if (item.coming_soon) return null;
+  // A series with no season out ("0 stagioni") is the same case, and its
+  // watch page answers 404 even when the date lookup did not flag it.
+  if (item.coming_soon || (item.type === 'tv' && item.seasons_count === 0)) return null;
   if (source === 'streamingcommunity' && item.id != null) {
     return {action: 'search:watch', 'title-id': String(item.id)};
   }
