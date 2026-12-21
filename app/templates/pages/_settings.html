@@ -434,24 +434,14 @@
         <p class="settings-section-label" data-i18n="engines.title">Motori</p>
         <p class="settings-section-hint" data-i18n="engines.hint">Motori esterni usati da download e conversione. Si aggiornano solo su tua richiesta, con verifica SHA-256.</p>
         <div id="engines-list" class="form-text" role="status" aria-live="polite"></div>
-        <div class="d-flex flex-wrap gap-2 mt-2">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-action="cfg:refreshEngines" data-i18n="engines.refresh">Ricontrolla</button>
+        <div id="engines-action" class="settings-actions mt-2" hidden>
+          <button type="button" class="btn btn-info btn-sm" data-action="cfg:updateEngines" data-i18n="engines.update.all">Aggiorna motori</button>
+          <span class="form-text" data-i18n="engines.update.hint">Chiede conferma per ogni motore da aggiornare. Download da GitHub verificato con SHA-256.</span>
         </div>
-        <div class="settings-actions mt-2">
-          <button type="button" class="btn btn-info btn-sm" data-action="cfg:updateFfmpeg" data-i18n="ui.ffmpeg.update">Aggiorna FFmpeg</button>
-          <span class="form-text" data-i18n="ui.ffmpeg.hint">Disponibile indipendentemente dal profilo hardware: aggiorna il fallback FFmpeg verificato.</span>
-          <div id="ffmpeg-update-feedback" class="form-text"></div>
-        </div>
-        <div class="settings-actions mt-2">
-          <button type="button" class="btn btn-info btn-sm" data-action="cfg:checkYtdlp" data-i18n="ui.ytdlp.check">Controlla yt-dlp</button>
-          <span class="form-text" data-i18n="ui.ytdlp.hint">Motore dei download RaiPlay (yt-dlp.exe). Controllo e aggiornamento su richiesta da GitHub, verificati con SHA-256.</span>
-          <div id="ytdlp-status" class="form-text" role="status" aria-live="polite"></div>
-        </div>
-        <div class="settings-actions mt-2">
-          <button type="button" class="btn btn-info btn-sm" data-action="cfg:checkAria2" data-i18n="ui.aria2.check">Controlla aria2c</button>
-          <span class="form-text" data-i18n="ui.aria2.hint">Motore opzionale per i segmenti HLS (aria2c.exe). Se non è nel PATH, il controllo offre il download da GitHub, verificato con SHA-256.</span>
-          <div id="aria2-status" class="form-text" role="status" aria-live="polite"></div>
-        </div>
+        <div id="engines-progress" class="form-text mt-2" role="status" aria-live="polite"></div>
+        <div id="ffmpeg-update-feedback" class="form-text"></div>
+        <div id="ytdlp-status" class="form-text" role="status" aria-live="polite"></div>
+        <div id="aria2-status" class="form-text" role="status" aria-live="polite"></div>
       </div>
       <div class="settings-section">
         <p class="settings-section-label" data-i18n="settings.hardware.title">Hardware e suggerimenti</p>

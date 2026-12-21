@@ -1654,10 +1654,7 @@ async function _copyWithToast(text, what) {
 
 registerActions({
   'cfg:probeHardware': () => probeHardware(),
-  'cfg:updateFfmpeg': () => updateFfmpeg(),
-  'cfg:checkYtdlp': () => checkYtdlp(),
-  'cfg:checkAria2': () => checkAria2(),
-  'cfg:refreshEngines': () => refreshEngines(true),
+  'cfg:updateEngines': () => updateEngines(),
   'cfg:performanceProfile': (d, el) => selectPerformanceProfile(el.value),
   'cfg:resetConservative': () => resetConservativePreset(),
   'cfg:softetherStatus': () => loadSoftEtherStatus(),
@@ -1836,6 +1833,28 @@ function _refreshToolsBanner() {
 // Rows only report state; the actions live in the Motori section and keep
 // their confirmation and SHA-256 path. Nothing installs from the rows.
 const ENGINE_LABELS = {ytdlp: 'yt-dlp', aria2: 'aria2c', ffmpeg: 'FFmpeg'};
+const ENGINE_KEYS = ['ytdlp', 'aria2', 'ffmpeg'];
+
+// One button for all engines: each engine's own flow runs in turn (its own
+// confirmation and SHA-256 check). Only engines that are missing or outdated.
+async function updateEngines() {
+  const progress = document.getElementById('engines-progress');
+  const button = document.querySelector('[data-action="cfg:updateEngines"]');
+  if (button) button.disabled = true;
+  try {
+    for (const key of ENGINE_KEYS) {
+      if (!lastEnginesSnap || !engineRowState(key, lastEnginesSnap).button) continue;
+      if (progress) progress.textContent = t('engines.update.running', {engine: ENGINE_LABELS[key]});
+      if (key === 'ytdlp') await checkYtdlp();
+      else if (key === 'aria2') await checkAria2();
+      else await updateFfmpeg();
+    }
+  } finally {
+    if (progress) progress.textContent = '';
+    if (button) button.disabled = false;
+    await refreshEngines();
+  }
+}
 
 /** Pure: what a row says and whether its button applies. */
 function engineRowState(key, snap) {
@@ -1864,11 +1883,18 @@ function engineRowText(row) {
   }
 }
 
-// Status only: the actions (Controlla / Aggiorna) are the buttons right below
-// this list in the same section, so the rows carry no button of their own.
+// Status rows only. The one action button below the list shows when at least
+// one engine is missing or outdated (automatic check, cached by the server).
+let lastEnginesSnap = null;
+
 function renderEngines(list, snap) {
+  lastEnginesSnap = snap;
+  const action = document.getElementById('engines-action');
+  if (action) {
+    action.hidden = !ENGINE_KEYS.some(key => engineRowState(key, snap).button);
+  }
   list.replaceChildren();
-  for (const key of ['ytdlp', 'aria2', 'ffmpeg']) {
+  for (const key of ENGINE_KEYS) {
     const row = engineRowState(key, snap);
     const line = document.createElement('div');
     line.className = 'd-flex align-items-center flex-wrap gap-2 mb-1';
