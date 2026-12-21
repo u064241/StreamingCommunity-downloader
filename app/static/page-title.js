@@ -554,7 +554,14 @@ function _tpRenderCta() {
   if (_tp.comingSoon) {
     const date = releaseDateLabel(_tp.releaseDate);
     const line = date ? t('title.upcomingOn', {date}) : t('title.unavailable');
-    document.getElementById('th-cta').innerHTML = `<span class="badge upcoming-date">${escapeHtml(line)}</span>`;
+    // As on the source: the play button stays active, the date sits beside it.
+    const play = (_tp.source === 'streamingcommunity' && _tp.id != null) ? `
+    <button class="btn btn-primary" data-action="tp:watchTitle">
+      <i class="ti ti-player-play me-1"></i>${t('ui.files.play')}
+    </button>` : '';
+    document.getElementById('th-cta').innerHTML = `
+    <span class="badge upcoming-date">${escapeHtml(line)}</span>
+    ${play}`;
     return;
   }
   const wants = !can('DOWNLOAD');
@@ -590,7 +597,7 @@ function _tpRenderCta() {
   // and anime watch per episode, from the rows below.
   const watch = (_tp.type === 'movie' && _tp.source === 'streamingcommunity' && _tp.id != null) ? `
     <button class="btn btn-outline-secondary" data-action="tp:watchTitle">
-      <i class="ti ti-player-play me-1"></i>${t('ui.card.watch')}
+      <i class="ti ti-player-play me-1"></i>${t('ui.files.play')}
     </button>` : '';
 
   // The date banner of a series with a season not out yet, beside the buttons.

@@ -102,8 +102,12 @@ test('upcoming detail disables the primary action but available seasons remain u
   const appSrc = fs.readFileSync('app/static/app.js', 'utf8').replace(/\r\n/g, '\n');
   vm.runInContext(appSrc.match(/function releaseDateLabel\(iso\) \{[\s\S]*?\n\}\n/)[0], app.context);
   vm.runInContext(fs.readFileSync('app/static/page-title.js', 'utf8'), app.context);
-  app.run('_tp = {comingSoon: true}; _tpRenderCta(); tpPrimary();');
+  app.run('_tp = {comingSoon: true, source: "streamingcommunity", id: 66829}; _tpRenderCta(); tpPrimary();');
   assert.match(app.element('th-cta').innerHTML, /non ancora disponibile/);
+  // The play button stays active like the source's, labelled Riproduci.
+  assert.match(app.element('th-cta').innerHTML, /data-action="tp:watchTitle"/);
+  assert.match(app.element('th-cta').innerHTML, /Riproduci/);
+  assert.doesNotMatch(app.element('th-cta').innerHTML, /disabled/);
   // With the premiere date known, the page says when instead of the generic line.
   app.run('_tp = {comingSoon: true, releaseDate: "2027-03-14"}; _tpRenderCta();');
   assert.match(app.element("th-cta").innerHTML, /In arrivo il 14 marzo 2027/);
