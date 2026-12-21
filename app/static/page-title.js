@@ -554,15 +554,9 @@ function _tpRenderCta() {
   if (_tp.comingSoon) {
     const date = releaseDateLabel(_tp.releaseDate);
     const line = date ? t('title.upcomingOn', {date}) : t('title.unavailable');
-    // As on the source: the play button stays active, the date sits beside it.
-    // A film not out yet has no page on the source: no Riproduci.
-    const play = (_tp.source === 'streamingcommunity' && _tp.id != null && _tp.type !== 'movie') ? `
-    <button class="btn btn-play-white" data-action="tp:watchTitle">
-      <i class="ti ti-player-play me-1"></i>${t('ui.files.play')}
-    </button>` : '';
+    // Not out yet: the date only, no play button (the source has no page for it).
     document.getElementById('th-cta').innerHTML = `
-    <span class="badge upcoming-date">${escapeHtml(line)}</span>
-    ${play}`;
+    <span class="badge upcoming-date">${escapeHtml(line)}</span>`;
     return;
   }
   const wants = !can('DOWNLOAD');

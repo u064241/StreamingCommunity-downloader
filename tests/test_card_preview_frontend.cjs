@@ -288,6 +288,8 @@ test('(e) a coming-soon preview shows the release date, as the card badge does',
   app.flush();
   const html = app.run('_cardPreviewEl.innerHTML');
   assert.match(html, /<span class="cp-upcoming upcoming-date">title.upcomingOn 14 marzo 2027<\/span>/);
+  // Not out yet: no Riproduci in the zoom either.
+  assert.doesNotMatch(html, /cp-btn-play/);
   const other = fakeCard(1);
   app.context.ev = other.event;
   app.run('_onCardPreviewOver(ev)');

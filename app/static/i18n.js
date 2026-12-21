@@ -15,7 +15,7 @@
       'nav.myRequests': 'Le mie richieste', 'nav.files': 'File', 'nav.settings': 'Impostazioni',
       'help.title': 'Come si usa?', 'help.subtitle': 'Una guida rapida alle funzioni principali del portale.',
       'help.search.title': '1. Cerca un titolo', 'help.search.text': 'Scegli la sorgente, scrivi il titolo e premi Cerca. Apri la card per vedere stagioni, episodi e dettagli.',
-      'help.download.title': '2. Scegli e scarica', 'help.download.text': 'Nella preview seleziona stagione ed episodi. Usa l’icona di download; il lavoro apparirà nella coda Download. Sulle card, Scarica compare solo per i film; Riproduci apre la pagina della sorgente nel browser; i titoli in arrivo hanno solo Riproduci.',
+      'help.download.title': '2. Scegli e scarica', 'help.download.text': 'Nella preview seleziona stagione ed episodi. Usa l’icona di download; il lavoro apparirà nella coda Download. Sulle card, Scarica compare solo per i film; Riproduci apre la pagina della sorgente nel browser; i titoli in arrivo mostrano solo la data.',
       'help.queue.title': '3. Controlla la coda', 'help.queue.text': 'Da Download puoi filtrare i lavori, vedere l’avanzamento, ritentare gli errori e aprire la cartella dei file completati.',
       'help.settings.title': '4. Configura il portale', 'help.settings.text': 'In Impostazioni puoi scegliere cartelle, profilo sorgente, conversione e notifiche. In Download, la sezione Motori mostra yt-dlp, aria2c e FFmpeg, con il pulsante per controllarli o aggiornarli.',
       'help.sources.title': '5. Sorgenti e ricerca', 'help.sources.text': 'Cambia sorgente sopra la ricerca. Se una sorgente non risponde, prova un’altra o attendi la fine della pausa automatica.',
