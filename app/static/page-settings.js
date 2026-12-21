@@ -564,7 +564,8 @@ const _SETTINGS_TAB_LOADERS = {
   // Loaded here rather than at boot. It was the one settings pane fed by a
   // prefetch the whole application waited on before it could show any page
   // at all, for data only this tab reads.
-  librerie: () => Promise.all([loadLibraries().then(renderLibrariesList), loadDownloadDirectory()]),
+  // Only the default download folder is left here; the libraries list is gone.
+  librerie: () => Promise.all([loadLibraries(), loadDownloadDirectory()]),
   log: () => loadApplicationLogs(),
   generali: () => loadGeneralSettings(),
   associazioni: () => loadLibraryAssociations(),
@@ -572,8 +573,6 @@ const _SETTINGS_TAB_LOADERS = {
   // Both read the same endpoint, and _loadAppSettings() shares the promise, so
   // this is still one fetch.
   download: () => Promise.all([loadPerfSettings(), loadOutputSettings(), loadVideoSettings(), loadSourceProtection(), refreshEngines()]),
-  notifiche: () => loadNotificationChannels(),
-  hook: () => loadHooks(),
   mcp: () => loadMcpSettings(),
 };
 
@@ -704,7 +703,7 @@ async function restoreSettingsBackup(file) {
 
 // Tabs whose panes only talk to MANAGE_SETTINGS endpoints: without it they would
 // render as empty panes fed by 403s.
-const _SETTINGS_TABS_NEED_MANAGE = ['sorgente', 'librerie', 'associazioni', 'nomi', 'download', 'notifiche', 'hook', 'mcp', 'log', 'generali'];
+const _SETTINGS_TABS_NEED_MANAGE = ['sorgente', 'librerie', 'associazioni', 'nomi', 'download', 'mcp', 'log', 'generali'];
 
 let _settingsTab = 'sorgente';
 const _settingsLoaded = new Set();

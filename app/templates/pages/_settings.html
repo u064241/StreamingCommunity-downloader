@@ -26,7 +26,7 @@
           <a class="nav-link active" href="#" data-settings-tab="sorgente" role="tab" aria-selected="true" aria-controls="settings-pane-sorgente" data-i18n="settings.source">Sorgente</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link" href="#" data-settings-tab="librerie" data-i18n="settings.libraries">Librerie</a>
+          <a class="nav-link" href="#" data-settings-tab="librerie" data-i18n="settings.download.folder.tab">Cartella download</a>
         </li>
         <li class="nav-item">
           <a class="nav-link" href="#" data-settings-tab="associazioni" data-i18n="settings.associations">Associazioni</a>
@@ -36,12 +36,6 @@
         </li>
         <li class="nav-item">
           <a class="nav-link" href="#" data-settings-tab="download" data-i18n="downloads.title">Download</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="#" data-settings-tab="notifiche" data-i18n="settings.notifications">Notifiche</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="#" data-settings-tab="hook">Hook</a>
         </li>
         <li class="nav-item">
           <a class="nav-link" href="#" data-settings-tab="mcp">MCP</a>
@@ -257,38 +251,6 @@
         <div class="settings-actions">
           <button class="btn btn-primary btn-sm" data-action="cfg:saveDownloadDirectory" id="save-download-directory" data-i18n="settings.save.folder">Salva cartella</button>
           <div id="download-directory-feedback" class="form-text"></div>
-        </div>
-      </div>
-
-      <!-- ── Librerie e cartelle ───────────────────────────────────────── -->
-      <div class="settings-section">
-        <p class="settings-section-label" data-i18n="settings.media.libraries">Librerie multimediali</p>
-        <p class="settings-section-hint" data-i18n="settings.where.downloaded.files.are.stored.with.one.folder">
-          Dove finiscono i file scaricati, una cartella per tipo di contenuto.
-        </p>
-        <p class="settings-section-hint">
-          <strong data-i18n="settings.docker.requires.the.path.inside.the.container">Su Docker serve il percorso interno al container</strong><span data-i18n="settings.that.is">, cioè</span>
-          <code>/app/videos/&lt;cartella nel volume&gt;</code> <span data-i18n="settings.for.example">— per esempio</span>
-          <code>/app/videos/Anime</code><span data-i18n="settings.the.host.path">. Il percorso dell&rsquo;host
-          (</span><code>N:\Jellyfin\Anime</code>, <code>/srv/nfs/storage/Anime</code><span data-i18n="settings.belongs.in">) va nel</span>
-          <code>docker-compose.yml</code><span data-i18n="settings.not.here.it.is.the.part.before.the">, non qui: è la parte a sinistra dei due punti nel
-          volume montato su</span> <code>/app/videos</code>.
-        </p>
-        <div id="libraries-list" class="mb-2"></div>
-        <button class="btn btn-sm btn-outline-secondary" data-action="cfg:addLibrary">
-          <i class="ti ti-plus me-1"></i><span data-i18n="settings.add.library">Aggiungi libreria</span>
-        </button>
-
-        <label class="form-label mt-3" for="excluded-input" data-i18n="settings.excluded.folders">Cartelle escluse</label>
-        <input type="text" id="excluded-input" class="form-control"
-               placeholder="lost+found, .recycle, @eaDir, ...">
-        <div class="form-text" data-i18n="settings.comma.separated.names.ignored.when.browsing.libraries">Nomi separati da virgola, ignorati sfogliando le librerie.</div>
-
-        <div class="settings-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-action="cfg:saveLibraries" id="save-libraries-btn" data-i18n="settings.save.libraries.and.folders">
-            Salva librerie e cartelle
-          </button>
-          <div id="libraries-feedback" class="form-text"></div>
         </div>
       </div>
       </div>
@@ -606,104 +568,6 @@
             Salva formato
           </button>
           <div id="output-feedback" class="form-text"></div>
-        </div>
-      </div>
-      </div>
-
-      <div class="settings-pane" data-settings-pane="notifiche" style="display:none">
-      <!-- ── Notifiche ─────────────────────────────────────────────────── -->
-      <div class="settings-section">
-        <p class="settings-section-label" data-i18n="settings.notifications">Notifiche</p>
-        <p class="settings-section-hint">
-          <span data-i18n="settings.forward.panel.notifications.to.discord.telegram.ntfy.email">Inoltra le notifiche del pannello a Discord, Telegram, ntfy, email e altri servizi.
-          Un canale è una URL Apprise, ad esempio</span>
-          <code>discord://id_webhook/token_webhook</code> <span data-i18n="settings.or">oppure</span> <code>tgram://token_bot/id_chat</code>.
-          <a href="https://github.com/caronc/apprise/wiki#notification-services" target="_blank"
-             rel="noopener noreferrer" data-i18n="settings.full.list.of.services.and.url.formats">Elenco completo dei servizi e formato delle URL</a>.
-        </p>
-        <p class="settings-section-hint settings-warn">
-          <i class="ti ti-alert-triangle me-1"></i>
-          <span data-i18n="settings.these.channels.belong.to">Questi canali sono</span> <strong data-i18n="settings.the.panel.not.individual.users">del pannello, non del singolo utente</strong><span data-i18n="settings.they.receive.events.from">: ricevono gli
-          eventi di</span> <em data-i18n="settings.everyone">tutti</em><span data-i18n="settings.including.requests.and.downloads.started.by.others.treat">, comprese le richieste e i download avviati da altri. Pensali
-          come un canale di amministrazione — un webhook su un canale Discord privato, non un
-          gruppo condiviso con chi usa il pannello. Con «Tutti gli eventi» attivo su una libreria
-          usata da più persone il volume può essere notevole: conviene scegliere solo gli eventi
-          che ti interessano davvero.</span>
-        </p>
-        <div id="notif-channels-list" class="mb-2"></div>
-
-        <div id="notif-channel-form" class="row g-2 mb-2" style="display:none">
-          <div class="col-sm-4">
-            <input type="text" id="notif-channel-name" class="form-control" placeholder="Nome (es. Discord admin)" data-i18n-placeholder="settings.name.e.g.discord.admin">
-          </div>
-          <div class="col-sm-6">
-            <input type="text" id="notif-channel-url" class="form-control" placeholder="discord://id_webhook/token_webhook">
-          </div>
-          <div class="col-sm-2 d-grid">
-            <button type="button" class="btn btn-primary btn-sm" data-action="cfg:saveChannel"
-                    id="notif-channel-save-btn" data-i18n="settings.add">Aggiungi</button>
-          </div>
-        </div>
-
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="cfg:toggleChannelForm"
-                id="notif-channel-add-btn">
-          <i class="ti ti-plus me-1"></i><span data-i18n="settings.add.channel">Aggiungi canale</span>
-        </button>
-        <div class="settings-actions">
-          <div id="notif-channels-feedback" class="form-text"></div>
-        </div>
-      </div>
-      </div>
-
-      <div class="settings-pane" data-settings-pane="hook" style="display:none">
-      <!-- ── Webhook ───────────────────────────────────────────────────── -->
-      <div class="settings-section">
-        <p class="settings-section-label">Webhook</p>
-        <p class="settings-section-hint">
-          <span data-i18n="settings.an.http.call.when.a.download.finishes.the">Una chiamata HTTP quando un download finisce. Nel corpo si possono usare</span>
-          <code>{title}</code>, <code>{path}</code>, <code>{status}</code>, <code>{type}</code>,
-          <code>{season}</code>, <code>{episode}</code>, <code>{year}</code> <span data-i18n="settings.and">e</span>
-          <code>{error}</code><span data-i18n="settings.leaving.the.body.empty.sends.json.containing.all">. Con il corpo vuoto viene inviato un JSON con tutti i campi.</span>
-        </p>
-        <p class="settings-section-hint settings-warn">
-          <i class="ti ti-alert-triangle me-1"></i>
-          <span data-i18n="settings.a.webhook.can.also.point.to.local.network">Un webhook pu&ograve; puntare anche a servizi della rete locale. Il pannello non
-          restituisce mai la risposta ricevuta, solo l&rsquo;esito: chi configura un hook sa se ha
-          funzionato, non cosa ha risposto l&rsquo;altro capo.</span>
-        </p>
-
-        <div id="hooks-list" class="mb-2"></div>
-
-        <div id="hook-form" class="row g-2 mb-2" style="display:none">
-          <div class="col-sm-4">
-            <input type="text" id="hook-name" class="form-control" placeholder="Nome (es. Jellyfin)" data-i18n-placeholder="settings.name.e.g.jellyfin">
-          </div>
-          <div class="col-sm-5">
-            <input type="text" id="hook-url" class="form-control" placeholder="http://jellyfin.local:8096/...">
-          </div>
-          <div class="col-sm-3">
-            <select id="hook-method" class="form-select">
-              <option value="POST">POST</option>
-              <option value="PUT">PUT</option>
-              <option value="GET">GET</option>
-            </select>
-          </div>
-          <div class="col-12">
-            <textarea id="hook-body" class="form-control" rows="2"
-                      placeholder="Corpo, opzionale." data-i18n-placeholder="settings.body.optional"></textarea>
-          </div>
-          <div class="col-12 d-flex justify-content-end">
-            <button type="button" class="btn btn-primary btn-sm" data-action="cfg:saveHook" id="hook-save-btn" data-i18n="settings.add">
-              Aggiungi
-            </button>
-          </div>
-        </div>
-
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="cfg:toggleHookForm" id="hook-add-btn">
-          <i class="ti ti-plus me-1"></i><span data-i18n="settings.add.webhook">Aggiungi webhook</span>
-        </button>
-        <div class="settings-actions">
-          <div id="hooks-feedback" class="form-text"></div>
         </div>
       </div>
       </div>
