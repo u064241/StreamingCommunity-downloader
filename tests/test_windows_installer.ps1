@@ -100,7 +100,14 @@ New-Item -ItemType Directory -Path (Join-Path $oldJson 'logs') | Out-Null
 $oldLegacy = New-OldCopy (Join-Path $fixture 'old-legacy')
 $oldShortcut = New-OldCopy (Join-Path $fixture 'old-shortcut')
 $oldData = New-OldCopy (Join-Path $fixture 'old-data') @('data.json')
-$oldExtra = New-OldCopy (Join-Path $fixture 'old-extra') @('notes.txt')
+$oldExtra = New-OldCopy (Join-Path $fixture 'old-extra') @('notes.txt', "$AppName.failed-1.exe")
+New-Item -ItemType Directory -Path (Join-Path $oldExtra 'sub\deep') -Force | Out-Null
+[IO.File]::WriteAllText((Join-Path $oldExtra 'sub\deep\file.txt'), 'x')
+# A junction inside an old copy: removed as a link, its target never entered.
+$junctionTarget = Join-Path $fixture 'junction-target'
+New-Item -ItemType Directory -Path $junctionTarget | Out-Null
+[IO.File]::WriteAllText((Join-Path $junctionTarget 'keep.txt'), 'keep')
+New-Item -ItemType Junction -Path (Join-Path $oldExtra 'link') -Target $junctionTarget | Out-Null
 $startLink = Join-Path $fixture 'programs\StreamingCommunity Downloader.lnk'
 $portableLink = Join-Path $fixture 'programs (portable)\StreamingCommunity Downloader.lnk'
 $desktopLink = Join-Path $fixture 'desktop\StreamingCommunity Downloader.lnk'
@@ -147,14 +154,14 @@ try {
     Write-Output 'PASS: one Installed apps entry; legacy and orphan keys removed, other real copy kept'
 
     $installLog = Get-Content -LiteralPath (Join-Path $fixture 'install.log') -Raw
-    foreach ($gone in @($oldJson, $oldLegacy, $oldShortcut)) {
+    foreach ($gone in @($oldJson, $oldLegacy, $oldShortcut, $oldExtra)) {
         if (Test-Path -LiteralPath $gone) { throw "Old copy not removed: $gone" }
     }
     foreach ($link in @($startLink, $portableLink, $desktopLink)) {
         if (Test-Path -LiteralPath $link) { throw "Shortcut to a removed copy kept: $link" }
     }
-    if ((Test-Path -LiteralPath (Join-Path $oldExtra "$AppName.exe")) -or
-        -not (Test-Path -LiteralPath (Join-Path $oldExtra 'notes.txt'))) { throw 'Old copy with a foreign file: wrong clean-up' }
+    if (-not $installLog.Contains("Old copy removed: $oldExtra (")) { throw 'Whole-folder removal not logged' }
+    if ((Get-Content -LiteralPath (Join-Path $junctionTarget 'keep.txt') -Raw) -ne 'keep') { throw 'Junction target touched' }
     foreach ($kept in $refused) {
         if (-not (Test-Path -LiteralPath $kept)) { throw "Refused folder removed: $kept" }
         if (-not $installLog.Contains('Old copy kept (')) { throw 'No refusal in the setup log' }
@@ -172,13 +179,19 @@ try {
     if ($paths -contains $oldJson -or $paths -contains $oldExtra -or -not ($paths -contains $oldData)) {
         throw "installs.json not updated: $($paths -join ', ')"
     }
-    Write-Output 'PASS: old copies (installs.json, legacy key, shortcuts) removed with their shortcuts; data, system and foreign folders kept with a logged reason'
+    Write-Output 'PASS: old copies (installs.json, legacy key, shortcuts) removed as whole folders with their shortcuts, junction target kept; data, system and foreign folders kept with a logged reason'
 
     # Reinstall over the same folder: program files replaced, data untouched.
     [IO.File]::WriteAllText((Join-Path $location 'data.json'), '{"keep":"app"}')
     [IO.File]::WriteAllText((Join-Path $localData 'data.json'), '{"keep":"local"}')
     [IO.File]::WriteAllText((Join-Path $localData 'panel.db'), 'db-before-upgrade')
+    $failedLeftovers = @("$AppName.failed.exe", "$AppName.failed-0123456789abcdef.exe") | ForEach-Object { Join-Path $location $_ }
+    foreach ($file in $failedLeftovers) { [IO.File]::WriteAllText($file, 'rolled back') }
     Invoke-Setup @() 'upgrade.log'
+    foreach ($file in $failedLeftovers) {
+        if (Test-Path -LiteralPath $file) { throw "Reinstall kept a rollback leftover: $file" }
+    }
+    Write-Output 'PASS: reinstall removes *.failed*.exe from the install folder'
     if ((Get-Content -LiteralPath (Join-Path $location 'data.json') -Raw) -ne '{"keep":"app"}' -or
         (Get-Content -LiteralPath (Join-Path $localData 'data.json') -Raw) -ne '{"keep":"local"}' -or
         (Get-Content -LiteralPath (Join-Path $localData 'panel.db') -Raw) -ne 'db-before-upgrade') { throw 'Reinstall changed user data' }
@@ -201,6 +214,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $localData 'panel.db'), 'db')
     New-Item -ItemType Directory -Path (Join-Path $localData 'yt-dlp') -Force | Out-Null
     [IO.File]::WriteAllText((Join-Path $location "$AppName.previous-0123456789abcdef.exe"), 'old')
+    [IO.File]::WriteAllText((Join-Path $location "$AppName.failed-1.exe"), 'rolled back')
     Write-Installs @($location, $oldData)
     $process = Start-Process -FilePath (Join-Path $location 'unins000.exe') -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw 'Test uninstaller failed' }
@@ -211,6 +225,7 @@ try {
     }
     if (Test-Path -LiteralPath (Join-Path $location "$AppName.exe")) { throw 'Program not removed' }
     if (Test-Path -LiteralPath (Join-Path $location "$AppName.previous-0123456789abcdef.exe")) { throw 'Update backup not removed' }
+    if (Test-Path -LiteralPath (Join-Path $location "$AppName.failed-1.exe")) { throw 'Rollback leftover not removed by uninstall' }
     if (Test-Path -LiteralPath (Join-Path $localData 'yt-dlp')) { throw 'Managed engines not removed' }
     $paths = Get-InstallPaths
     if ($paths -contains $location -or -not ($paths -contains $oldData)) { throw "Uninstall did not update installs.json: $($paths -join ', ')" }

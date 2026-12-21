@@ -82,14 +82,37 @@ def test_prune_keeps_only_the_newest_backup_within_seven_days(tmp_path):
     now = 1_800_000_000.0
     exe = _copy(tmp_path) / EXE
     _backups(tmp_path, now, {"a": 1, "b": 3, "c": 20})
-    (tmp_path / "StreamingCommunityDownloader.failed-1.exe").write_bytes(b"x")
     (tmp_path / "Other.previous-1.exe").write_bytes(b"x")
     removed = portable_updates.prune_update_backups(exe, now=now)
     assert sorted(p.name for p in removed) == [
         "StreamingCommunityDownloader.previous-b.exe", "StreamingCommunityDownloader.previous-c.exe"]
     assert (tmp_path / "StreamingCommunityDownloader.previous-a.exe").exists()
     assert exe.exists() and (tmp_path / "Other.previous-1.exe").exists()
-    assert (tmp_path / "StreamingCommunityDownloader.failed-1.exe").exists()
+
+
+def test_prune_removes_every_failed_rollback_leftover_at_start(tmp_path):
+    now = 1_800_000_000.0
+    exe = _copy(tmp_path) / EXE
+    _backups(tmp_path, now, {"a": 1})
+    for name in ("StreamingCommunityDownloader.failed.exe", "StreamingCommunityDownloader.failed-1.exe"):
+        path = tmp_path / name
+        path.write_bytes(b"x")
+        os.utime(path, (now, now))  # brand new: removed regardless of age
+    (tmp_path / "Other.failed.exe").write_bytes(b"x")
+    (tmp_path / "StreamingCommunityDownloader.failed-dir.exe").mkdir()
+    removed = portable_updates.prune_update_backups(exe, now=now)
+    assert sorted(p.name for p in removed) == [
+        "StreamingCommunityDownloader.failed-1.exe", "StreamingCommunityDownloader.failed.exe"]
+    assert (tmp_path / "StreamingCommunityDownloader.previous-a.exe").exists()
+    assert (tmp_path / "Other.failed.exe").exists() and exe.exists()
+    assert (tmp_path / "StreamingCommunityDownloader.failed-dir.exe").is_dir()
+
+
+def test_prune_never_deletes_a_running_failed_exe(tmp_path):
+    exe = tmp_path / "StreamingCommunityDownloader.failed.exe"
+    exe.write_bytes(b"running")
+    assert portable_updates.prune_update_backups(exe) == []
+    assert exe.exists()
 
 
 def test_prune_removes_the_last_backup_after_seven_days(tmp_path):

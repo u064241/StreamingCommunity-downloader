@@ -485,23 +485,28 @@ def prune_update_backups(exe, now=None):
     Each in-app update leaves a copy of the replaced EXE (~110 MB) beside the
     app, written when the update ran (its mtime). Called once the new version
     has started: only the newest backup is kept, and only while younger than
-    BACKUP_KEEP. Regular files only (no links); the running EXE is never a
+    BACKUP_KEEP. ``<exe>.failed*.exe`` (left by a rollback) are always
+    removed. Regular files only (no links); the running EXE is never a
     candidate. Returns the removed paths.
     """
     exe = Path(exe)
     now = time.time() if now is None else now
+    stem = Path(EXE).stem.lower()
     backups = []
+    failed = []
     for entry in os.scandir(exe.parent):
         name = entry.name.lower()
-        if (not name.startswith(Path(EXE).stem.lower() + ".previous-") or not name.endswith(".exe")
-                or entry.is_symlink() or not entry.is_file(follow_symlinks=False)
+        if (not name.endswith(".exe") or entry.is_symlink() or not entry.is_file(follow_symlinks=False)
                 or os.path.normcase(entry.path) == os.path.normcase(str(exe))):
             continue
-        backups.append((entry.stat(follow_symlinks=False).st_mtime, Path(entry.path)))
+        if name.startswith(stem + ".failed"):
+            failed.append(Path(entry.path))
+        elif name.startswith(stem + ".previous-"):
+            backups.append((entry.stat(follow_symlinks=False).st_mtime, Path(entry.path)))
     backups.sort(reverse=True)
     removed = []
-    for index, (mtime, path) in enumerate(backups):
-        if index == 0 and now - mtime < BACKUP_KEEP:
+    for index, (mtime, path) in enumerate(backups + [(None, p) for p in sorted(failed)]):
+        if mtime is not None and index == 0 and now - mtime < BACKUP_KEEP:
             continue
         try:
             path.unlink()

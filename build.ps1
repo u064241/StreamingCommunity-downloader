@@ -465,6 +465,9 @@ Name: "{group}\{cm:UninstallName}"; Filename: "{uninstallexe}"; Check: not IsUpd
 Name: "{autodesktop}\StreamingCommunity Downloader"; Filename: "{app}\$AppName.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsUpdateExtract
 [Run]
 Filename: "{app}\$AppName.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runascurrentuser; Check: not IsUpdateExtract
+[InstallDelete]
+; Rollback leftovers of in-app updates: never kept across an install or update.
+Type: files; Name: "{app}\$AppName.failed*.exe"
 [UninstallDelete]
 ; Program files the app itself creates in {app}: always removed with it.
 Type: files; Name: "{app}\$AppName.previous-*.exe"
@@ -617,8 +620,9 @@ end;
 // Start menu and desktop shortcuts, and the previous {AppId}_is1 folder.
 // Read before the files are installed (the setup rewrites the shortcuts),
 // acted upon after a successful install. A folder is removed only when every
-// check in OldCopyRefusal passes, and then only the program's own files; any
-// other file keeps the folder. Every decision is written to the setup log.
+// check in OldCopyRefusal passes, and then as a whole (settings live in the
+// user's data folder, the program is recreated in {app}). Every decision is
+// written to the setup log.
 
 function InstallsFile: String;
 begin
@@ -833,16 +837,31 @@ begin
       Result := 'user data present (' + Guarded[I] + ')'; Exit; end;
 end;
 
-procedure DeleteMatching(Folder, Pattern: String);
+// Delete everything below Folder. A link or junction is removed as a link:
+// its target is never entered.
+procedure WipeTree(Folder: String; var Files, Dirs, Failed: Integer);
 var
   Rec: TFindRec;
+  Path: String;
 begin
-  if FindFirst(AddBackslash(Folder) + Pattern, Rec) then begin
+  if FindFirst(AddBackslash(Folder) + '*', Rec) then begin
     try
       repeat
-        if (Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0 then
-          if not DeleteFile(AddBackslash(Folder) + Rec.Name) then
-            Log('Old copy: could not delete ' + AddBackslash(Folder) + Rec.Name);
+        if (Rec.Name <> '.') and (Rec.Name <> '..') then begin
+          Path := AddBackslash(Folder) + Rec.Name;
+          if (Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then begin
+            if (Rec.Attributes and 1024) = 0 then WipeTree(Path, Files, Dirs, Failed);
+            if RemoveDir(Path) then Dirs := Dirs + 1
+            else begin
+              Failed := Failed + 1;
+              Log('Old copy: could not delete ' + Path);
+            end;
+          end else if DeleteFile(Path) then Files := Files + 1
+          else begin
+            Failed := Failed + 1;
+            Log('Old copy: could not delete ' + Path);
+          end;
+        end;
       until not FindNext(Rec);
     finally
       FindClose(Rec);
@@ -872,23 +891,29 @@ end;
 
 procedure RemoveOldCopy(Folder: String);
 var
-  Files, Dirs: TArrayOfString;
-  I: Integer;
+  Files, Dirs, Failed: Integer;
   Desktop: String;
 begin
-  Files := ['$AppName.exe', '$AppName-Updater.exe', 'sc-distribution.json',
-    '$AppName.previous-*.exe', '$AppName.failed*.exe', '.portable-update-*.exe',
-    'unins000.exe', 'unins000.dat', 'unins000.msg', 'Register-Portable.ps1', 'Register-Portable.cmd'];
-  Dirs := ['yt-dlp', 'aria2', 'ffmpeg', 'tmp', 'logs', '__pycache__'];
-  for I := 0 to GetArrayLength(Files) - 1 do DeleteMatching(Folder, Files[I]);
-  for I := 0 to GetArrayLength(Dirs) - 1 do
-    if DirExists(AddBackslash(Folder) + Dirs[I]) then DelTree(AddBackslash(Folder) + Dirs[I], True, True, True);
-  if HasApp(Folder) then begin
+  // OldCopyRefusal already passed; never wipe an empty path or a drive root.
+  Folder := NormFolder(Folder);
+  if (Length(Folder) <= 3) or SameFolder(Folder, ExtractFileDrive(Folder)) then begin
+    Log('Old copy kept (empty path or drive root): ' + Folder);
+    Exit;
+  end;
+  // A running copy keeps its EXE locked: then nothing in the folder is touched.
+  if not DeleteFile(AddBackslash(Folder) + '$AppName.exe') then begin
     Log('Old copy kept (program file in use or not deletable): ' + Folder);
     Exit;
   end;
-  if RemoveDir(Folder) then Log('Old copy removed: ' + Folder)
-  else Log('Old copy: program files removed, folder kept (other files inside): ' + Folder);
+  Files := 1;
+  Dirs := 0;
+  Failed := 0;
+  WipeTree(Folder, Files, Dirs, Failed);
+  if RemoveDir(Folder) then
+    Log(Format('Old copy removed: %s (%d files, %d subfolders)', [Folder, Files, Dirs]))
+  else
+    Log(Format('Old copy partly removed: %s (%d files, %d subfolders removed, %d not deletable)', [Folder,
+      Files, Dirs, Failed]));
   DropInstallEntry(Folder);
   DeleteShortcutsInto(Folder, ExpandConstant('{userprograms}\StreamingCommunity Downloader'));
   DeleteShortcutsInto(Folder, ExpandConstant('{userprograms}\StreamingCommunity Downloader (portable)'));

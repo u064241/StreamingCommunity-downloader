@@ -153,10 +153,15 @@ Download the latest release from the
   `%LOCALAPPDATA%\StreamingCommunityDownloader\installs.json`, which the app updates at every
   start, in old uninstall entries or in Start menu/desktop shortcuts) are removed by the setup,
   together with their shortcuts. Only folders that hold the program and its
-  `sc-distribution.json` marker are touched, and only the program's own files: a folder with
-  `data.json`, `panel.db` or `videos`, a system or profile folder, and the settings folder are
-  left alone, with the reason in the setup log. Settings and database are never removed.
+  `sc-distribution.json` marker are touched: a folder with `data.json`, `panel.db`,
+  `schedule.json`, `tmdb.json` or `videos`, a network path, a link or junction, a system or
+  profile folder, and the settings folder are left alone, with the reason in the setup log.
+  Settings and database are never removed.
+- An old copy that passes every check is deleted as a whole folder (all its files and subfolders,
+  counted in the setup log): the setup recreates the program in the chosen folder.
 - An in-app update keeps one backup of the replaced program (`*.previous-*.exe`) for 7 days.
+  Rollback leftovers (`*.failed*.exe`) are deleted by the setup, at the next start of the app and
+  by the uninstaller.
 - No separate portable ZIP is published.
 - The installed version receives update notices and release notes in the panel. Updates are
   user-confirmed and guided by Inno Setup.
