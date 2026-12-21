@@ -91,6 +91,34 @@ function New-UpdateManifest {
     }
 }
 
+function Invoke-GhCommand {
+    # gh can stall on a large upload (2.8.16: no progress for over ten minutes).
+    # Each attempt gets a hard timeout; the caller decides whether to retry.
+    param([string]$GhPath, [string[]]$Arguments, [int]$TimeoutSeconds = 3600)
+    $quoted = $Arguments | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }
+    $process = Start-Process -FilePath $GhPath -ArgumentList $quoted -NoNewWindow -PassThru
+    if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+        $process.Kill()
+        return -1
+    }
+    return $process.ExitCode
+}
+
+function Publish-ReleaseAsset {
+    param([string]$GhPath, [string]$Tag, [string]$Path)
+    $name = Split-Path -Leaf $Path
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $code = Invoke-GhCommand -GhPath $GhPath -Arguments @(
+            'release', 'upload', $Tag, $Path, '--repo', 'u064241/StreamingCommunity-downloader', '--clobber')
+        if ($code -eq 0) {
+            Write-Host "Allegato caricato: $name" -ForegroundColor DarkGray
+            return
+        }
+        Write-Warning "Upload di $name fallito (esito $code, tentativo $attempt di 3)."
+    }
+    throw "Upload di $name fallito dopo 3 tentativi. Elimina la bozza con 'gh release delete $Tag --yes' prima di riprovare."
+}
+
 function Get-AutoReleaseNotes([string]$Version) {
     $previousTag = (& git -C $ProjectRoot tag --sort=-version:refname | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1)
     $range = if ($previousTag) { "$previousTag..HEAD" } else { 'HEAD' }
@@ -1217,8 +1245,15 @@ end;
                 $releaseTarget = 'main'
                 $tag = "v$Version"
                 $notesPath = Join-Path $ProjectRoot "releases\v$Version.md"
-                & $gh.Source release create $tag @releaseFiles --repo 'u064241/StreamingCommunity-downloader' --target $releaseTarget --title "StreamingCommunity Downloader $Version" --notes-file $notesPath --latest
-                if ($LASTEXITCODE -ne 0) { throw "Pubblicazione GitHub fallita per $tag." }
+                # Draft first, assets one by one with timeout and retry, then publish.
+                # A failure leaves a draft, never a published release with missing assets.
+                & $gh.Source release create $tag --draft --repo 'u064241/StreamingCommunity-downloader' --target $releaseTarget --title "StreamingCommunity Downloader $Version" --notes-file $notesPath
+                if ($LASTEXITCODE -ne 0) { throw "Creazione della bozza GitHub fallita per $tag." }
+                foreach ($releaseFile in $releaseFiles) {
+                    Publish-ReleaseAsset -GhPath $gh.Source -Tag $tag -Path $releaseFile
+                }
+                & $gh.Source release edit $tag --repo 'u064241/StreamingCommunity-downloader' --draft=false --latest
+                if ($LASTEXITCODE -ne 0) { throw "Pubblicazione GitHub fallita per ${tag}: la bozza con gli allegati resta da completare." }
                 Write-Host "Release GitHub pubblicata: $tag" -ForegroundColor Green
                 try {
                     & (Join-Path $ProjectRoot 'scripts\github-release-retention.ps1') -PublishedTag $tag -Confirm:$false
