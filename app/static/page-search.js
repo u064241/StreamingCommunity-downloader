@@ -220,10 +220,11 @@ function cardArtworkUrl(value, item) {
 // RaiPlay: Guarda opens the title's public page on www.raiplay.it, the
 // address the catalogue already gave (page_url). Nothing else is resolved.
 function _cardWatchAttrs(item, source) {
-  // A title not out yet has no playable page on the source: no Riproduci.
-  // A series with no season out ("0 stagioni") is the same case, and its
-  // watch page answers 404 even when the date lookup did not flag it.
-  if (item.coming_soon || (item.type === 'tv' && item.seasons_count === 0)) return null;
+  // One rule for every card, rail and zoom: whatever shows the orange
+  // "In arrivo" banner has no Riproduci (the source's watch page is a 404).
+  // A series with no season out ("0 stagioni") is the same case, even when
+  // the date lookup did not flag it and so it has no banner.
+  if (isUpcomingItem(item) || (item.type === 'tv' && item.seasons_count === 0)) return null;
   if (source === 'streamingcommunity' && item.id != null) {
     return {action: 'search:watch', 'title-id': String(item.id)};
   }
@@ -269,7 +270,9 @@ function renderResultCards(items, container, baseIndex,
     const idx = Number.isInteger(item._searchIndex) ? item._searchIndex : baseIndex + i;
     const isMovie = item.type === 'movie';
     const kind = kindBadge(item);
-    const year = itemYear(item);
+    // cardYear: also the premiere year filled in for a row whose only date
+    // was the source's 1970 placeholder (search.fill_placeholder_years).
+    const year = cardYear(item);
     const score = item.score ? parseFloat(item.score).toFixed(1) : null;
     // Wide dashboard cards should prefer the source backdrop. A vertical
     // poster inside a 16:9 frame is forced through object-fit:cover and loses
@@ -1681,9 +1684,17 @@ registerPageHash('search', {
 // Update labels in place: card indices, paging, scroll positions and requests stay intact.
 // The orange date banner of a title not out yet: a film or series flagged
 // coming_soon, or a series with a season not out yet. Date when known.
+// The single test behind the orange "In arrivo" banner, which
+// _cardWatchAttrs reuses so a card with the banner never has Riproduci: a
+// title flagged coming_soon, or a series with a season not out yet
+// (upcoming_seasons, whatever seasons_count says).
+function isUpcomingItem(item) {
+  if (!item) return false;
+  return !!item.coming_soon || (item.type === 'tv' && !!item.upcoming_seasons?.length);
+}
+
 function upcomingBannerHtml(item, cls = 'badge') {
-  const seasonNotOut = item.type === 'tv' && item.upcoming_seasons?.length;
-  if (!item.coming_soon && !seasonNotOut) return '';
+  if (!isUpcomingItem(item)) return '';
   const date = releaseDateLabel(item.release_date);
   const label = date ? escapeHtml(t('title.upcomingOn', {date}))
     : searchLabel(item.coming_soon ? 'catalog.upcoming' : 'catalog.upcomingSeason');
