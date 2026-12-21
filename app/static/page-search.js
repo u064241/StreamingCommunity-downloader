@@ -220,11 +220,11 @@ function cardArtworkUrl(value, item) {
 // RaiPlay: Guarda opens the title's public page on www.raiplay.it, the
 // address the catalogue already gave (page_url). Nothing else is resolved.
 function _cardWatchAttrs(item, source) {
-  // "In arrivo" titles have nothing to play yet.
-  if (item.coming_soon) return null;
+  // "In arrivo" StreamingCommunity titles keep Riproduci, as on the source.
   if (source === 'streamingcommunity' && item.id != null) {
     return {action: 'search:watch', 'title-id': String(item.id)};
   }
+  if (item.coming_soon) return null;
   const raiPage = source === 'raiplay' ? raiPlayPageUrl(item) : null;
   return raiPage ? {action: 'search:watchPage', url: raiPage} : null;
 }

@@ -489,6 +489,9 @@
     .card-badges .upcoming-date { order: 1; }
     /* Title hero: the banner sits in the row of 38px controls, so it takes
        their height and radius instead of floating as a small tag. */
+    /* Riproduci on a title not out yet: white, as on the source. */
+    .th-cta .btn.btn-play-white { background: #fff !important; color: #111 !important; border: 1px solid #fff !important; }
+    .th-cta .btn.btn-play-white:hover { background: #e9e9e9 !important; border-color: #e9e9e9 !important; color: #111 !important; }
     .th-cta .upcoming-date {
       display: inline-flex; align-items: center;
       min-height: 38px; padding: 0 12px !important;

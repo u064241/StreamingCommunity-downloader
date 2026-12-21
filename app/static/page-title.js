@@ -556,7 +556,7 @@ function _tpRenderCta() {
     const line = date ? t('title.upcomingOn', {date}) : t('title.unavailable');
     // As on the source: the play button stays active, the date sits beside it.
     const play = (_tp.source === 'streamingcommunity' && _tp.id != null) ? `
-    <button class="btn btn-primary" data-action="tp:watchTitle">
+    <button class="btn btn-play-white" data-action="tp:watchTitle">
       <i class="ti ti-player-play me-1"></i>${t('ui.files.play')}
     </button>` : '';
     document.getElementById('th-cta').innerHTML = `
