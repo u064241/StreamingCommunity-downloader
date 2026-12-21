@@ -162,6 +162,12 @@ Download the latest release from the
 - An in-app update keeps one backup of the replaced program (`*.previous-*.exe`) for 7 days.
   Rollback leftovers (`*.failed*.exe`) are deleted by the setup, at the next start of the app and
   by the uninstaller.
+- Closing the portal closes the whole app (every process) about 30 seconds after the last tab is
+  gone (a few minutes if the tab was left in the background); a running download or update is
+  finished first.
+- The setup and the uninstaller close a copy running from their folder without asking (a close
+  request, then forced after about 10 seconds); they stop with a message only while an in-app
+  update is in progress.
 - No separate portable ZIP is published.
 - The installed version receives update notices and release notes in the panel. Updates are
   user-confirmed and guided by Inno Setup.

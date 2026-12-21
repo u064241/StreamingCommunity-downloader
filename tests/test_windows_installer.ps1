@@ -30,6 +30,13 @@ $legacyPrefix = "StreamingCommunityDownloader-Test-$identity-Portable-"
 $localData = Join-Path $fixture 'localappdata'
 $recipeText = $recipeText.Replace('4C51C76A-2F6D-4B0E-A0DD-39AC03C3F60C', $identity)
 $recipeText = $recipeText.Replace('StreamingCommunityDownloaderRunning', "StreamingCommunityDownloaderTest-$identity")
+$updatingMutex = "Local\StreamingCommunityDownloaderTestUpdating-$identity"
+$shutdownPrefix = "Local\StreamingCommunityDownloaderTestShutdown-$identity-"
+$recipeText = $recipeText.Replace('Local\StreamingCommunityDownloaderUpdating', $updatingMutex)
+$recipeText = $recipeText.Replace('Local\StreamingCommunityDownloaderShutdown-', $shutdownPrefix)
+if ($recipeText.Contains('StreamingCommunityDownloaderUpdating') -or $recipeText.Contains('StreamingCommunityDownloaderShutdown-')) {
+    throw 'Recipe still uses the real app shutdown/update names'
+}
 $recipeText = $recipeText.Replace('StreamingCommunityDownloader-Portable-', $legacyPrefix)
 $recipeText = $recipeText.Replace('{localappdata}\StreamingCommunityDownloader', $localData)
 $recipeText = $recipeText.Replace('{userprograms}\StreamingCommunity Downloader', (Join-Path $fixture 'programs'))
@@ -119,6 +126,15 @@ function Get-Entries {
         $_.PSChildName -eq "{$identity}_is1" -or $_.PSChildName.StartsWith($legacyPrefix)
     })
 }
+# A stand-in for the running app: a copy of cmd.exe in the install folder,
+# under the app's name, that ignores the shutdown event (like a hung app).
+function Start-FakeApp {
+    Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\cmd.exe') -Destination (Join-Path $location "$AppName.exe") -Force
+    $fake = Start-Process -FilePath (Join-Path $location "$AppName.exe") -ArgumentList '/c ping -n 600 127.0.0.1 >nul' -WindowStyle Hidden -PassThru
+    Start-Sleep -Milliseconds 500
+    if ($fake.HasExited) { throw 'Fake app did not start' }
+    $fake
+}
 function Invoke-Setup([string[]]$Arguments, [string]$Log) {
     $all = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/NOICONS', '/CURRENTUSER',
         ('/LOG="' + (Join-Path $fixture $Log) + '"')) + $Arguments
@@ -200,6 +216,16 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $location "$AppName.exe"))) { throw 'Upgrade did not reuse the previous folder' }
     Write-Output 'PASS: upgrade reuses the previous folder and the same entry'
 
+    $fake = Start-FakeApp
+    Invoke-Setup @() 'upgrade-running.log'
+    if (-not $fake.WaitForExit(5000)) { throw 'Setup did not close the app running from the install folder' }
+    $upgradeLog = Get-Content -LiteralPath (Join-Path $fixture 'upgrade-running.log') -Raw
+    if (-not $upgradeLog.Contains('Forcing app process') -or -not $upgradeLog.Contains('App processes ended: ' + $location)) {
+        throw 'Setup did not log the automatic close'
+    }
+    if ((Get-Content -LiteralPath (Join-Path $location "$AppName.exe") -Raw) -ne 'test payload, not executable') { throw 'Setup did not replace the program after closing it' }
+    Write-Output 'PASS: setup over a running copy closes it without asking and replaces the program'
+
     $staging = Join-Path $fixture 'staging'
     Invoke-Setup @('/SCUPDATEEXTRACT=1', ('/DIR="' + $staging + '"')) 'extract.log'
     foreach ($name in @('unins000.exe', 'sc-distribution.json')) {
@@ -216,9 +242,45 @@ try {
     [IO.File]::WriteAllText((Join-Path $location "$AppName.previous-0123456789abcdef.exe"), 'old')
     [IO.File]::WriteAllText((Join-Path $location "$AppName.failed-1.exe"), 'rolled back')
     Write-Installs @($location, $oldData)
-    $process = Start-Process -FilePath (Join-Path $location 'unins000.exe') -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -WindowStyle Hidden -Wait -PassThru
+    # An in-app update in progress (its marker mutex exists): uninstall refused.
+    $updating = [Threading.Mutex]::new($false, $updatingMutex)
+    try {
+        $blockedLog = Join-Path $fixture 'uninstall-blocked.log'
+        $process = Start-Process -FilePath (Join-Path $location 'unins000.exe') -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/LOG="' + $blockedLog + '"')) -WindowStyle Hidden -Wait -PassThru
+        Start-Sleep -Seconds 2
+        if ($process.ExitCode -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $location "$AppName.exe"))) { throw 'Uninstall ran during an update' }
+        if (-not (Test-Path -LiteralPath (Join-Path $location 'unins000.exe')) -or -not (Test-Path -LiteralPath $appKey)) { throw 'Blocked uninstall removed files or the entry' }
+        # The uninstaller follows the Windows display language.
+        $blockedText = Get-Content -LiteralPath $blockedLog -Raw
+        if (-not ($blockedText.Contains('Uninstall stopped: A StreamingCommunity Downloader update is in progress') -or
+                  $blockedText.Contains("Uninstall stopped: $([char]0xC8) in corso un aggiornamento"))) { throw 'Blocked uninstall did not say why' }
+    } finally {
+        $updating.Dispose()
+    }
+    Write-Output 'PASS: uninstall stops with a message while an update is in progress'
+
+    # Running app: the uninstaller sets the folder's shutdown event (received
+    # by a listener with the name app/app_exit.py computes), then after ~10 s
+    # forces the process that ignored it, and goes on.
+    $fake = Start-FakeApp
+    $flag = Join-Path $fixture 'shutdown-received.txt'
+    $listener = Start-Process -FilePath python -ArgumentList @('-c', ('"import ctypes,sys; from app import app_exit; k=ctypes.windll.kernel32; ' +
+        'k.CreateEventW.restype=ctypes.c_void_p; h=k.CreateEventW(None,True,False,app_exit.event_name(sys.argv[1],sys.argv[2])); ' +
+        'r=k.WaitForSingleObject(ctypes.c_void_p(h),60000); open(sys.argv[3],''w'').write(str(r))"'),
+        ('"' + $location + '"'), ('"' + $shutdownPrefix + '"'), ('"' + $flag + '"')) -WorkingDirectory $ProjectRoot -WindowStyle Hidden -PassThru
+    Start-Sleep -Seconds 3
+    if ($listener.HasExited) { throw 'Shutdown listener did not start' }
+    $uninstallLog = Join-Path $fixture 'uninstall.log'
+    $started = Get-Date
+    $process = Start-Process -FilePath (Join-Path $location 'unins000.exe') -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/LOG="' + $uninstallLog + '"')) -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw 'Test uninstaller failed' }
     Start-Sleep -Seconds 2  # the uninstaller finishes from a temporary copy
+    if (-not $fake.HasExited) { throw 'Uninstall left the app running' }
+    if (-not $listener.WaitForExit(5000) -or (Get-Content -LiteralPath $flag -Raw) -ne '0') { throw 'Shutdown event not received (name mismatch with app_exit)' }
+    $text = Get-Content -LiteralPath $uninstallLog -Raw
+    if (-not $text.Contains('Asking the app to close: ' + $location) -or -not $text.Contains('Forcing app process')) { throw 'Uninstall did not log the gentle and forced close' }
+    if (((Get-Date) - $started).TotalSeconds -lt 9) { throw 'Uninstall forced the app before the gentle window' }
+    Write-Output 'PASS: uninstall closes the running app without asking (shutdown event, then forced after ~10 s) and proceeds'
     if (Test-Path -LiteralPath $appKey) { throw 'Uninstall left the Installed apps entry' }
     foreach ($kept in @((Join-Path $location 'data.json'), (Join-Path $localData 'data.json'), (Join-Path $localData 'panel.db'))) {
         if (-not (Test-Path -LiteralPath $kept)) { throw "Silent uninstall removed user data: $kept" }

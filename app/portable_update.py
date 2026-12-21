@@ -281,6 +281,26 @@ def _write_result(value: str, outcome: str) -> None:
         pass
 
 
+# Same name as app.app_exit.UPDATING_MUTEX (this helper imports nothing from
+# the app): while it exists the setup and the uninstaller refuse to run.
+UPDATING_MUTEX = "Local\\StreamingCommunityDownloaderUpdating"
+
+
+def _hold_updating_marker():
+    """Create the unowned marker mutex; Windows releases it when we exit."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel.CreateMutexW.restype = wintypes.HANDLE
+        return kernel.CreateMutexW(None, False, UPDATING_MUTEX)
+    except (OSError, AttributeError):
+        return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("apply", "rollback", "relaunch"))
@@ -297,6 +317,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--failed-backup")
     parser.add_argument("--restart", action="store_true")
     args = parser.parse_args(argv)
+    marker = _hold_updating_marker()  # noqa: F841 - kept for the process lifetime
     try:
         if args.operation == "apply":
             if not args.asset or not args.backup:

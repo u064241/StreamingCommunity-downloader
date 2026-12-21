@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import logging
 import os
+import sys
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
@@ -165,7 +166,13 @@ async def lifespan(app: FastAPI):
     domain_recovery.register_offschedule_trigger()
     portal_task = None
     if os.environ.get("SC_PANEL_PORTAL_TOKEN"):
+        portal_lifecycle.mark_started()
         portal_task = asyncio.create_task(portal_lifecycle.stop_server_when_idle(app))
+    if getattr(sys, "frozen", False):
+        # The setup and the uninstaller ask this copy to close before they
+        # replace or remove its folder (build.ps1, [Code]).
+        from app import app_exit
+        app_exit.start_shutdown_listener(app)
     try:
         # Always running, whatever the switch says: the endpoint reads the
         # switch per request, so turning MCP on or off needs no restart.
@@ -238,11 +245,12 @@ async def portal_heartbeat(request: Request):
     try:
         payload = await request.json()
         client_id = payload.get("client_id", "")
+        visible = payload.get("visible", True)
     except (ValueError, AttributeError):
         return Response(status_code=400)
     if not isinstance(client_id, str) or not client_id or len(client_id) > 80:
         return Response(status_code=400)
-    portal_lifecycle.heartbeat(client_id)
+    portal_lifecycle.heartbeat(client_id, visible is not False)
     return Response(status_code=204)
 
 

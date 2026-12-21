@@ -117,7 +117,12 @@ def test_build_publishes_only_the_installer_package():
     # Settings and database go only after an explicit Yes (default No).
     assert "Check: ShouldRemoveSettings" in build
     assert "MsgBox(FmtMessage(CustomMessage('RemoveSettings')" in build
-    assert "AppMutex={code:RunningMutex}" in build
+    # A running copy is closed without asking (no AppMutex prompt); another
+    # running copy and an in-app update in progress still stop the setup.
+    assert "AppMutex=" not in build
+    assert "function PrepareToInstall(var NeedsRestart: Boolean): String;" in build
+    assert "CheckForMutexes(RunningMutex(''))" in build
+    assert "UpdateInProgress" in build
     assert "PrivilegesRequiredOverridesAllowed=commandline" in build
     recipe = build[build.index("[Files]"):build.index("[UninstallDelete]")]
     for line in recipe.splitlines():

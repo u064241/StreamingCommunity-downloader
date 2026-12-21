@@ -48,7 +48,7 @@ from urllib.parse import quote
 
 import requests
 
-from app import distribution, updates
+from app import app_exit, distribution, updates
 from app.portable_update import _path
 from app.update_download import UpdateDownloadError, download_verified, github_response
 
@@ -84,6 +84,9 @@ _lock = threading.Lock()
 _prepared = None
 _running = None
 _offers: dict[str, bool] = {}
+# Named mutex the setup and uninstaller check: exists from the start of a
+# preparation until it fails or expires, or for good once the helper runs.
+_marker = app_exit.UpdatingMarker()
 PREPARED_TTL = 30 * 60
 HELPER_READY_TIMEOUT = 120
 # The restarter outlives the ready wait, the helper's own exit wait and the copy.
@@ -362,50 +365,67 @@ def _verify(path: Path, record) -> None:
         raise UpdateDownloadError("SHA256 file estratto non corrispondente")
 
 
+def update_in_progress() -> bool:
+    """Whether an update operation is under way: preparing, prepared, applied."""
+    return _lock.locked() or _prepared is not None or _running is not None
+
+
+def _refresh_marker():
+    _marker.set(_prepared is not None or _running is not None)
+
+
 def prepare(owner):
-    global _prepared
     with _lock:
-        if _running is not None:
-            raise UpdateDownloadError("Aggiornamento già avviato; riavvia l'app per riprovare")
-        _runtime()
-        _idle()
-        release = updates.check(force=True)
-        if not _stable(release):
-            raise UpdateDownloadError("Nessuna release stabile aggiornabile")
-        asset, record = _manifest(release)
-        folder = tempfile.TemporaryDirectory(prefix=STAGING_PREFIX,
-                                             ignore_cleanup_errors=True)
+        _marker.set(True)
         try:
-            root = Path(folder.name)
-            setup = download_verified(asset["url"], record["sha256"], root)
-            if setup.name != record["name"] or setup.stat().st_size != record["size"]:
-                raise UpdateDownloadError("Dimensione pacchetto non corrispondente")
-            # The only thing ever executed from the download: the setup whose
-            # SHA-256 matched the manifest, with the fixed EXTRACT_ARGS.
-            staged = _extract(setup, root)
-            setup.unlink()  # ~120 MB, no longer needed
-            expected = {item["name"]: item for item in record["portable_payload"]["files"]}
-            target = staged / EXE
-            staged_helper = staged / HELPER
-            # Both files are executed during apply(): the helper directly,
-            # the application when the helper restarts it.
-            for binary in (target, staged_helper):
-                _verify(binary, expected[binary.name])
-            digest = expected[EXE]["sha256"].lower()
-            if _prepared:
-                _discard(_prepared)
-            token = secrets.token_urlsafe(32)
-            # Never left to garbage collection: removed when it expires.
-            timer = threading.Timer(PREPARED_TTL, _expire, args=(token,))
-            timer.daemon = True
-            _prepared = dict(folder=folder, asset=target, helper=staged_helper,
-                             sha256=digest, token=token, timer=timer,
-                             owner=owner, expires=time.monotonic() + PREPARED_TTL)
-            timer.start()
-            return {"token": token, "version": release["version"]}
-        except BaseException:
-            folder.cleanup()
-            raise
+            return _prepare_locked(owner)
+        finally:
+            _refresh_marker()
+
+
+def _prepare_locked(owner):
+    global _prepared
+    if _running is not None:
+        raise UpdateDownloadError("Aggiornamento già avviato; riavvia l'app per riprovare")
+    _runtime()
+    _idle()
+    release = updates.check(force=True)
+    if not _stable(release):
+        raise UpdateDownloadError("Nessuna release stabile aggiornabile")
+    asset, record = _manifest(release)
+    folder = tempfile.TemporaryDirectory(prefix=STAGING_PREFIX,
+                                         ignore_cleanup_errors=True)
+    try:
+        root = Path(folder.name)
+        setup = download_verified(asset["url"], record["sha256"], root)
+        if setup.name != record["name"] or setup.stat().st_size != record["size"]:
+            raise UpdateDownloadError("Dimensione pacchetto non corrispondente")
+        # The only thing ever executed from the download: the setup whose
+        # SHA-256 matched the manifest, with the fixed EXTRACT_ARGS.
+        staged = _extract(setup, root)
+        setup.unlink()  # ~120 MB, no longer needed
+        expected = {item["name"]: item for item in record["portable_payload"]["files"]}
+        target = staged / EXE
+        staged_helper = staged / HELPER
+        # Both files are executed during apply(): the helper directly,
+        # the application when the helper restarts it.
+        for binary in (target, staged_helper):
+            _verify(binary, expected[binary.name])
+        digest = expected[EXE]["sha256"].lower()
+        if _prepared:
+            _discard(_prepared)
+        token = secrets.token_urlsafe(32)
+        # Never left to garbage collection: removed when it expires.
+        timer = threading.Timer(PREPARED_TTL, _expire, args=(token,))
+        timer.daemon = True
+        _prepared = dict(folder=folder, asset=target, helper=staged_helper,
+                         sha256=digest, token=token, timer=timer,
+                         owner=owner, expires=time.monotonic() + PREPARED_TTL)
+        timer.start()
+        return {"token": token, "version": release["version"]}
+    except BaseException:
+        folder.cleanup()
+        raise
 
 
 def _discard(state):
@@ -422,6 +442,7 @@ def _expire(token):
         if _prepared and _prepared["token"] == token:
             _discard(_prepared)
             _prepared = None
+            _refresh_marker()
 
 
 def _stop(process):
@@ -540,82 +561,89 @@ def start_staging_sweep(delays=(0, 15, 45)):
 
 
 def apply(owner, token, app=None):
-    global _prepared, _running
     with _lock:
-        state = _prepared
-        if (not state or state["owner"] != owner or state["expires"] < time.monotonic()
-                or not secrets.compare_digest(token, state["token"])):
-            raise UpdateDownloadError("Preparazione scaduta o non autorizzata")
-        exe, helper = _runtime()
-        # Use the helper from the verified release package. The helper beside
-        # the running EXE may belong to the previous release and cannot update
-        # itself while it is running.
-        helper = state["helper"]
-        _idle()
-        root = Path(state["folder"].name)
-        backup = exe.with_name(f"{exe.stem}.previous-{secrets.token_hex(8)}.exe")
-        ready = root / f"ready-{secrets.token_hex(8)}"
-        result = root / f"result-{secrets.token_hex(8)}"
-        # No shell, no caller-controlled values. Helper waits on a pinned PID.
-        args = ["apply", "--pid", str(os.getpid()), "--exe", str(exe),
-                "--asset", str(state["asset"]), "--backup", str(backup),
-                "--sha256", state["sha256"], "--timeout", str(HELPER_TIMEOUT),
-                "--ready-file", str(ready), "--result-file", str(result), "--cleanup"]
-        elevate = _needs_elevation(exe.parent)
-        process = restarter = None
         try:
-            if elevate:
-                # Started first, non-elevated: if it cannot start, no UAC prompt.
-                restarter = subprocess.Popen([
-                    str(helper), "relaunch", "--pid", str(os.getpid()), "--exe", str(exe),
-                    "--sha256", state["sha256"], "--result-file", str(result),
-                    "--timeout", str(RELAUNCH_TIMEOUT),
-                ], cwd=exe.parent, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                    | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
-                process = _shell_execute(str(helper), subprocess.list2cmdline(args), str(exe.parent))
-            else:
-                process = subprocess.Popen([str(helper), *args, "--restart"], cwd=exe.parent,
-                                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            # The helper is a one-file PyInstaller executable and the staged app
-            # is roughly 100 MB. Extraction, antivirus inspection and SHA256
-            # verification can legitimately take longer than the old 15-second
-            # window, especially on the first update.
-            for _ in range(HELPER_READY_TIMEOUT * 10):
-                if ready.is_file() or process.poll() is not None:
-                    break
-                time.sleep(0.1)
-            if not ready.is_file() or process.poll() is not None:
-                raise UpdateDownloadError(
-                    "Helper non pronto entro 120 secondi: applicazione lasciata in esecuzione. "
-                    "Riprova dopo aver escluso la cartella dell'app dal controllo in tempo reale "
-                    "dell'antivirus, se applicabile."
-                )
-        except BaseException:
-            # Only our own helpers, before they received process exit. The
-            # staging folder goes with them: a retry prepares again.
-            _stop(process)
-            _stop(restarter)
-            _discard(state)
-            _prepared = None
-            raise
-        timer = state.get("timer")
-        if timer is not None:
-            timer.cancel()
-        _running = (process, state)  # the helper runs from the staging folder
+            return _apply_locked(owner, token, app)
+        finally:
+            _refresh_marker()
+
+
+def _apply_locked(owner, token, app):
+    global _prepared, _running
+    state = _prepared
+    if (not state or state["owner"] != owner or state["expires"] < time.monotonic()
+            or not secrets.compare_digest(token, state["token"])):
+        raise UpdateDownloadError("Preparazione scaduta o non autorizzata")
+    exe, helper = _runtime()
+    # Use the helper from the verified release package. The helper beside
+    # the running EXE may belong to the previous release and cannot update
+    # itself while it is running.
+    helper = state["helper"]
+    _idle()
+    root = Path(state["folder"].name)
+    backup = exe.with_name(f"{exe.stem}.previous-{secrets.token_hex(8)}.exe")
+    ready = root / f"ready-{secrets.token_hex(8)}"
+    result = root / f"result-{secrets.token_hex(8)}"
+    # No shell, no caller-controlled values. Helper waits on a pinned PID.
+    args = ["apply", "--pid", str(os.getpid()), "--exe", str(exe),
+            "--asset", str(state["asset"]), "--backup", str(backup),
+            "--sha256", state["sha256"], "--timeout", str(HELPER_TIMEOUT),
+            "--ready-file", str(ready), "--result-file", str(result), "--cleanup"]
+    elevate = _needs_elevation(exe.parent)
+    process = restarter = None
+    try:
+        if elevate:
+            # Started first, non-elevated: if it cannot start, no UAC prompt.
+            restarter = subprocess.Popen([
+                str(helper), "relaunch", "--pid", str(os.getpid()), "--exe", str(exe),
+                "--sha256", state["sha256"], "--result-file", str(result),
+                "--timeout", str(RELAUNCH_TIMEOUT),
+            ], cwd=exe.parent, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+            process = _shell_execute(str(helper), subprocess.list2cmdline(args), str(exe.parent))
+        else:
+            process = subprocess.Popen([str(helper), *args, "--restart"], cwd=exe.parent,
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        # The helper is a one-file PyInstaller executable and the staged app
+        # is roughly 100 MB. Extraction, antivirus inspection and SHA256
+        # verification can legitimately take longer than the old 15-second
+        # window, especially on the first update.
+        for _ in range(HELPER_READY_TIMEOUT * 10):
+            if ready.is_file() or process.poll() is not None:
+                break
+            time.sleep(0.1)
+        if not ready.is_file() or process.poll() is not None:
+            raise UpdateDownloadError(
+                "Helper non pronto entro 120 secondi: applicazione lasciata in esecuzione. "
+                "Riprova dopo aver escluso la cartella dell'app dal controllo in tempo reale "
+                "dell'antivirus, se applicabile."
+            )
+    except BaseException:
+        # Only our own helpers, before they received process exit. The
+        # staging folder goes with them: a retry prepares again.
+        _stop(process)
+        _stop(restarter)
+        _discard(state)
         _prepared = None
-        if app is not None:
-            def stop_after_response():
-                time.sleep(0.8)
-                server = getattr(app.state, "uvicorn_server", None)
-                if server is not None:
-                    server.should_exit = True
-                # The standalone server normally returns from uvicorn.run()
-                # immediately.  A frozen process can nevertheless retain a
-                # thread or an event-loop resource, leaving the old EXE alive
-                # while the helper waits.  Downloads were checked idle above,
-                # so force the old process out after the graceful window.
-                time.sleep(5)
-                os._exit(0)
-            threading.Thread(target=stop_after_response, daemon=True).start()
-        return {"status": "restarting", "backup": backup.name,
-                "message": "Aggiornamento installato. L'applicazione si sta riavviando automaticamente."}
+        raise
+    timer = state.get("timer")
+    if timer is not None:
+        timer.cancel()
+    _running = (process, state)  # the helper runs from the staging folder
+    _prepared = None
+    if app is not None:
+        def stop_after_response():
+            time.sleep(0.8)
+            server = getattr(app.state, "uvicorn_server", None)
+            if server is not None:
+                server.should_exit = True
+            # The standalone server normally returns from uvicorn.run()
+            # immediately.  A frozen process can nevertheless retain a
+            # thread or an event-loop resource, leaving the old EXE alive
+            # while the helper waits.  Downloads were checked idle above,
+            # so force the old process out after the graceful window.
+            time.sleep(5)
+            os._exit(0)
+        threading.Thread(target=stop_after_response, daemon=True).start()
+    return {"status": "restarting", "backup": backup.name,
+            "message": "Aggiornamento installato. L'applicazione si sta riavviando automaticamente."}

@@ -423,10 +423,10 @@ DefaultGroupName=StreamingCommunity Downloader
 ; /SCUPDATEEXTRACT=1 (in-app update only): copy the EXE and helper
 ; into /DIR and nothing else. No uninstaller, registry entry, marker, shortcut
 ; or [Run]; refused unless very silent, non-admin (/CURRENTUSER) and with /DIR.
-; The running-app mutex is skipped because the running app performs the update.
+; A running copy in the install folder is closed by PrepareToInstall (no
+; AppMutex prompt); extract mode skips it because the running app performs the update.
 PrivilegesRequiredOverridesAllowed=commandline
 Uninstallable=not IsUpdateExtract
-AppMutex={code:RunningMutex}
 CreateUninstallRegKey=not IsUpdateExtract
 OutputDir="$DistDir"
 OutputBaseFilename=StreamingCommunityDownloader-Setup-v$Version
@@ -444,14 +444,20 @@ italian.LaunchApp=Avvia StreamingCommunity Downloader
 italian.RemoveData=Vuoi eliminare log e file temporanei di StreamingCommunity Downloader? Impostazioni e database saranno conservati.
 italian.RemoveSettings=Vuoi eliminare anche impostazioni, cronologia, chiave TMDB e database (data.json, panel.db) in %1? Questa operazione è definitiva. Rispondi No per conservarli e ritrovarli con una nuova installazione.
 italian.RemoveDownloads=Vuoi eliminare anche i file scaricati nelle cartelle videos dell'applicazione e del suo profilo utente? Questa operazione è definitiva. Le cartelle esterne a queste due posizioni non saranno toccate.
-italian.CloseBeforeUninstall=StreamingCommunity Downloader è ancora in esecuzione. Chiudi tutte le schede del portale e attendi il termine dei download, poi ripeti la disinstallazione.
+italian.CloseBeforeUninstall=Non è stato possibile chiudere StreamingCommunity Downloader. Riavvia il computer e ripeti la disinstallazione.
+italian.CloseBeforeSetup=Non è stato possibile chiudere StreamingCommunity Downloader in esecuzione nella cartella di installazione. Riavvia il computer e ripeti l'installazione.
+italian.UpdateInProgress=È in corso un aggiornamento di StreamingCommunity Downloader. Attendi che finisca (l'app si riavvia da sola), poi riprova.
+italian.OtherCopyRunning=Un'altra copia di StreamingCommunity Downloader è in esecuzione da un'altra cartella. Chiudila (chiudi il portale e attendi qualche secondo), poi riprova.
 english.DesktopIcon=Create a &desktop shortcut
 english.UninstallName=Uninstall StreamingCommunity Downloader
 english.LaunchApp=Launch StreamingCommunity Downloader
 english.RemoveData=Delete StreamingCommunity Downloader logs and temporary files? Settings and the database will be kept.
 english.RemoveSettings=Also permanently delete settings, history, TMDB key and database (data.json, panel.db) in %1? Answer No to keep them for a later installation.
 english.RemoveDownloads=Also permanently delete downloaded files in the application and user profile videos folders? Folders outside these two locations will not be touched.
-english.CloseBeforeUninstall=StreamingCommunity Downloader is still running. Close all portal tabs and wait for downloads to finish, then run the uninstaller again.
+english.CloseBeforeUninstall=StreamingCommunity Downloader could not be closed. Restart the computer and run the uninstaller again.
+english.CloseBeforeSetup=StreamingCommunity Downloader running from the install folder could not be closed. Restart the computer and run the setup again.
+english.UpdateInProgress=A StreamingCommunity Downloader update is in progress. Wait for it to finish (the app restarts by itself), then try again.
+english.OtherCopyRunning=Another copy of StreamingCommunity Downloader is running from a different folder. Close it (close the portal and wait a few seconds), then try again.
 [Files]
 $SoftEtherFileEntries
 Source: "$exePath"; DestDir: "{app}"; Flags: ignoreversion
@@ -935,6 +941,128 @@ begin
   end;
 end;
 
+// ---- Closing the running app --------------------------------------------
+// Shared with app/app_exit.py: the per-folder shutdown event (gentle close)
+// and the mutex that exists while an in-app update is in progress.
+const
+  UpdatingMutex = 'Local\StreamingCommunityDownloaderUpdating';
+  ShutdownPrefix = 'Local\StreamingCommunityDownloaderShutdown-';
+  EventModifyState = 2;
+
+function OpenEventW(Access: DWORD; Inherit: BOOL; Name: String): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Handle: THandle): BOOL;
+  external 'SetEvent@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+function GetCurrentProcessId: DWORD;
+  external 'GetCurrentProcessId@kernel32.dll stdcall';
+
+function UpdateInProgress: Boolean;
+begin
+  Result := CheckForMutexes(UpdatingMutex);
+end;
+
+// WQL LIKE pattern for "Folder\ and below": backslash doubled, [ % _ quoted.
+// Filtered by WMI itself: enumerating every process costs seconds per call.
+function WqlFolderPattern(Folder: String): String;
+var
+  I: Integer;
+  C: String;
+begin
+  Folder := AddBackslash(Folder);
+  Result := '';
+  for I := 1 to Length(Folder) do begin
+    C := Copy(Folder, I, 1);
+    if C = '\' then C := '\\'
+    else if (C = '[') or (C = '%') or (C = '_') then C := '[' + C + ']';
+    Result := Result + C;
+  end;
+  Result := Result + '%';
+end;
+
+// Processes whose EXE lies in Folder or below it (the app, its one-file
+// child, engines started from there). Uninstallers and this process are
+// skipped; nothing outside Folder is ever counted or ended.
+function AppProcessesIn(Folder: String; Kill: Boolean): Integer;
+var
+  Locator, Service, Procs, Proc: Variant;
+  I, Pid, Code: Integer;
+  Path: String;
+begin
+  Result := 0;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Procs := Service.ExecQuery('SELECT ProcessId, ExecutablePath FROM Win32_Process WHERE ExecutablePath LIKE "' +
+      WqlFolderPattern(Folder) + '"');
+    for I := 0 to Procs.Count - 1 do begin
+      Proc := Procs.ItemIndex(I);
+      if VarIsNull(Proc.ExecutablePath) or VarIsEmpty(Proc.ExecutablePath) then Continue;
+      Path := Proc.ExecutablePath;
+      Pid := Proc.ProcessId;
+      if (Pid = GetCurrentProcessId) or not IsWithin(ExtractFileDir(Path), Folder) or
+         (CompareText(Copy(ExtractFileName(Path), 1, 5), 'unins') = 0) then Continue;
+      Result := Result + 1;
+      if Kill then begin
+        Log(Format('Forcing app process %d to close: %s', [Pid, Path]));
+        Exec(ExpandConstant('{sys}\taskkill.exe'), Format('/F /T /PID %d', [Pid]), '',
+          SW_HIDE, ewWaitUntilTerminated, Code);
+      end;
+    end;
+  except
+    Log('Process list not available: ' + GetExceptionMessage);
+  end;
+end;
+
+function WaitAppGone(Folder: String; Tries: Integer): Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  for I := 1 to Tries do begin
+    Sleep(500);
+    if AppProcessesIn(Folder, False) = 0 then Exit;
+  end;
+  Result := False;
+end;
+
+// Close the app running from Folder, without asking: shutdown event first,
+// then after about 10 s its processes are forced. True when none is left.
+function CloseAppIn(Folder: String): Boolean;
+var
+  Handle: THandle;
+begin
+  Folder := NormFolder(Folder);
+  Result := (Folder = '') or (AppProcessesIn(Folder, False) = 0);
+  if Result then Exit;
+  Handle := OpenEventW(EventModifyState, False, ShutdownPrefix + GetSHA256OfUnicodeString(Lowercase(Folder)));
+  if Handle <> 0 then begin
+    Log('Asking the app to close: ' + Folder);
+    SetEvent(Handle);
+    CloseHandle(Handle);
+    if WaitAppGone(Folder, 20) then begin
+      Log('App closed: ' + Folder);
+      Exit;
+    end;
+  end else
+    Log('App shutdown event not found (earlier version): ' + Folder);
+  AppProcessesIn(Folder, True);
+  Result := WaitAppGone(Folder, 20);
+  if Result then Log('App processes ended: ' + Folder)
+  else Log('App processes still running: ' + Folder);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if IsUpdateExtract then Exit;
+  if UpdateInProgress then Result := CustomMessage('UpdateInProgress')
+  else if not CloseAppIn(WizardDirValue) then Result := CustomMessage('CloseBeforeSetup')
+  else if CheckForMutexes(RunningMutex('')) then Result := CustomMessage('OtherCopyRunning');
+  if Result <> '' then Log('Setup stopped: ' + Result);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if IsUpdateExtract then Exit;
@@ -962,11 +1090,20 @@ end;
 
 function InitializeUninstall: Boolean;
 begin
-  Result := not CheckForMutexes('Local\StreamingCommunityDownloaderRunning');
-  if not Result then begin
-    MsgBox(CustomMessage('CloseBeforeUninstall'), mbInformation, MB_OK);
+  // Automatic: no question. Refused only while an update is in progress;
+  // otherwise the copy running from {app} is closed (gently, then forced).
+  Result := False;
+  if UpdateInProgress then begin
+    Log('Uninstall stopped: ' + CustomMessage('UpdateInProgress'));
+    MsgBox(CustomMessage('UpdateInProgress'), mbError, MB_OK);
     Exit;
   end;
+  if not CloseAppIn(ExpandConstant('{app}')) then begin
+    Log('Uninstall stopped: ' + CustomMessage('CloseBeforeUninstall'));
+    MsgBox(CustomMessage('CloseBeforeUninstall'), mbError, MB_OK);
+    Exit;
+  end;
+  Result := True;
   // Silent uninstall never deletes user data. Every question defaults to No.
   RemoveTemporaryData := False;
   RemoveSettings := False;

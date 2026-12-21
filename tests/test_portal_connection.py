@@ -13,13 +13,71 @@ def clean_portal(monkeypatch):
     monkeypatch.setattr(portal, "_closed_clients", {})
     monkeypatch.setattr(portal, "_last_heartbeat", 0.0)
     monkeypatch.setattr(portal, "_last_close", 0.0)
+    # Started long ago: the startup grace has its own tests below.
+    monkeypatch.setattr(portal, "_started", -10_000.0)
 
 
-def test_background_timer_delay_does_not_stop_server(monkeypatch):
+def test_heartbeat_updates_last_seen(monkeypatch):
     monkeypatch.setattr(portal.time, "monotonic", lambda: 100.0)
+    assert portal.last_seen() == 0.0
     portal.heartbeat("tab")
-    monkeypatch.setattr(portal.time, "monotonic", lambda: 7300.0)
+    assert portal.last_seen() == 100.0
+    assert portal._clients["tab"] == (100.0, True)
+
+
+def test_heartbeat_endpoint_records_visibility(client, monkeypatch):
+    monkeypatch.setenv("SC_PANEL_PORTAL_TOKEN", "local-portal-token")
+    headers = {"X-Portal-Token": "local-portal-token"}
+    assert client.post("/api/portal/heartbeat", json={"client_id": "tab", "visible": False},
+                       headers=headers).status_code == 204
+    assert portal._clients["tab"][1] is False
+    assert client.post("/api/portal/heartbeat", json={"client_id": "tab"},
+                       headers={"X-Portal-Token": "wrong"}).status_code == 404
+
+
+def test_missing_heartbeat_stops_after_30_seconds(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(portal.time, "monotonic", lambda: clock[0])
+    portal.heartbeat("tab")
+    clock[0] += 29
     assert not portal.should_stop_idle()
+    clock[0] += 1
+    assert portal.should_stop_idle()
+
+
+def test_regular_heartbeats_keep_the_app_open(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(portal.time, "monotonic", lambda: clock[0])
+    for _ in range(20):
+        portal.heartbeat("tab")
+        clock[0] += portal.HEARTBEAT_INTERVAL
+        assert not portal.should_stop_idle()
+
+
+def test_hidden_tab_gets_the_longer_timeout(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(portal.time, "monotonic", lambda: clock[0])
+    portal.heartbeat("tab", visible=False)
+    clock[0] += 90  # Chrome throttles a hidden tab to about one timer a minute
+    assert not portal.should_stop_idle()
+    clock[0] += portal.HIDDEN_TIMEOUT
+    assert portal.should_stop_idle()
+
+
+def test_no_close_before_first_heartbeat(monkeypatch):
+    monkeypatch.setattr(portal.time, "monotonic", lambda: 50_000.0)
+    assert not portal.should_stop_idle()
+
+
+def test_no_close_during_startup_grace(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(portal.time, "monotonic", lambda: clock[0])
+    portal.mark_started(1000.0)
+    portal.heartbeat("tab")
+    clock[0] += 59
+    assert not portal.should_stop_idle()  # heartbeat 59 s old, but still in the grace
+    clock[0] += 1
+    assert portal.should_stop_idle()
 
 
 def test_close_waits_for_other_tabs_and_survives_reload(monkeypatch):
@@ -46,19 +104,63 @@ def test_public_channel_reads_latest_plain_domain_and_skips_struck_out(monkeypat
     assert domain_recovery.fetch_telegram_candidates() == ["streamingcommunityz.day"]
 
 
-def test_download_keeps_event_loop_alive_when_portal_is_closed(monkeypatch):
-    from app.jobs import job_manager
-    monkeypatch.setattr(portal, "should_stop_idle", lambda *a: True)
-    server = SimpleNamespace(should_exit=False)
-    jobs = iter([True, False])
-    monkeypatch.setattr(job_manager, "has_active_work", lambda: next(jobs))
-    calls = []
+def _run_watchdog(monkeypatch, busy_sequence):
+    """Run the watchdog with fake sleep; return (exit calls, ticks seen)."""
+    monkeypatch.setattr(portal, "should_stop_idle", lambda *a, **k: True)
+    busy = iter(busy_sequence)
+    monkeypatch.setattr(portal, "_busy", lambda: next(busy))
+    exits, ticks = [], []
     async def tick(*a):
-        calls.append(server.should_exit)
+        ticks.append(len(exits))
     monkeypatch.setattr(asyncio, "sleep", tick)
-    asyncio.run(portal.stop_server_when_idle(SimpleNamespace(state=SimpleNamespace(uvicorn_server=server))))
-    assert calls == [False, False]
+    app = SimpleNamespace(state=SimpleNamespace(uvicorn_server=SimpleNamespace(should_exit=False)))
+    asyncio.run(portal.stop_server_when_idle(app, exit_app=lambda a, reason: exits.append(reason)))
+    return exits, ticks
+
+
+def test_active_download_delays_close_until_it_ends(monkeypatch):
+    exits, ticks = _run_watchdog(monkeypatch, ["download", "download", ""])
+    assert ticks == [0, 0, 0]
+    assert len(exits) == 1
+
+
+def test_update_in_progress_delays_close(monkeypatch):
+    exits, ticks = _run_watchdog(monkeypatch, ["update", ""])
+    assert ticks == [0, 0]
+    assert len(exits) == 1
+
+
+def test_busy_reports_downloads_and_updates(monkeypatch):
+    from app.jobs import job_manager
+    from app import portable_updates
+    monkeypatch.setattr(job_manager, "has_active_work", lambda: True)
+    assert portal._busy() == "download"
+    monkeypatch.setattr(job_manager, "has_active_work", lambda: False)
+    monkeypatch.setattr(portable_updates, "_prepared", None)
+    monkeypatch.setattr(portable_updates, "_running", None)
+    assert portal._busy() == ""
+    monkeypatch.setattr(portable_updates, "_prepared", {"token": "x"})
+    assert portal._busy() == "update"
+
+
+def test_request_exit_stops_server_then_forces(monkeypatch):
+    import threading
+    from app import app_exit
+    monkeypatch.setattr(app_exit, "_exit_requested", False)
+    forced = threading.Event()
+    server = SimpleNamespace(should_exit=False)
+    app = SimpleNamespace(state=SimpleNamespace(uvicorn_server=server))
+    assert app_exit.request_exit(app, "test", force_after=0.05, hard_exit=lambda code: forced.set())
     assert server.should_exit
+    assert forced.wait(2)
+    assert not app_exit.request_exit(app, "again", force_after=0.05, hard_exit=lambda code: None)
+
+
+def test_shutdown_event_name_matches_inno_hash():
+    from app import app_exit
+    # Inno: GetSHA256OfUnicodeString(Lowercase('C:\Abc\Déf')), checked with ISCC 7.
+    assert app_exit.folder_key("C:\\Abc\\Déf\\") == (
+        "2c1b66938b455a6e32bd7755cda3978ddd2796a0484b5b422af027c369a06cc3")
 
 
 def test_close_beacon_requires_portal_token(client, monkeypatch):
