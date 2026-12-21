@@ -359,6 +359,7 @@
     "title.back": {it: "Torna alla ricerca", en: "Back to search"},
     "title.unavailable": {it: "In arrivo: contenuto non ancora disponibile", en: "Coming soon: content not yet available"},
     "title.upcomingOn": {it: "In arrivo il {date}", en: "Coming on {date}"},
+    "title.ratingValue": {it: "Valutazione {score}", en: "Rating {score}"},
     "title.request": {it: "Richiedi", en: "Request"},
     "title.schedule": {it: "Programma", en: "Schedule"},
     "title.download": {it: "Scarica", en: "Download"},

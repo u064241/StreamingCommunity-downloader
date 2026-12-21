@@ -138,7 +138,7 @@ test('(b) the preview holds only payload fields and opens without any request', 
   assert.equal(panel.hidden, false);
   assert.equal(panel.parentNode, wrap, 'the panel lives in the rail wrap');
   const html = panel.innerHTML;
-  assert.match(html, /Valutazione 8\.5/);
+  assert.match(html, /<span class="cp-score">title\.ratingValue<\/span>/);
   assert.match(html, />2022</);
   assert.match(html, /title\.seasonCount/);
   assert.match(html, />18\+</);

@@ -499,7 +499,7 @@ function _cardPreviewMarkup(card) {
       `<div class="cp-actions">${buttons}</div>` +
       '<div class="cp-facts">' +
         upcoming +
-        (facts.score ? `<span class="cp-score">Valutazione ${escapeHtml(facts.score)}</span>` : '') +
+        (facts.score ? `<span class="cp-score">${escapeHtml(t('title.ratingValue', {score: facts.score}))}</span>` : '') +
         line.map(text => `<span>${text}</span>`).join('') +
         (facts.age ? `<span class="cp-age">${escapeHtml(facts.age)}</span>` : '') +
       '</div>' +

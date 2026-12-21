@@ -146,7 +146,7 @@ test('(b) trending and genre rows keep 16:9 artwork with no text under the card'
   app.context.fakeCard = fakeCard;
   const preview = app.run('_cardPreviewMarkup(fakeCard)');
   assert.match(preview, /class="cp-title"/, "the panel repeats the title");
-  assert.match(preview, /Valutazione 7\.5/);
+  assert.match(preview, /class="cp-score">title\.ratingValue</);
   assert.match(preview, /2024/);
 });
 
