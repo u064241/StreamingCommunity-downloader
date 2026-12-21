@@ -45,7 +45,7 @@ FFMPEG_COMPATIBLE_FALLBACK = "0.6.0"
 
 # ── Panel database (requests, notifications, settings) ────────────────────────
 # Must live on a persistent volume when running in Docker, and must not be
-# served to clients: it holds notification and hook URLs, which carry secrets.
+# served to clients: it holds the request queue and the notifications.
 DB_FILE = Path(os.getenv("DB_FILE") or _DATA_DIR / "panel.db")
 
 # Files and folders that live beside data.json and move with it. They are the

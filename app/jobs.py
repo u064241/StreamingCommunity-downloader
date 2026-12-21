@@ -1084,8 +1084,8 @@ class JobManager:
 
     def _run_download(self, job: DownloadJob, fn, *args, **kwargs):
         # Listeners fire outside the semaphore: a listener does DB writes and
-        # blocking HTTP (external notification channels), and holding a download
-        # slot for that would cost real throughput. The outer try/finally makes
+        # blocking I/O, and holding a download slot for that would cost real
+        # throughput. The outer try/finally makes
         # every path notify exactly once — including the job cancelled before it
         # ever started, which used to return early and notify nobody, leaving
         # anything counting completions waiting forever. An automatic retry is

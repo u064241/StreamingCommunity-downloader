@@ -23,7 +23,6 @@ def test_backup_round_trip_excludes_secrets(client, admin_credentials):
         "domain": "example.test",
         "settings": {"confirmations_enabled": False},
         "mcp_token": "must-not-export",
-        "notification_channels": [{"url": "secret://token"}],
     })
     exported = client.get("/api/domain/settings/backup")
     assert exported.status_code == 200
@@ -31,7 +30,6 @@ def test_backup_round_trip_excludes_secrets(client, admin_credentials):
     assert payload["schema"] == 1
     assert payload["data"]["domain"] == "example.test"
     assert "mcp_token" not in payload["data"]
-    assert "notification_channels" not in payload["data"]
 
     restored = client.post("/api/domain/settings/restore", headers=headers, json={
         "schema": 1,

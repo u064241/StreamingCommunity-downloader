@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.requests import Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from app import __version__, config, db, downloads_hooks, downloads_notify, library, writable
+from app import __version__, config, db, downloads_notify, library, writable
 from app import portal_lifecycle
 from app.auth import router as auth_router
 from app.auth.deps import LocalAccessMiddleware
@@ -26,8 +26,8 @@ from app.schedule import ScheduleStore
 from app.config import SCHEDULE_FILE
 from app.mcp import server as mcp_http
 from app.routers import (
-    domain, search, home, tv, downloads, progress, files, images, anime, notification_channels,
-    metadata as metadata_router, download_hooks, library as library_router, mcp as mcp_router,
+    domain, search, home, tv, downloads, progress, files, images, anime,
+    metadata as metadata_router, library as library_router, mcp as mcp_router,
     updates as updates_router,
     softether as softether_router, titles as titles_router, tmdb as tmdb_router,
 )
@@ -140,9 +140,6 @@ async def lifespan(app: FastAPI):
     # Second listener, registered after the request one so a request's own row is
     # updated first: this one only speaks up for jobs no request owns.
     downloads_notify.register_batch_listener()
-    # Third and last: outbound side effects only, so it can neither delay a
-    # request's own row nor swallow a notification if it fails.
-    downloads_hooks.register_hook_listener()
     # Files where each finished download went, under its title's id. Order does
     # not matter: nothing else waits on it, and only the library check reads it.
     library.register_job_listener()
@@ -216,8 +213,6 @@ app.include_router(requests_router.notifications_router)
 app.include_router(domain.router)
 app.include_router(metadata_router.router)
 app.include_router(tmdb_router.router)
-app.include_router(notification_channels.router)
-app.include_router(download_hooks.router)
 app.include_router(library_router.router)
 app.include_router(mcp_router.router)
 app.include_router(updates_router.router)

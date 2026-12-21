@@ -5,7 +5,6 @@ let currentDomain = '';
 let currentVersion = '';
 let currentSource = 'streamingcommunity'; // 'streamingcommunity' (default) | 'animeunity' | 'raiplay'
 let _searchResults = [];
-let _libraries = [];
 let _jobPhases = {};      // job_id → current phase string
 const _jobs = new Map();  // job_id → job dict (source of truth)
 let _animeCtx = {};       // context for anime episode browser
@@ -505,10 +504,10 @@ async function loadSidebarDisk() {
   }
 }
 
-// ── Vocabolario notifiche ────────────────────────────────────────────────────
+// ── Icone notifiche ─────────────────────────────────────────────────────────
 //
-// Mirrors notify.ALL_EVENTS on the server. The bell reads the icons; the
-// per-channel picker in Impostazioni reads the labels and the grouping.
+// The bell's icon per event (app/static/panel.js). An event not listed here
+// falls back to a plain bell.
 
 const NOTIFICATION_ICONS = {
   request_created: 'ti-inbox',
@@ -524,57 +523,6 @@ const NOTIFICATION_ICONS = {
   download_failed: 'ti-alert-triangle',
   download_batch_completed: 'ti-checkbox',
   download_batch_failed: 'ti-alert-octagon',
-  watch_needs_approval: 'ti-bell-question',
-  watch_auto_approved: 'ti-bell-check',
-  watch_languages_differ: 'ti-language',
   source_domain_found: 'ti-world-search',
   source_domain_applied: 'ti-world-check',
-  hook_failed: 'ti-webhook-off',
 };
-
-const NOTIFICATION_LABELS = {
-  get request_created() { return window.t("dynamic.extra23"); },
-  get request_joined() { return window.t("dynamic.extra24"); },
-  get request_approved() { return window.t("dynamic.extra25"); },
-  get request_denied() { return window.t("dynamic.extra26"); },
-  get request_downloading() { return window.t("dynamic.extra27"); },
-  get request_completed() { return window.t("dynamic.extra28"); },
-  get request_failed() { return window.t("dynamic.extra29"); },
-  get request_needs_attention() { return window.t("dynamic.extra30"); },
-  get request_available() { return window.t("dynamic.ui15"); },
-  get download_completed() { return window.t("dynamic.extra31"); },
-  get download_failed() { return window.t("dynamic.extra32"); },
-  get download_batch_completed() { return window.t("dynamic.extra33"); },
-  get download_batch_failed() { return window.t("dynamic.extra34"); },
-  get watch_needs_approval() { return window.t("dynamic.extra35"); },
-  get watch_auto_approved() { return window.t("dynamic.extra36"); },
-  get watch_languages_differ() { return window.t("dynamic.extra37"); },
-  get source_domain_found() { return window.t("dynamic.extra38"); },
-  get source_domain_applied() { return window.t("dynamic.extra39"); },
-  get hook_failed() { return window.t("dynamic.extra40"); },
-};
-
-// Explicit order, so the picker does not depend on object key order.
-const NOTIFICATION_EVENT_GROUPS = [
-  {
-    get label() { return window.t("dynamic.extra41"); },
-    events: ['request_created', 'request_joined', 'request_approved', 'request_denied',
-             'request_downloading', 'request_completed', 'request_failed',
-             'request_needs_attention', 'request_available'],
-  },
-  {
-    get label() { return window.t("dynamic.extra42"); },
-    events: ['download_completed', 'download_failed',
-             'download_batch_completed', 'download_batch_failed'],
-  },
-  {
-    get label() { return window.t("dynamic.extra44"); },
-    events: ['source_domain_found', 'source_domain_applied'],
-  },
-  {
-    label: 'Hook',
-    events: ['hook_failed'],
-  },
-];
-
-const ALL_NOTIFICATION_EVENTS = NOTIFICATION_EVENT_GROUPS.flatMap(g => g.events);

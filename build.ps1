@@ -246,7 +246,7 @@ function Resolve-Python {
 }
 
 function Find-ReadyBuildPython {
-    $modules = 'fastapi,uvicorn,mcp,jinja2,filelock,cloudscraper,apprise,requests,PyInstaller'
+    $modules = 'fastapi,uvicorn,mcp,jinja2,filelock,cloudscraper,requests,PyInstaller'
     foreach ($environment in @('.venv', '.venv312')) {
         $candidate = [IO.Path]::GetFullPath((Join-Path $ProjectRoot "..\..\$environment\Scripts\python.exe"))
         if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }

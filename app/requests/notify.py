@@ -1,8 +1,7 @@
-"""Notification dispatch.
+"""Notification dispatch: the bell.
 
-The point of the indirection is that adding a channel means appending to
-``CHANNELS`` — business logic calls ``notify()`` and knows nothing about how a
-message gets delivered.
+Business logic calls ``notify()``; the message is stored per recipient in
+``jf_notification`` and pushed over the SSE stream. No external delivery.
 """
 
 import logging
@@ -11,7 +10,6 @@ from app import db
 from app.config import get_settings
 from app.auth.permissions import Permission
 from app.requests import models
-from app.requests.apprise_channel import AppriseChannel
 
 logger = logging.getLogger(__name__)
 
@@ -33,82 +31,21 @@ DOWNLOAD_FAILED = "download_failed"
 DOWNLOAD_BATCH_COMPLETED = "download_batch_completed"
 DOWNLOAD_BATCH_FAILED = "download_batch_failed"
 
-# Events of the followed-series feature, which has been removed. Nothing emits
-# them any more; a channel saved with them still loads and saves (the validator
-# drops them), and old bell rows carrying them stay readable.
-RETIRED_EVENTS = frozenset({"watch_needs_approval", "watch_auto_approved",
-                            "watch_languages_differ"})
-
 # The source domain rotating. FOUND asks for a decision — a candidate is only
 # ever proposed, never adopted, unless auto-apply is on — so it is the one
 # notification here that is worth interrupting somebody for.
 SOURCE_DOMAIN_FOUND = "source_domain_found"
 SOURCE_DOMAIN_APPLIED = "source_domain_applied"
 
-# A post-download hook that did not land. Reported rather than logged: a
-# webhook failing quietly is worse than not having configured one, because
-# whatever was waiting on the other end is now silently out of date.
-HOOK_FAILED = "hook_failed"
-
-# The single vocabulary: the per-channel event picker, the server-side validator
-# and the bell's icon table all key off this.
-ALL_EVENTS = (
-    REQUEST_CREATED,
-    REQUEST_JOINED,
-    REQUEST_APPROVED,
-    REQUEST_DENIED,
-    REQUEST_DOWNLOADING,
-    REQUEST_COMPLETED,
-    REQUEST_FAILED,
-    REQUEST_NEEDS_ATTENTION,
-    REQUEST_AVAILABLE,
-    DOWNLOAD_COMPLETED,
-    DOWNLOAD_FAILED,
-    DOWNLOAD_BATCH_COMPLETED,
-    DOWNLOAD_BATCH_FAILED,
-    SOURCE_DOMAIN_FOUND,
-    SOURCE_DOMAIN_APPLIED,
-    HOOK_FAILED,
-)
-
-# Outcome vocabulary, kept as plain strings so this module never imports apprise.
-# External channels turn it into the colour of the message.
-SUCCESS = "success"
-FAILURE = "failure"
-WARNING = "warning"
-INFO = "info"
-
-EVENT_NOTIFY_TYPE = {
-    REQUEST_CREATED: INFO,
-    REQUEST_JOINED: INFO,
-    REQUEST_APPROVED: SUCCESS,
-    REQUEST_DENIED: WARNING,
-    REQUEST_DOWNLOADING: INFO,
-    REQUEST_COMPLETED: SUCCESS,
-    REQUEST_AVAILABLE: SUCCESS,
-    REQUEST_FAILED: FAILURE,
-    REQUEST_NEEDS_ATTENTION: WARNING,
-    DOWNLOAD_COMPLETED: SUCCESS,
-    DOWNLOAD_FAILED: FAILURE,
-    DOWNLOAD_BATCH_COMPLETED: SUCCESS,
-    DOWNLOAD_BATCH_FAILED: FAILURE,
-    SOURCE_DOMAIN_FOUND: WARNING,
-    SOURCE_DOMAIN_APPLIED: SUCCESS,
-    HOOK_FAILED: WARNING,
-}
+# Vocabulary ends here: no ALL_EVENTS, no outcome colours. Old bell rows may
+# carry event names that are gone; the bell shows them with a default icon.
 
 
 class InAppChannel:
     """Stores the notification and pushes it over the existing SSE stream."""
 
-    name = "in_app"
-
     def deliver(self, event: str, user_ids: list[int], message: str, request_id: int | None,
-                title: str | None = None, notify_type: str | None = None,
                 panel_wide: bool = False):
-        # title and notify_type are presentation for external channels; the bell
-        # shows the message and picks its own icon from the event.
-        #
         # panel_wide writes a single row addressed to nobody, which is what the
         # bell shows when the panel has no accounts. Callers ask for it
         # explicitly: an event that simply found no recipients — approvers on a
@@ -132,48 +69,27 @@ class InAppChannel:
         job_manager.broadcast({"type": "notification"})
 
 
-CHANNELS = [InAppChannel(), AppriseChannel()]
+_CHANNEL = InAppChannel()
 
 
 def notify(event: str, message: str, user_ids: list[int], request_id: int | None = None,
-           *, markdown_message: str | None = None, title: str | None = None,
-           notify_type: str | None = None, panel_wide: bool = False,
-           external: bool = True):
-    """Deliver one event to every channel.
-
-    ``message`` is the plain text stored on the bell; ``markdown_message`` is
-    what external channels render, defaulting to the same text. ``notify_type``
-    is resolved from the event unless a caller overrides it — a partly-failed
-    batch is neither a success nor a failure and says so explicitly.
-
-    ``external=False`` keeps the delivery in-app. It is for the second half of a
-    pair that tells subscribers and approvers about the same event in different
-    words: they are two audiences on the bell, but one webhook, which otherwise
-    receives the same news twice.
-    """
+           *, panel_wide: bool = False):
+    """Deliver one event to the bell, one row per recipient."""
     # The single General preference is a quiet mode: it already controls the
-    # confirmation dialogs in the browser and also silences panel/external
-    # notifications. Local transient toasts are intentionally unaffected.
+    # confirmation dialogs in the browser and also silences the bell. Local
+    # transient toasts are intentionally unaffected.
     if get_settings().get("confirmations_enabled", True) is False:
         return
 
     unique = list(dict.fromkeys(user_ids))
-    outcome = notify_type or EVENT_NOTIFY_TYPE.get(event, INFO)
-    external_body = markdown_message if markdown_message is not None else message
-    for channel in CHANNELS:
-        if not external and channel.name != "in_app":
-            continue
-        try:
-            body = message if channel.name == "in_app" else external_body
-            channel.deliver(event, unique, body, request_id,
-                            title=title, notify_type=outcome, panel_wide=panel_wide)
-        except Exception:
-            logger.exception("Notification channel %s failed for %s", channel.name, event)
+    try:
+        _CHANNEL.deliver(event, unique, message, request_id, panel_wide=panel_wide)
+    except Exception:
+        logger.exception("Notification delivery failed for %s", event)
 
 
-def notify_subscribers(event: str, message: str, request: models.Request,
-                       *, external: bool = True):
-    notify(event, message, models.subscribers(request.id), request.id, external=external)
+def notify_subscribers(event: str, message: str, request: models.Request):
+    notify(event, message, models.subscribers(request.id), request.id)
 
 
 def approver_ids() -> list[int]:
@@ -184,9 +100,8 @@ def approver_ids() -> list[int]:
     return [r["id"] for r in rows]
 
 
-def notify_approvers(event: str, message: str, request: models.Request,
-                     *, external: bool = True):
-    notify(event, message, approver_ids(), request.id, external=external)
+def notify_approvers(event: str, message: str, request: models.Request):
+    notify(event, message, approver_ids(), request.id)
 
 
 def settings_manager_ids() -> list[int]:

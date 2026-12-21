@@ -336,8 +336,7 @@ class SettingsUpdate(BaseModel):
         return {slot: naming.validate(slot, template) for slot, template in value.items()}
 
 
-# Deliberately exclude credentials, MCP tokens, notification URLs and the
-# database. This backup is intended to be portable and safe to inspect.
+# Deliberately exclude credentials, MCP tokens and the database. This backup is intended to be portable and safe to inspect.
 _BACKUP_KEYS = {
     "domain", "animeunity_domain", "video_host", "download_dir",
     "libraries", "excluded_folders", "settings",
@@ -678,8 +677,8 @@ class DownloadDirectoryUpdate(BaseModel):
 
 # The download folder is the root of the file manager: whatever is under it can
 # be listed, streamed, renamed and deleted from the browser. Pointed at the
-# folder that holds panel.db it served the hook and notification secrets to
-# anyone allowed to browse; pointed at a system folder it offered that for deletion.
+# folder that holds panel.db it served the request queue to anyone allowed
+# to browse; pointed at a system folder it offered that for deletion.
 _POSIX_SYSTEM_DIRS = (
     "/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/sbin", "/sys", "/usr",
 )

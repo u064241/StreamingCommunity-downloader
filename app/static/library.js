@@ -1,27 +1,18 @@
 // ── Library associations ──────────────────────────────────────────────────────
 //
-// Which folder holds which title (app/library.py). Shown in two places that
-// share one modal: the Associazioni tab in Settings, every association at once,
-// and a card on a title's page, just that title's. Both are MANAGE_SETTINGS
+// Which folder holds which title (app/library.py). Shown on a title's page:
+// that title's folders, with the same modal to add or correct one. MANAGE_SETTINGS
 // only, like the endpoints behind them.
 //
-// There is no "reject" button. Changing the id or the folder is the correction,
-// and removing is a correction to nothing; the server keeps the old pair set
-// aside so the panel does not guess it back.
+// There is no "reject" button. Changing the id or the folder is the correction.
 
 const LIB_SOURCE_PREFIX = { streamingcommunity: 'SC', animeunity: 'AU' };
-const LIB_TYPE_LABEL = {
-  get film() { return t('ui.lib.type.film'); },
-  get episode() { return t('ui.lib.type.episode'); },
-  get anime() { return t('ui.lib.type.anime'); },
-};
 const LIB_ORIGIN = {
   download: { get label() { return t('ui.lib.origin.download'); }, cls: 'bg-secondary-lt' },
   matched:  { get label() { return t('ui.lib.origin.matched'); },  cls: 'bg-yellow-lt' },
   manual:   { get label() { return t('ui.lib.origin.manual'); },   cls: 'bg-blue-lt' },
 };
 
-let _libAll = [];
 // What the modal is editing: {mode, association} for a correction, or
 // {mode: 'create', key, title} for a new one. onSaved reloads whichever view
 // opened it.
@@ -52,134 +43,6 @@ function _libMissingLabel(a) {
     ? t('ui.lib.missingSince', {date: since.toLocaleDateString('it-IT')}) : t('ui.lib.missing');
   return `<span class="badge bg-red-lt" title="${escapeHtml(t('ui.lib.missingTitle'))}">
             <i class="ti ti-folder-off me-1"></i>${escapeHtml(label)}</span>`;
-}
-
-// ── Settings tab ──────────────────────────────────────────────────────────────
-
-async function loadLibraryAssociations() {
-  try {
-    const data = await api.get('/api/library/associations');
-    _libAll = data.associations || [];
-  } catch (e) {
-    _feedback('lib-feedback', errText(e, t('ui.lib.loadError')), 'danger');
-    return;
-  }
-  renderLibraryAssociations();
-}
-
-function _libRow(a) {
-  const origin = LIB_ORIGIN[a.origin] || { label: a.origin, cls: 'bg-secondary-lt' };
-  const offsets = _libOffsets(a);
-  return `
-    <div class="lib-row">
-      <div class="lib-row-main">
-        <div class="lib-row-title">
-          <span class="lib-row-name">${escapeHtml(a.title || t('ui.lib.untitled'))}</span>
-          <span class="lib-id">${escapeHtml(libIdLabel(a.source, a.external_id))}</span>
-          <span class="lib-type">${escapeHtml(LIB_TYPE_LABEL[a.media_type] || a.media_type)}</span>
-        </div>
-        <div class="lib-row-folder">
-          <i class="ti ti-folder"></i><span class="text-truncate">${escapeHtml(a.folder)}</span>
-          ${offsets ? `<span class="lib-offsets">${escapeHtml(offsets)}</span>` : ''}
-          ${_libMissingLabel(a)}
-        </div>
-      </div>
-      <span class="badge ${origin.cls} lib-origin">${escapeHtml(origin.label)}</span>
-      <div class="lib-row-actions">
-        <button class="btn btn-sm btn-outline-secondary" data-action="lib:edit" data-id="${a.id}"
-                title="${escapeHtml(t('ui.lib.edit'))}"><i class="ti ti-pencil"></i></button>
-        <button class="btn btn-sm btn-outline-danger" data-action="lib:remove" data-id="${a.id}"
-                title="${escapeHtml(t('ui.lib.remove'))}"><i class="ti ti-trash"></i></button>
-      </div>
-    </div>`;
-}
-
-function _libRejectedRow(a) {
-  return `
-    <div class="lib-row lib-row-rejected">
-      <div class="lib-row-main">
-        <div class="lib-row-title">
-          <span class="lib-row-name">${escapeHtml(a.title || t('ui.lib.untitled'))}</span>
-          <span class="lib-id">${escapeHtml(libIdLabel(a.source, a.external_id))}</span>
-        </div>
-        <div class="lib-row-folder">
-          <i class="ti ti-folder-x"></i><span class="text-truncate">${escapeHtml(a.folder)}</span>
-        </div>
-      </div>
-      <div class="lib-row-actions">
-        <button class="btn btn-sm btn-outline-secondary" data-action="lib:restore" data-id="${a.id}">
-          <i class="ti ti-arrow-back-up me-1"></i>${escapeHtml(t('ui.lib.restore'))}
-        </button>
-      </div>
-    </div>`;
-}
-
-function renderLibraryAssociations() {
-  const list = document.getElementById('lib-list');
-  if (!list) return;
-  const filter = document.getElementById('lib-filter')?.value || 'all';
-  const q = (document.getElementById('lib-search')?.value || '').trim().toLowerCase();
-  const active = _libAll.filter(a => a.origin !== 'rejected');
-  const shown = active.filter(a => {
-    if (filter === 'matched' && a.origin !== 'matched') return false;
-    if (filter === 'manual' && a.origin !== 'manual') return false;
-    if (filter === 'missing' && a.exists !== false) return false;
-    if (q && !`${a.title || ''} ${a.folder} ${a.external_id}`.toLowerCase().includes(q)) return false;
-    return true;
-  });
-
-  if (!active.length) {
-    list.innerHTML = `<p class="text-muted small mb-0">
-      ${escapeHtml(t('ui.lib.empty'))}</p>`;
-  } else if (!shown.length) {
-    list.innerHTML = `<p class="text-muted small mb-0">${escapeHtml(t('ui.lib.noMatch'))}</p>`;
-  } else {
-    list.innerHTML = shown.map(_libRow).join('');
-  }
-
-  const rejected = _libAll.filter(a => a.origin === 'rejected');
-  const wrap = document.getElementById('lib-rejected-wrap');
-  wrap.hidden = !rejected.length;
-  document.getElementById('lib-rejected-count').textContent = rejected.length;
-  document.getElementById('lib-rejected-list').innerHTML = rejected.map(_libRejectedRow).join('');
-}
-
-async function libRemove(id) {
-  const a = _libAll.find(x => x.id === id) || _libTitleRows.find(x => x.id === id);
-  if (!a) return;
-  const ok = await scConfirm(
-    t('ui.lib.confirmRemove', {title: a.title || libIdLabel(a.source, a.external_id), folder: a.folder}));
-  if (!ok) return;
-  try {
-    await api.del(`/api/library/associations/${id}`);
-    showToast(t('ui.lib.removed'), 'success');
-    _libReloadViews();
-  } catch (e) { showToast(errText(e), 'danger'); }
-}
-
-async function libRestore(id) {
-  try {
-    await api.post(`/api/library/associations/${id}/restore`);
-    showToast(t('ui.lib.restored'), 'success');
-    _libReloadViews();
-  } catch (e) { showToast(errText(e), 'danger'); }
-}
-
-async function libReconcile() {
-  const btn = document.getElementById('lib-reconcile-btn');
-  btn.disabled = true;
-  _feedback('lib-feedback', t('ui.lib.checking'));
-  try {
-    const s = await api.post('/api/library/reconcile');
-    const parts = [];
-    if (s.renamed) parts.push(t('ui.lib.renamed', {count: s.renamed}));
-    if (s.missing) parts.push(t('ui.lib.missingCount', {count: s.missing}));
-    if (s.forgotten) parts.push(t('ui.lib.forgotten', {count: s.forgotten}));
-    _feedback('lib-feedback', parts.length ? t('ui.lib.done', {list: parts.join(', ')}) : t('ui.lib.allInPlace'), 'success');
-    await loadLibraryAssociations();
-  } catch (e) {
-    _feedback('lib-feedback', errText(e), 'danger');
-  } finally { btn.disabled = false; }
 }
 
 // ── Title page card ───────────────────────────────────────────────────────────
@@ -333,7 +196,7 @@ async function libSave() {
 }
 
 function libEdit(id) {
-  const a = _libAll.find(x => x.id === id) || _libTitleRows.find(x => x.id === id);
+  const a = _libTitleRows.find(x => x.id === id);
   if (a) _libOpenModal({ mode: 'edit', association: a });
 }
 
@@ -347,22 +210,11 @@ function libAssociate() {
 // Whichever view is on screen reloads; the other refetches when next opened.
 function _libReloadViews() {
   const visible = id => document.getElementById(id)?.style.display !== 'none';
-  if (visible('page-settings')) loadLibraryAssociations();
-  else _settingsLoaded.delete('associazioni');
   if (visible('page-detail') && _libTitleKey && _tp) libRenderTitleCard(_tp, _libTitleKey.title);
 }
 
-// Generated rows carry translated labels: redraw them in the new language.
-window.addEventListener('sc:language-changed', () => {
-  if (_libAll.length && document.getElementById('lib-list')) renderLibraryAssociations();
-});
-
 registerActions({
-  'lib:filter':    () => renderLibraryAssociations(),
-  'lib:reconcile': () => libReconcile(),
   'lib:edit':      d => libEdit(Number(d.id)),
-  'lib:remove':    d => libRemove(Number(d.id)),
-  'lib:restore':   d => libRestore(Number(d.id)),
   'lib:associate': () => libAssociate(),
   'lib:preview':   () => libPreview(),
   'lib:save':      () => libSave(),

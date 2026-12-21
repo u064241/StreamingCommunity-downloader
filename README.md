@@ -4,8 +4,7 @@
 
 <p align="center">
   A self-hosted web panel to download films, TV series and anime into a Jellyfin library.<br/>
-  Local and single-user: request queue, notifications to Discord and Telegram, and an integrated
-  file manager.
+  Local and single-user: request queue, in-app notifications, and an integrated file manager.
 </p>
 
 <p align="center">
@@ -79,8 +78,7 @@
   <tr>
     <td width="50%" valign="top">
       <img src="docs/settings.png" alt="Settings"/><br/>
-      <sub><b>Settings</b> — libraries, performance, naming templates, notification channels and
-      download hooks.</sub>
+      <sub><b>Settings</b> — download folder, performance, naming templates and MCP.</sub>
     </td>
   </tr>
   <tr>
@@ -111,12 +109,10 @@
 - Real-time download progress with per-phase steps (video → audio → merge)
 - Integrated file manager with drag-and-drop, video streaming and free space on the media volume
 - Jellyfin-friendly library paths and naming
-- **Post-download webhooks** with a body template
 - **Configurable file and folder names**
 - Scheduled downloads
 - Pause a waiting season or series and resume it later, also after a restart
-- **Notifications to Discord, Telegram, ntfy and anything else Apprise speaks**, with per-channel
-  event selection
+- **In-app notification bell** for requests and downloads
 - One notification per download — and a single summary for a whole season or series
 - Local and single-user: no login, no accounts; it answers only on this PC (loopback and
   `ALLOWED_HOSTS`) and refuses cross-site writes
@@ -303,21 +299,12 @@ gone; an existing `panel.db` is upgraded in place and its old tables are left un
 
 ## Notifications
 
-The panel notifies in two directions.
-
-**In-app**, the bell holds request and download events, and they can be marked read or deleted,
-one at a time or all at once.
-
-**Outward**, any number of channels can be configured in **Impostazioni → Notifiche** by pasting an
-[Apprise](https://github.com/caronc/apprise/wiki) URL — Discord, Telegram, ntfy, Gotify, Slack,
-email, and everything else Apprise supports. No key in a configuration file, no restart. Each channel
-chooses **which events it wants**; selecting none means all of them. Messages carry a title and are
-coloured by outcome where the service supports it, and errors have their query strings stripped
-before they leave the panel, since external channels are somebody else's servers.
+The bell holds request and download events, and they can be marked read or deleted, one at a time
+or all at once. The panel sends nothing outside the machine.
 
 Download notifications are grouped by the action that caused them — one for a film or a single
-episode, and a **single summary** for a whole season, series or anime, listing any episodes that
-failed and why.
+episode, and a **single summary** for a whole season, series or anime, with the count of episodes
+that failed.
 
 ---
 
@@ -327,7 +314,7 @@ failed and why.
 |---|---|---|
 | `HOST` / `PORT` | `127.0.0.1` / `8000` | bind address |
 | `VIDEOS_DIR` | `videos` | download destination |
-| `DB_FILE` | `<data folder>\panel.db` | requests, notifications, channels, hooks — **put this on a persistent volume** |
+| `DB_FILE` | `<data folder>\panel.db` | requests and notifications — **put this on a persistent volume** |
 | `DATA_FILE` | `<data folder>\data.json` | source domain, libraries, performance settings |
 | `SCHEDULE_FILE` | `<data folder>\schedule.json` | scheduled downloads |
 | `TMP_DIR` | `tmp` | HLS segments while a job runs, cleaned up afterwards |
@@ -354,8 +341,8 @@ newer GPU can install a newer FFmpeg separately and set `FFMPEG_PATH` (or put it
 the application will use that executable instead. `ffprobe` is optional but recommended because it
 lets the panel inspect the audio and subtitle tracks already present in a file.
 
-`panel.db` holds notification-channel and webhook URLs, which often carry tokens: keep it out of
-any web-served directory and off world-readable storage.
+`panel.db` holds the request queue and the notifications: keep it out of any web-served directory
+and off world-readable storage.
 
 ### Download engines
 
@@ -433,21 +420,6 @@ it relied on no longer publishes anything usable without reverse-engineering its
 internals, which would break silently every time they deploy. The seam it plugged
 into is still there, so adding one later is a small change rather than a new
 feature.
-
----
-
-## After a download
-
-**Impostazioni → Hook** can tell something else that a file has landed.
-
-- **Webhook**: a URL, a method and an optional body, where `{title}`, `{path}`, `{status}`,
-  `{type}`, `{season}`, `{episode}`, `{year}` and `{error}` are substituted. With no body a JSON
-  object carrying all of them is sent.
-
-There is no "run a command" hook, deliberately: a settings change smuggled in through the browser
-must never become a shell. A webhook can point at your own network — that is how it reaches a
-Jellyfin library refresh URL — so the panel reports only whether the call succeeded, never what
-came back.
 
 ---
 

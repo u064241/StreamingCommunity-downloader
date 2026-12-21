@@ -637,7 +637,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-xs);
       padding: .1em .4em;
-      /* A path or an Apprise URL is long and must not widen its
+      /* A path is long and must not widen its
          container; it breaks rather than pushing the layout. */
       overflow-wrap: break-word;
       word-break: break-word;

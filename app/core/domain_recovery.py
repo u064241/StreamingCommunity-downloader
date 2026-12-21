@@ -511,7 +511,6 @@ def _announce(kind: str, message: str) -> None:
             event,
             message,
             notify_module.settings_manager_ids(),
-            title="Dominio sorgente",
             # The panel itself owns this one when there are no accounts: an open
             # installation still needs to be told its source moved.
             panel_wide=True,

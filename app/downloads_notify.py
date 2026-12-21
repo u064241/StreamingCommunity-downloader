@@ -20,15 +20,7 @@ from app.requests import notify
 logger = logging.getLogger(__name__)
 
 # Enough to identify what failed without turning the message into a log dump.
-MAX_LISTED_FAILURES = 10
 MAX_ERROR_CHARS = 120
-MAX_BODY_CHARS = 1800
-
-_BATCH_TITLES = {
-    "season": ("Stagione completata", "Stagione completata con errori", "Stagione non scaricata"),
-    "series": ("Serie completata", "Serie completata con errori", "Serie non scaricata"),
-    "anime_all": ("Anime completato", "Anime completato con errori", "Anime non scaricato"),
-}
 
 
 # ── Batch bookkeeping ──────────────────────────────────────────────────────────
@@ -104,11 +96,10 @@ def _episode_label(job) -> str:
 
 
 def _clean_error(error: str | None) -> str:
-    """Trim an error down to something safe to hand to a third party.
+    """Trim an error to a short line for the bell.
 
     ``job.error`` is str() of whatever the downloader raised and routinely
-    carries the source URL, query string and token included. External channels
-    are other people's servers.
+    carries the source URL, query string and token included: the query is cut.
     """
     text = (error or "errore sconosciuto").strip()
     text = re.sub(r"(https?://[^\s?]+)\?\S*", r"\1", text)
@@ -121,18 +112,6 @@ def _clean_error(error: str | None) -> str:
 def _media_title(job) -> str:
     year = f" ({job.year})" if job.year else ""
     return f"{job.title}{year}"
-
-
-def _failure_lines(failed: list[tuple[str, str]]) -> list[str]:
-    lines = [f"• {label} — `{error}`" for label, error in failed[:MAX_LISTED_FAILURES]]
-    hidden = len(failed) - MAX_LISTED_FAILURES
-    if hidden > 0:
-        lines.append(f"…e altri {hidden}.")
-    return lines
-
-
-def _truncate(body: str) -> str:
-    return body if len(body) <= MAX_BODY_CHARS else body[:MAX_BODY_CHARS - 1] + "…"
 
 
 # ── Single downloads ───────────────────────────────────────────────────────────
@@ -149,8 +128,6 @@ def _announce_single(job):
             notify.DOWNLOAD_COMPLETED,
             f"«{label}» è pronto in libreria.",
             recipients, panel_wide=panel,
-            markdown_message=f"«**{label}**» è pronto in libreria.",
-            title="Download completato",
         )
         return
 
@@ -159,8 +136,6 @@ def _announce_single(job):
         notify.DOWNLOAD_FAILED,
         f"Il download di «{label}» è fallito: {error}",
         recipients, panel_wide=panel,
-        markdown_message=f"«**{label}**»\n`{error}`",
-        title="Download fallito",
     )
 
 
@@ -169,39 +144,23 @@ def _announce_single(job):
 def _announce_batch(batch: _Batch):
     if batch.silent:
         return
-    ok, failed, cancelled = len(batch.done), batch.failed, batch.cancelled
+    ok, failed = len(batch.done), batch.failed
     recipients = [batch.user_id] if batch.user_id else []
     panel = not recipients
-    total = ok + len(failed) + len(cancelled)
-    ok_title, partial_title, none_title = _BATCH_TITLES.get(batch.kind, _BATCH_TITLES["season"])
-
-    counts = f"✅ {ok} scaricati"
-    if failed:
-        counts += f" · ❌ {len(failed)} falliti"
-    if cancelled:
-        counts += f" · ⏹ {len(cancelled)} annullati"
+    total = ok + len(failed) + len(batch.cancelled)
 
     if not failed:
         plain = f"«{batch.label}» completata: {ok} episodi su {total} scaricati."
-        body = f"«**{batch.label}**»\n{counts}"
-        notify.notify(notify.DOWNLOAD_BATCH_COMPLETED, plain, recipients, panel_wide=panel,
-                      markdown_message=_truncate(body), title=ok_title)
+        notify.notify(notify.DOWNLOAD_BATCH_COMPLETED, plain, recipients, panel_wide=panel)
         return
 
-    listed = "\n".join(_failure_lines(failed))
     if ok == 0:
         plain = f"«{batch.label}»: nessun episodio scaricato, {len(failed)} falliti."
-        body = f"«**{batch.label}**»\n❌ {len(failed)} episodi su {total} falliti.\n\n**Episodi falliti**\n{listed}"
-        notify.notify(notify.DOWNLOAD_BATCH_FAILED, plain, recipients, panel_wide=panel,
-                      markdown_message=_truncate(body), title=none_title)
+        notify.notify(notify.DOWNLOAD_BATCH_FAILED, plain, recipients, panel_wide=panel)
         return
 
     plain = f"«{batch.label}»: {ok} episodi scaricati, {len(failed)} falliti."
-    body = f"«**{batch.label}**»\n{counts}\n\n**Episodi falliti**\n{listed}"
-    # Neither a success nor a failure, and the colour should say so.
-    notify.notify(notify.DOWNLOAD_BATCH_COMPLETED, plain, recipients, panel_wide=panel,
-                  markdown_message=_truncate(body), title=partial_title,
-                  notify_type=notify.WARNING)
+    notify.notify(notify.DOWNLOAD_BATCH_COMPLETED, plain, recipients, panel_wide=panel)
 
 
 # ── The listener ───────────────────────────────────────────────────────────────

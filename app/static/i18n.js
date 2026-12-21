@@ -128,7 +128,6 @@
 "dynamic.hint1": {it:"In pausa · riparte quando riprendi il gruppo",en:"Paused · resumes when you resume the group"},
 "dynamic.hint2": {it:"Elimina questa notifica",en:"Delete this notification"},
 "dynamic.hint3": {it:"Elimina",en:"Delete"},
-"dynamic.hint4": {it:"Per aggiornare:",en:"To update:"},
 "dynamic.hint12": {it:"In attesa di una verifica da parte di un amministratore.",en:"Waiting for an administrator to review."},
 "dynamic.hint13": {it:"Rimuovi dall'elenco",en:"Remove from list"},
 "dynamic.hint14": {it:"Metti in pausa: il download in corso finisce, gli altri aspettano",en:"Pause: the active download finishes and the others wait"},
@@ -145,49 +144,24 @@
     'dynamic.updateConfirm': {it: "Versione {version} verificata. Applicarla? L'applicazione verrà riavviata automaticamente dopo la sostituzione.", en: 'Version {version} verified. Apply it? The application will restart automatically after replacement.'},
     'dynamic.installedVersion': {it: 'Versione installata: v{version}', en: 'Installed version: v{version}'},
     'dynamic.domainUpdated': {it: 'Dominio aggiornato: {domain}', en: 'Domain updated: {domain}'},
-"dynamic.extra15": {it:"Nessuna traccia disponibile.",en:"No tracks available."},
 "dynamic.extra16": {it:"Nessun download in questo filtro",en:"No downloads match this filter"},
 "dynamic.extra17": {it:"Nessun download in corso",en:"No active downloads"},
 "dynamic.extra18": {it:"Nessun file trovato",en:"No files found"},
 "dynamic.extra19": {it:"Ricerca...",en:"Searching..."},
-"dynamic.extra20": {it:"Controllo...",en:"Checking..."},
 "dynamic.extra21": {it:"Nessuna notifica.",en:"No notifications."},
-"dynamic.extra22": {it:"Nessuna nota di rilascio.",en:"No release notes."},
-"dynamic.extra23": {it:"Nuova richiesta",en:"New request"},
-"dynamic.extra24": {it:"Richiesta già presente",en:"Request already exists"},
 "dynamic.extra25": {it:"Richiesta approvata",en:"Request approved"},
-"dynamic.extra26": {it:"Richiesta rifiutata",en:"Request rejected"},
-"dynamic.extra27": {it:"Richiesta in download",en:"Request downloading"},
-"dynamic.extra28": {it:"Richiesta completata",en:"Request completed"},
-"dynamic.extra29": {it:"Richiesta fallita",en:"Request failed"},
-"dynamic.extra30": {it:"Richiesta da verificare",en:"Request needs attention"},
-"dynamic.extra31": {it:"Download completato",en:"Download completed"},
-"dynamic.extra32": {it:"Download fallito",en:"Download failed"},
-"dynamic.extra33": {it:"Stagione o serie completata",en:"Season or series completed"},
-"dynamic.extra34": {it:"Stagione o serie fallita",en:"Season or series failed"},
-"dynamic.extra35": {it:"Serie seguita da approvare",en:"Followed series needs approval"},
-"dynamic.extra36": {it:"Serie approvata",en:"Series approved"},
-"dynamic.extra37": {it:"Lingue diverse su una serie seguita",en:"Different languages on a followed series"},
-"dynamic.extra38": {it:"Nuovo dominio trovato",en:"New domain found"},
-"dynamic.extra39": {it:"Dominio aggiornato",en:"Domain updated"},
-"dynamic.extra40": {it:"Hook fallito",en:"Hook failed"},
-"dynamic.extra41": {it:"Richieste",en:"Requests"},
-"dynamic.extra42": {it:"Download diretti",en:"Direct downloads"},
-"dynamic.extra44": {it:"Sorgente",en:"Source"},
 "dynamic.extra45": {it:"Approva",en:"Approve"},
 "dynamic.extra46": {it:"Rifiuta",en:"Reject"},
 "dynamic.extra47": {it:"Correggi",en:"Correct"},
 "dynamic.extra49": {it:"In coda",en:"Queued"},
 "dynamic.extra50": {it:"Lancia subito",en:"Start now"},
 "dynamic.extra51": {it:"Interrompi",en:"Stop"},
-"dynamic.extra52": {it:"Rimuovi dall’elenco",en:"Remove from list"},
 "dynamic.extra53": {it:"Riprendi",en:"Resume"},
 "dynamic.ui0": {it:"Riconnessione...",en:"Reconnecting..."},
 "dynamic.ui1": {it:"Programmato",en:"Scheduled"},
 "dynamic.ui2": {it:"In attesa",en:"Waiting"},
 "dynamic.ui3": {it:"In pausa",en:"Paused"},
 "dynamic.ui4": {it:"In corso",en:"Running"},
-"dynamic.ui5": {it:"Finalizzazione",en:"Finalizing"},
 "dynamic.ui6": {it:"Conversione",en:"Conversion"},
 "dynamic.ui7": {it:"Unione",en:"Merging"},
 "dynamic.ui8": {it:"Completato",en:"Completed"},
@@ -203,16 +177,11 @@
 "dynamic.ui18": {it:"Annullata",en:"Cancelled"},
 "dynamic.ui19": {it:"Da verificare",en:"Needs attention"},
 "dynamic.ui61": {it:"Errore di rete",en:"Network error"},
-"dynamic.ui65": {it:"Operazione fallita",en:"Operation failed"},
 "dynamic.ui66": {it:"Percorso cartella di destinazione (vuoto = radice):",en:"Destination folder path (empty = root):"},
 "dynamic.ui67": {it:"Errore ricerca",en:"Search failed"},
 "dynamic.ui68": {it:"radice",en:"root"},
 "dynamic.ui69": {it:"Nuovo nome:",en:"New name:"},
-"dynamic.ui70": {it:"File spostato",en:"File moved"},
-"dynamic.ui71": {it:"File eliminato",en:"File deleted"},
-"dynamic.ui72": {it:"Rinominato",en:"Renamed"},
 "dynamic.ui73": {it:"Richiesta corretta — approvala per riprovare",en:"Request corrected — approve it to retry"},
-"dynamic.ui74": {it:"Nessuna traccia rilevata all’ultimo tentativo",en:"No tracks detected on the last attempt"},
 "dynamic.ui75": {it:"Nessuna richiesta da mostrare.",en:"No requests to show."},
 "dynamic.ui76": {it:"Non hai ancora richiesto niente.",en:"You have not requested anything yet."},
 "dynamic.ui77": {it:"Nessuna richiesta in questa categoria.",en:"No requests in this category."},
@@ -242,12 +211,7 @@
 "domain.badge.neverVerified": {it:"Nessuna verifica riuscita in questa sessione",en:"No successful check in this session"},
 "dynamic.ui92": {it:"Impossibile applicare il dominio",en:"Unable to apply domain"},
 "dynamic.ui93": {it:"Annulla",en:"Cancel"},
-"dynamic.ui94": {it:"Conferma",en:"Confirm"},
-"dynamic.ui95": {it:"Chiudi",en:"Close"},
-"dynamic.ui96": {it:"Salva",en:"Save"},
 "dynamic.ui97": {it:"Riprova",en:"Retry"},
-"dynamic.ui98": {it:"Aggiorna",en:"Refresh"},
-"dynamic.ui99": {it:"Caricamento...",en:"Loading..."},
 "catalog.genre0": {it:"Azione",en:"Action"},
 "catalog.genre1": {it:"Avventura",en:"Adventure"},
 "catalog.genre2": {it:"Animazione",en:"Animation"},
@@ -473,16 +437,6 @@
     "en": "Source"
   },
   {
-    "key": "settings.libraries",
-    "it": "Librerie",
-    "en": "Libraries"
-  },
-  {
-    "key": "settings.associations",
-    "it": "Associazioni",
-    "en": "Associations"
-  },
-  {
     "key": "settings.naming",
     "it": "Nomi",
     "en": "Naming"
@@ -613,11 +567,6 @@
     "en": "Save folder"
   },
   {
-    "key": "settings.media.libraries",
-    "it": "Librerie multimediali",
-    "en": "Media libraries"
-  },
-  {
     "key": "settings.where.downloaded.files.are.stored.with.one.folder",
     "it": "Dove finiscono i file scaricati, una cartella per tipo di contenuto.",
     "en": "Where downloaded files are stored, with one folder for each content type."
@@ -628,19 +577,9 @@
     "en": "Docker requires the path inside the container"
   },
   {
-    "key": "settings.that.is",
-    "it": ", cioè",
-    "en": ", that is"
-  },
-  {
     "key": "settings.for.example",
     "it": "— per esempio",
     "en": "— for example"
-  },
-  {
-    "key": "settings.the.host.path",
-    "it": ". Il percorso dell’host (",
-    "en": ". The host path ("
   },
   {
     "key": "settings.belongs.in",
@@ -651,11 +590,6 @@
     "key": "settings.not.here.it.is.the.part.before.the",
     "it": ", non qui: è la parte a sinistra dei due punti nel volume montato su",
     "en": ", not here: it is the part before the colon in the volume mounted at"
-  },
-  {
-    "key": "settings.add.library",
-    "it": "Aggiungi libreria",
-    "en": "Add library"
   },
   {
     "key": "settings.excluded.folders",
@@ -673,11 +607,6 @@
     "en": "Save libraries and folders"
   },
   {
-    "key": "settings.titles.and.folders",
-    "it": "Titoli e cartelle",
-    "en": "Titles and folders"
-  },
-  {
     "key": "settings.which.library.folder.contains.each.title.the.panel",
     "it": "Quale cartella della libreria contiene quale titolo. Il pannello le registra da solo a fine download, e riconosce le cartelle più vecchie della stessa serie salvate con un anno diverso. Qui si correggono: cambiare ID o cartella sostituisce l’associazione, e quella vecchia non viene più proposta. Nessun file viene spostato o rinominato.",
     "en": "Which library folder contains each title. The panel records associations after downloading and recognizes older folders for the same series saved with a different year. Correct them here: changing the ID or folder replaces the association, and the old one is no longer suggested. No files are moved or renamed."
@@ -693,21 +622,6 @@
     "en": "Matched by year"
   },
   {
-    "key": "settings.set.manually",
-    "it": "Impostate a mano",
-    "en": "Set manually"
-  },
-  {
-    "key": "settings.missing.folder",
-    "it": "Cartella mancante",
-    "en": "Missing folder"
-  },
-  {
-    "key": "settings.check.folders",
-    "it": "Verifica cartelle",
-    "en": "Check folders"
-  },
-  {
     "key": "settings.excluded.associations",
     "it": "Associazioni escluse (",
     "en": "Excluded associations ("
@@ -716,11 +630,6 @@
     "key": "settings.corrected.or.removed.pairs.the.panel.no.longer",
     "it": "Coppie corrette o rimosse. Il pannello non le ripropone; ripristinarne una la rende di nuovo riconoscibile in automatico.",
     "en": "Corrected or removed pairs. The panel no longer suggests them; restoring a pair enables automatic recognition again."
-  },
-  {
-    "key": "settings.filter",
-    "it": "Filtro",
-    "en": "Filter"
   },
   {
     "key": "settings.search.title.or.folder",
@@ -1033,11 +942,6 @@
     "en": "Add"
   },
   {
-    "key": "settings.add.channel",
-    "it": "Aggiungi canale",
-    "en": "Add channel"
-  },
-  {
     "key": "settings.refresh.the.library.after.downloading",
     "it": "Aggiorna la libreria a fine download",
     "en": "Refresh the library after downloading"
@@ -1061,16 +965,6 @@
     "key": "settings.name.e.g.jellyfin",
     "it": "Nome (es. Jellyfin)",
     "en": "Name (e.g. Jellyfin)"
-  },
-  {
-    "key": "settings.body.optional",
-    "it": "Corpo, opzionale.",
-    "en": "Body, optional."
-  },
-  {
-    "key": "settings.add.webhook",
-    "it": "Aggiungi webhook",
-    "en": "Add webhook"
   },
   {
     "key": "settings.mcp.server",
@@ -1138,21 +1032,6 @@
     "en": "Copy token"
   },
   {
-    "key": "settings.all.events",
-    "it": "Tutti gli eventi",
-    "en": "All events"
-  },
-  {
-    "key": "settings.1.event",
-    "it": "1 evento",
-    "en": "1 event"
-  },
-  {
-    "key": "settings.events",
-    "it": "{count} eventi",
-    "en": "{count} events"
-  },
-  {
     "key": "settings.choose.which.notifications.to.receive",
     "it": "Scegli quali notifiche ricevere",
     "en": "Choose which notifications to receive"
@@ -1211,11 +1090,6 @@
     "key": "settings.update.failed",
     "it": "Errore aggiornamento.",
     "en": "Update failed."
-  },
-  {
-    "key": "settings.delete.channel",
-    "it": "Eliminare il canale «{name}»?",
-    "en": "Delete channel “{name}”?"
   },
   {
     "key": "settings.channel.deleted",
@@ -1328,11 +1202,6 @@
     "en": "Setting saved"
   },
   {
-    "key": "settings.all.outcomes",
-    "it": "Tutti gli esiti",
-    "en": "All outcomes"
-  },
-  {
     "key": "settings.no.webhooks.configured",
     "it": "Nessun webhook configurato.",
     "en": "No webhooks configured."
@@ -1348,34 +1217,9 @@
     "en": "Added."
   },
   {
-    "key": "settings.delete.this.webhook",
-    "it": "Eliminare questo webhook?",
-    "en": "Delete this webhook?"
-  },
-  {
     "key": "settings.sending.test.request",
     "it": "Invio chiamata di prova...",
     "en": "Sending test request..."
-  },
-  {
-    "key": "settings.succeeded.http",
-    "it": "Riuscito (HTTP {status}).",
-    "en": "Succeeded (HTTP {status})."
-  },
-  {
-    "key": "settings.webhook.reached",
-    "it": "Webhook raggiunto",
-    "en": "Webhook reached"
-  },
-  {
-    "key": "settings.failed.http",
-    "it": "Fallito (HTTP {status}).",
-    "en": "Failed (HTTP {status})."
-  },
-  {
-    "key": "settings.no.response",
-    "it": "Nessuna risposta.",
-    "en": "No response."
   },
   {
     "key": "settings.the.interval.must.be.between.1.and.1440",
@@ -1456,16 +1300,6 @@
     "key": "settings.network.error.233",
     "it": "Errore di rete",
     "en": "Network error"
-  },
-  {
-    "key": "settings.no.libraries",
-    "it": "Nessuna libreria.",
-    "en": "No libraries."
-  },
-  {
-    "key": "settings.type",
-    "it": "Tipo...",
-    "en": "Type..."
   },
   {
     "key": "settings.libraries.saved",
@@ -1625,7 +1459,6 @@
     'settings.images.refresh': ['Aggiorna locandine', 'Refresh posters'],
     'engines.title': ['Motori', 'Engines'],
     'engines.hint': ['Motori esterni usati da download e conversione. Si aggiornano solo su tua richiesta, con verifica SHA-256.', 'External engines used by downloads and conversion. They are updated only on your request, verified with SHA-256.'],
-    'engines.refresh': ['Ricontrolla', 'Check again'],
     'settings.download.folder.tab': ['Cartella download', 'Download folder'],
     'engines.update.all':['Aggiorna motori', 'Update engines'],
     'engines.update.hint': ['Chiede conferma per ogni motore da aggiornare. Download da GitHub verificato con SHA-256.', 'Asks for confirmation for each engine to update. GitHub downloads verified with SHA-256.'],
@@ -1637,8 +1470,6 @@
     'engines.state.ok': ['Installato', 'Installed'],
     'engines.state.error': ['Controllo non riuscito', 'Check failed'],
     'engines.state.gap': ['Encoder {backends} della scheda non disponibile in FFmpeg', 'The {backends} encoder for your graphics card is not available in FFmpeg'],
-    'engines.action.install': ['Installa', 'Install'],
-    'engines.action.update': ['Aggiorna', 'Update'],
     'engines.banner.update': ['{name} {latest} disponibile.', '{name} {latest} available.'],
     'engines.banner.gap': ['FFmpeg non ha l’encoder {backends} della tua scheda.', 'FFmpeg lacks the {backends} encoder for your graphics card.'],
     'engines.banner.where': ['Aggiorna da Impostazioni > Download, sezione Motori.', 'Update from Settings > Download, Engines section.'],
@@ -1789,14 +1620,6 @@
     'settings.backend.invalidTokens': ['Segnaposto non validi qui: {tokens}. Disponibili: {available}', 'Invalid placeholders here: {tokens}. Available: {available}'],
     'settings.backend.emptyPreview': ['Con valori di esempio il modello produce un nome vuoto', 'The template produces an empty name with example values'],
     'settings.backend.invalidFilename': ['Il modello contiene caratteri non ammessi in un nome di file', 'The template contains characters that are not allowed in a file name'],
-    'settings.backend.channelRequired': ['Nome e URL sono obbligatori', 'Name and URL are required'],
-    'settings.backend.appriseUrl': ['URL Apprise non riconosciuta', 'Unrecognized Apprise URL'],
-    'settings.backend.channelMissing': ['Canale non trovato', 'Channel not found'],
-    'settings.backend.hookMissing': ['Hook non trovato', 'Hook not found'],
-    'settings.backend.hookScheme': ["L'URL deve iniziare con http:// o https://", 'The URL must start with http:// or https://'],
-    'settings.backend.unknownEvent': ['Evento sconosciuto: {events}', 'Unknown event: {events}'],
-    'settings.backend.method': ['Metodo non ammesso: {methods}', 'Method not allowed: {methods}'],
-    'settings.backend.events': ['Eventi non validi: {events}. Ammessi: {allowed}', 'Invalid events: {events}. Allowed: {allowed}'],
     'settings.backend.domainLevel': ['non è un dominio di secondo livello', 'not a second-level domain'],
     'settings.backend.domainName': ['nome «{name}» non riconosciuto', 'unrecognized name “{name}”'],
     'settings.backend.domainAddress': ['risolve a un indirizzo non pubblico', 'resolves to a non-public address'],
@@ -1934,24 +1757,9 @@
     'ui.lib.missingSince': ['Mancante dal {date}', 'Missing since {date}'],
     'ui.lib.missingTitle': ['La cartella non esiste più con questo nome', 'The folder no longer exists under this name'],
     'ui.lib.missingSuffix': ['(mancante)', '(missing)'],
-    'ui.lib.loadError': ['Impossibile leggere le associazioni.', 'Could not read the associations.'],
     'ui.lib.libraryError': ['Impossibile leggere la libreria.', 'Could not read the library.'],
-    'ui.lib.untitled': ['Titolo senza nome', 'Untitled'],
     'ui.lib.edit': ['Modifica associazione', 'Edit association'],
-    'ui.lib.remove': ['Rimuovi associazione', 'Remove association'],
-    'ui.lib.restore': ['Ripristina', 'Restore'],
-    'ui.lib.empty': ['Nessuna associazione ancora: il pannello le crea a fine download.', 'No associations yet: the panel creates them when a download finishes.'],
-    'ui.lib.noMatch': ['Nessuna associazione corrisponde al filtro.', 'No association matches the filter.'],
-    'ui.lib.confirmRemove': ["Rimuovere l'associazione tra «{title}» e la cartella «{folder}»? Il pannello smette di cercarci questo titolo e non la riproporrà da solo. I file restano dove sono.", 'Remove the association between “{title}” and the folder “{folder}”? The panel stops looking for this title there and will not suggest it again on its own. The files stay where they are.'],
-    'ui.lib.removed': ['Associazione rimossa', 'Association removed'],
-    'ui.lib.restored': ['Associazione ripristinata', 'Association restored'],
     'ui.lib.saved': ['Associazione salvata', 'Association saved'],
-    'ui.lib.checking': ['Verifica in corso...', 'Checking...'],
-    'ui.lib.renamed': ['{count} ritrovate con un altro nome', '{count} found under another name'],
-    'ui.lib.missingCount': ['{count} mancanti', '{count} missing'],
-    'ui.lib.forgotten': ['{count} dimenticate dopo un mese', '{count} forgotten after a month'],
-    'ui.lib.done': ['Fatto: {list}.', 'Done: {list}.'],
-    'ui.lib.allInPlace': ['Tutte le cartelle sono al loro posto.', 'All folders are in place.'],
     'ui.lib.noFolder': ['Nessuna cartella associata.', 'No associated folder.'],
     'ui.lib.associate': ['Associa cartella', 'Associate folder'],
     'ui.lib.chooseFolder': ['Scegli una cartella', 'Choose a folder'],
@@ -2052,18 +1860,12 @@
     'ui.vpn.managerNotOpen': ['Il gestore VPN non era aperto.', 'The VPN manager was not open.'],
     'ui.vpn.managerClosed': ['Gestore VPN chiuso. Un’eventuale connessione attiva resta attiva.', 'VPN manager closed. Any active connection stays active.'],
     // Engines: yt-dlp, aria2c, FFmpeg
-    'ui.ffmpeg.update': ['Aggiorna FFmpeg', 'Update FFmpeg'],
-    'ui.ffmpeg.hint': ['Disponibile indipendentemente dal profilo hardware: aggiorna il fallback FFmpeg verificato.', 'Available regardless of the hardware profile: updates the verified FFmpeg fallback.'],
     'ui.ffmpeg.confirm': ['Scaricare e installare la versione FFmpeg inclusa nel wheel PyPI verificato con SHA-256?', 'Download and install the FFmpeg build included in the SHA-256-verified PyPI wheel?'],
     'ui.ffmpeg.downloading': ['Download e verifica FFmpeg in corso…', 'Downloading and verifying FFmpeg…'],
     'ui.ffmpeg.installed': ['FFmpeg {version} installato. Rileva nuovamente gli encoder.', 'FFmpeg {version} installed. Detect the encoders again.'],
     'ui.ffmpeg.failed': ['Aggiornamento FFmpeg non riuscito.', 'FFmpeg update failed.'],
-    'ui.ytdlp.check': ['Controlla yt-dlp', 'Check yt-dlp'],
-    'ui.ytdlp.hint': ['Motore dei download RaiPlay (yt-dlp.exe). Controllo e aggiornamento su richiesta da GitHub, verificati con SHA-256.', 'RaiPlay download engine (yt-dlp.exe). Checked and updated on request from GitHub, verified with SHA-256.'],
     'ui.ytdlp.busy': ['yt-dlp {latest} disponibile: aggiorna quando i download RaiPlay sono terminati.', 'yt-dlp {latest} available: update once the RaiPlay downloads have finished.'],
     'ui.ytdlp.confirmInstall': ['Scaricare yt-dlp {latest} da GitHub? Il file viene verificato con SHA-256.', 'Download yt-dlp {latest} from GitHub? The file is verified with SHA-256.'],
-    'ui.aria2.check': ['Controlla aria2c', 'Check aria2c'],
-    'ui.aria2.hint': ['Motore opzionale per i segmenti HLS (aria2c.exe). Se non è nel PATH, il controllo offre il download da GitHub, verificato con SHA-256.', 'Optional engine for HLS segments (aria2c.exe). If it is not on the PATH, the check offers the download from GitHub, verified with SHA-256.'],
     'ui.aria2.installFromSystem': ['aria2c non è installato: installalo dal sistema e mettilo nel PATH.', 'aria2c is not installed: install it on the system and add it to the PATH.'],
     'ui.aria2.busy': ['Ci sono download con aria2c in corso: riprova quando sono terminati.', 'Downloads using aria2c are running: try again once they have finished.'],
     'ui.aria2.confirmInstall': ["Scaricare aria2c {latest} da GitHub? Il file viene verificato con SHA-256 e installato nella cartella dell'app.", 'Download aria2c {latest} from GitHub? The file is verified with SHA-256 and installed in the app folder.'],

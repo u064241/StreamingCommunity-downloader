@@ -1,18 +1,16 @@
 /* StreamingCommunity Web Panel — page-settings.js */
 //
-// The settings page: source, libraries, naming, performance,
-// notification channels and post-download hooks. Each section saves itself
-// and reports into its own feedback line.
+// The settings page: source, download folder, naming, performance, MCP.
+// Each section saves itself and reports into its own feedback line.
 
 // ── Settings ───────────────────────────────────────────────────────────────────
 
 // Every section in the settings modal saves itself, so each one reports into its
 // own feedback line rather than sharing one status area.
 const _SETTINGS_FEEDBACK_IDS = [
-  'domain-feedback', 'libraries-feedback', 'perf-settings-feedback',
-  'notif-channels-feedback',
+  'domain-feedback', 'perf-settings-feedback',
   'domain-recovery-feedback', 'hosts-feedback',
-  'hooks-feedback', 'naming-feedback',
+  'naming-feedback',
   'output-feedback', 'mcp-feedback', 'video-settings-feedback', 'logs-feedback', 'download-directory-feedback',
 ];
 
@@ -564,11 +562,9 @@ const _SETTINGS_TAB_LOADERS = {
   // Loaded here rather than at boot. It was the one settings pane fed by a
   // prefetch the whole application waited on before it could show any page
   // at all, for data only this tab reads.
-  // Only the default download folder is left here; the libraries list is gone.
-  librerie: () => Promise.all([loadLibraries(), loadDownloadDirectory()]),
+  librerie: () => loadDownloadDirectory(),
   log: () => loadApplicationLogs(),
   generali: () => loadGeneralSettings(),
-  associazioni: () => loadLibraryAssociations(),
   nomi: () => loadNamingTemplates(),
   // Both read the same endpoint, and _loadAppSettings() shares the promise, so
   // this is still one fetch.
@@ -703,7 +699,7 @@ async function restoreSettingsBackup(file) {
 
 // Tabs whose panes only talk to MANAGE_SETTINGS endpoints: without it they would
 // render as empty panes fed by 403s.
-const _SETTINGS_TABS_NEED_MANAGE = ['sorgente', 'librerie', 'associazioni', 'nomi', 'download', 'mcp', 'log', 'generali'];
+const _SETTINGS_TABS_NEED_MANAGE = ['sorgente', 'librerie', 'nomi', 'download', 'mcp', 'log', 'generali'];
 
 let _settingsTab = 'sorgente';
 const _settingsLoaded = new Set();
@@ -759,7 +755,6 @@ function openSettings() {
 async function openSettingsPage(tab) {
   document.getElementById('domain-input').value = currentDomain;
   _SETTINGS_FEEDBACK_IDS.forEach(id => _feedback(id));
-  renderLibrariesList();
 
   const manage = can('MANAGE_SETTINGS');
   document.querySelectorAll('#settings-tabs [data-settings-tab]').forEach(a => {
@@ -780,219 +775,6 @@ async function openSettingsPage(tab) {
   const wanted = tab && tabs.includes(tab) ? tab
     : (tabs.includes('sorgente') ? 'sorgente' : tabs[0]);
   if (wanted) await switchSettingsTab(wanted);
-}
-
-// ── Canali di notifica (Apprise) ─────────────────────────────────────────────
-
-let _notifChannels = [];
-
-async function loadNotificationChannels() {
-  try {
-    const data = await api.get('/api/notification-channels');
-    _notifChannels = data.channels || [];
-    renderNotificationChannelsList();
-  } catch (e) { console.error('loadNotificationChannels:', e); }
-}
-
-// The URL carries the bot token, so the list shows only enough of it to tell two
-// channels apart. The full value stays behind the MANAGE_SETTINGS endpoint.
-function _maskAppriseUrl(url) {
-  const scheme = url.split('://')[0];
-  return `${scheme}://…${url.slice(-4)}`;
-}
-
-// Which channels have their event picker open. Kept outside the render so
-// rebuilding the list does not collapse what the user was editing.
-const _expandedChannels = new Set();
-
-// An empty list means "every event" on the server, so the picker needs a master
-// switch: without it, unchecking the last box would silently mean the opposite
-// of what it looks like.
-function _eventSummary(ch) {
-  if (!ch.events.length) return t('settings.all.events');
-  return ch.events.length === 1 ? t('settings.1.event') : t('settings.events', {count: ch.events.length});
-}
-
-function _renderEventPicker(ch) {
-  const all = ch.events.length === 0;
-  const groups = NOTIFICATION_EVENT_GROUPS.map(group => {
-    const boxes = group.events.map(event => `
-      <label class="form-check form-check-inline" style="min-width:200px">
-        <input class="form-check-input" type="checkbox" value="${event}"
-               data-channel="${ch.id}"
-               ${all || ch.events.includes(event) ? 'checked' : ''}
-               ${all ? 'disabled' : ''}
-               data-change="cfg:channelEvents" data-id="${ch.id}">
-        <span class="form-check-label" style="font-size:12px">
-          <i class="ti ${NOTIFICATION_ICONS[event] || 'ti-bell'} me-1"></i>${escapeHtml(scLanguage.message(NOTIFICATION_LABELS[event]))}
-        </span>
-      </label>`).join('');
-    return `
-      <div class="mb-2">
-        <p class="settings-section-label mb-1">${escapeHtml(scLanguage.message(group.label))}</p>
-        ${boxes}
-      </div>`;
-  }).join('');
-
-  return `
-    <div class="ps-4 pb-2" id="notif-events-${ch.id}">
-      <label class="form-check form-switch mb-2">
-        <input class="form-check-input" type="checkbox" ${all ? 'checked' : ''}
-               id="notif-all-events-${ch.id}"
-               data-change="cfg:channelAllEvents" data-id="${ch.id}">
-        <span class="form-check-label" style="font-size:12px">${escapeHtml(t('settings.all.events'))}</span>
-      </label>
-      ${groups}
-    </div>`;
-}
-
-function renderNotificationChannelsList() {
-  const c = document.getElementById('notif-channels-list');
-  if (!c) return;
-  if (!_notifChannels.length) {
-    c.innerHTML = `<p class="text-muted small mb-0">${escapeHtml(t('settings.no.channels.configured'))}</p>`;
-    return;
-  }
-  c.innerHTML = _notifChannels.map(ch => {
-    const open = _expandedChannels.has(ch.id);
-    return `
-    <div class="border-bottom pb-1 mb-1">
-      <div class="d-flex align-items-center gap-2 py-1">
-        <label class="form-check form-switch mb-0">
-          <input class="form-check-input" type="checkbox" ${ch.enabled ? 'checked' : ''}
-                 data-change="cfg:channelEnabled" data-id="${ch.id}">
-        </label>
-        <div class="flex-fill text-truncate">
-          <span style="color:var(--text)">${escapeHtml(ch.name)}</span>
-          <span class="text-muted small ms-2">${escapeHtml(_maskAppriseUrl(ch.apprise_url))}</span>
-        </div>
-        <button type="button" class="btn btn-sm btn-ghost-secondary"
-                data-action="cfg:channelPicker" data-id="${ch.id}" title="${escapeHtml(t('settings.choose.which.notifications.to.receive'))}">
-          <i class="ti ti-${open ? 'chevron-up' : 'chevron-down'} me-1"></i>${_eventSummary(ch)}
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="cfg:testChannel" data-id="${ch.id}">
-          <i class="ti ti-send me-1"></i>Test
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-danger" data-action="cfg:deleteChannel" data-id="${ch.id}">
-          <i class="ti ti-trash"></i>
-        </button>
-      </div>
-      ${open ? _renderEventPicker(ch) : ''}
-    </div>`;
-  }).join('');
-}
-
-function toggleChannelEvents(id) {
-  if (_expandedChannels.has(id)) _expandedChannels.delete(id);
-  else _expandedChannels.add(id);
-  renderNotificationChannelsList();
-}
-
-function _checkedEvents(id) {
-  return [...document.querySelectorAll(`#notif-events-${id} input[data-channel="${id}"]`)]
-    .filter(box => box.checked).map(box => box.value);
-}
-
-async function toggleAllChannelEvents(id, all) {
-  // Turning "all" off pre-selects everything, so the user removes what they do
-  // not want rather than starting from nothing.
-  await _saveChannelEvents(id, all ? [] : ALL_NOTIFICATION_EVENTS.slice());
-}
-
-async function updateChannelEvents(id) {
-  const chosen = _checkedEvents(id);
-  if (!chosen.length) {
-    // [] would be stored as "every event" — the opposite of an empty selection.
-    _feedback('notif-channels-feedback', t('settings.select.at.least.one.event.or.enable.all'), 'danger');
-    renderNotificationChannelsList();
-    return;
-  }
-  await _saveChannelEvents(id, chosen);
-}
-
-async function _saveChannelEvents(id, events) {
-  try {
-    const data = await api.patch(`/api/notification-channels/${id}`, {events});
-    // Patched locally instead of refetching: a full reload would rebuild the
-    // open picker under the cursor while the user is still clicking.
-    const channel = _notifChannels.find(c => c.id === id);
-    if (channel) channel.events = data.events || [];
-    _feedback('notif-channels-feedback', t('settings.events.updated'), 'success');
-    renderNotificationChannelsList();
-  } catch (e) {
-    _feedback('notif-channels-feedback', _settingsError(e, t('settings.failed.to.update.events')), 'danger');
-    // The list is refetched only on failure: local state may now disagree
-    // with the server.
-    if (e instanceof ApiError) await loadNotificationChannels();
-  }
-}
-
-function toggleNotificationChannelForm() {
-  const form = document.getElementById('notif-channel-form');
-  form.style.display = form.style.display === 'none' ? '' : 'none';
-}
-
-async function saveNotificationChannel() {
-  const btn = document.getElementById('notif-channel-save-btn');
-  const nameEl = document.getElementById('notif-channel-name');
-  const urlEl = document.getElementById('notif-channel-url');
-  const name = nameEl.value.trim();
-  const apprise_url = urlEl.value.trim();
-  if (!name || !apprise_url) {
-    _feedback('notif-channels-feedback', t('settings.enter.a.name.and.url'), 'danger');
-    return;
-  }
-  btn.disabled = true;
-  _feedback('notif-channels-feedback', t('settings.saving'));
-  try {
-    await api.post('/api/notification-channels', {name, apprise_url});
-    nameEl.value = '';
-    urlEl.value = '';
-    document.getElementById('notif-channel-form').style.display = 'none';
-    _feedback('notif-channels-feedback', t('settings.channel.added'), 'success');
-    await loadNotificationChannels();
-  } catch (e) {
-    _feedback('notif-channels-feedback', _settingsError(e, t('settings.failed.to.save')), 'danger');
-  }
-  finally { btn.disabled = false; }
-}
-
-async function toggleNotificationChannel(id, enabled) {
-  try {
-    await api.patch(`/api/notification-channels/${id}`, {enabled});
-    _feedback('notif-channels-feedback', enabled ? t('settings.channel.enabled') : t('settings.channel.disabled'), 'success');
-    await loadNotificationChannels();
-  } catch (e) {
-    _feedback('notif-channels-feedback', _settingsError(e, t('settings.update.failed')), 'danger');
-    await loadNotificationChannels();
-  }
-}
-
-async function deleteNotificationChannel(id) {
-  const channel = _notifChannels.find(c => c.id === id);
-  if (!await scConfirm(t('settings.delete.channel', {name: channel ? channel.name : id}))) return;
-  try {
-    await api.del(`/api/notification-channels/${id}`);
-    _feedback('notif-channels-feedback', t('settings.channel.deleted'), 'success');
-    await loadNotificationChannels();
-  } catch (e) {
-    _feedback('notif-channels-feedback', _settingsError(e, t('settings.deletion.failed')), 'danger');
-  }
-}
-
-async function testNotificationChannel(id) {
-  _feedback('notif-channels-feedback', t('settings.sending.test.notification'));
-  try {
-    const data = await api.post(`/api/notification-channels/${id}/test`);
-    if (data.ok) {
-      _feedback('notif-channels-feedback', t('settings.test.notification.sent'), 'success');
-      showToast(t('settings.test.notification.sent.189'), 'success');
-    } else {
-      _feedback('notif-channels-feedback', t('settings.sending.failed.check.the.url'), 'danger');
-    }
-  } catch (e) {
-    _feedback('notif-channels-feedback', _settingsError(e, t('settings.sending.failed.check.the.url')), 'danger');
-  }
 }
 
 async function loadPerfSettings() {
@@ -1043,12 +825,6 @@ function matchPerformanceProfile(data) {
     if (Object.keys(values).every(key => Number(data[key]) === values[key])) return name;
   }
   return null;
-}
-
-async function saveFreeAcknowledgement() {
-  await api.put('/api/domain/settings', {
-    free_profile_acknowledged: document.getElementById('free-profile-ack')?.checked === true,
-  });
 }
 
 // ── Output format ─────────────────────────────────────────────
@@ -1228,127 +1004,6 @@ async function resetNamingTemplates() {
 }
 
 
-// ── Post-download hooks ────────────────────────────────────────────────────────
-//
-// Webhooks only: the panel has no login and the local user holds
-// MANAGE_SETTINGS, so a shell hook would be code execution for anything that
-// reaches the panel.
-// See app/downloads_hooks.py.
-
-let _hooks = [];
-
-const HOOK_EVENT_LABELS = {
-  get done() { return t('settings.completed'); },
-  get error() { return t('settings.failed'); },
-  get cancelled() { return t('settings.cancelled'); },
-};
-
-async function loadHooks() {
-  try {
-    const data = await api.get('/api/download-hooks');
-    _hooks = data.hooks || [];
-    renderHooksList();
-  } catch (e) { /* the list simply stays as it was */ }
-}
-
-function _hookEventSummary(hook) {
-  // An empty list means every event — the same convention the notification
-  // channels use, and the one thing here that is easy to read backwards.
-  if (!hook.events || !hook.events.length) return t('settings.all.outcomes');
-  return hook.events.map(e => HOOK_EVENT_LABELS[e] || e).join(', ');
-}
-
-function renderHooksList() {
-  const container = document.getElementById('hooks-list');
-  if (!_hooks.length) {
-    container.innerHTML = `<p class="text-muted small mb-0">${escapeHtml(t('settings.no.webhooks.configured'))}</p>`;
-    return;
-  }
-  container.innerHTML = _hooks.map(hook => `
-    <div class="border-bottom pb-1 mb-1">
-      <div class="d-flex align-items-center gap-2 py-1">
-        <label class="form-check form-switch mb-0">
-          <input class="form-check-input" type="checkbox" ${hook.enabled ? 'checked' : ''}
-                 data-change="cfg:hookEnabled" data-id="${hook.id}">
-        </label>
-        <div class="flex-fill text-truncate">
-          <span style="color:var(--text)">${escapeHtml(hook.name)}</span>
-          <span class="text-muted small ms-2">${escapeHtml(hook.method)} ${escapeHtml(hook.url_masked || '')}</span>
-        </div>
-        <span class="badge bg-secondary-lt">${escapeHtml(_hookEventSummary(hook))}</span>
-        <button class="btn btn-sm btn-outline-secondary" data-action="cfg:testHook" data-id="${hook.id}">
-          <i class="ti ti-send me-1"></i>Test
-        </button>
-        <button class="btn btn-sm btn-outline-danger" data-action="cfg:deleteHook" data-id="${hook.id}">
-          <i class="ti ti-trash"></i>
-        </button>
-      </div>
-    </div>`).join('');
-}
-
-function toggleHookForm() {
-  const form = document.getElementById('hook-form');
-  form.style.display = form.style.display === 'none' ? '' : 'none';
-}
-
-async function saveHook() {
-  const btn = document.getElementById('hook-save-btn');
-  const name = document.getElementById('hook-name').value.trim();
-  const url = document.getElementById('hook-url').value.trim();
-  if (!name || !url) {
-    _feedback('hooks-feedback', t('settings.name.and.url.are.required'), 'danger'); return;
-  }
-  btn.disabled = true;
-  _feedback('hooks-feedback', t('settings.saving'));
-  try {
-    await api.post('/api/download-hooks', {
-      name, url,
-      method: document.getElementById('hook-method').value,
-      body_template: document.getElementById('hook-body').value,
-    });
-    document.getElementById('hook-name').value = '';
-    document.getElementById('hook-url').value = '';
-    document.getElementById('hook-body').value = '';
-    document.getElementById('hook-form').style.display = 'none';
-    _feedback('hooks-feedback', t('settings.added'), 'success');
-    await loadHooks();
-  } catch (e) { _feedback('hooks-feedback', _settingsError(e, t('settings.failed.to.save')), 'danger'); }
-  finally { btn.disabled = false; }
-}
-
-async function toggleHook(id, enabled) {
-  try {
-    await api.patch(`/api/download-hooks/${id}`, {enabled});
-  } catch (e) { _feedback('hooks-feedback', _settingsError(e), 'danger'); }
-  await loadHooks();
-}
-
-async function deleteHook(id) {
-  if (!await scConfirm(t('settings.delete.this.webhook'))) return;
-  try {
-    await api.del(`/api/download-hooks/${id}`);
-    await loadHooks();
-  } catch (e) { _feedback('hooks-feedback', _settingsError(e), 'danger'); }
-}
-
-async function testHook(id) {
-  _feedback('hooks-feedback', t('settings.sending.test.request'));
-  try {
-    const data = await api.post(`/api/download-hooks/${id}/test`);
-    // Only an outcome and a status code come back: the panel never relays what
-    // the other end said.
-    if (data.ok) {
-      _feedback('hooks-feedback', t('settings.succeeded.http', {status: data.status}), 'success');
-      showToast(t('settings.webhook.reached'), 'success');
-    } else {
-      _feedback('hooks-feedback',
-        data.status ? t('settings.failed.http', {status: data.status}) : t('settings.no.response'), 'danger');
-    }
-  } catch (e) { _feedback('hooks-feedback', t('settings.network.error'), 'danger'); }
-}
-
-// ── Post-download hooks end ────────────────────────────────────────────────────
-
 async function saveDomainRecovery() {
   const btn = document.getElementById('save-domain-recovery-btn');
   const interval = parseInt(document.getElementById('domain-check-interval').value, 10);
@@ -1469,68 +1124,6 @@ async function saveDomain() {
     _feedback('domain-feedback', _settingsError(e, t('settings.network.error.233')), 'danger');
   } finally { btn.disabled = false; }
 }
-
-// ── Libraries ──────────────────────────────────────────────────────────────────
-
-async function loadLibraries() {
-  try {
-    const data = await api.get('/api/domain/libraries');
-    _libraries = data.libraries || [];
-    const excl = (data.excluded_folders || []).join(', ');
-    const inp = document.getElementById('excluded-input');
-    if (inp) inp.value = excl;
-  } catch(e) { console.error('loadLibraries:', e); }
-}
-const _LIB_TYPE_OPTIONS = [{value:'film',get label() { return t('settings.films'); }},{value:'tv',get label() { return t('settings.tv.series'); }},{value:'anime',label:'Anime'}];
-function renderLibrariesList() {
-  const c = document.getElementById('libraries-list');
-  if (!c) return;
-  if (!_libraries.length) { c.innerHTML = `<p class="text-muted small mb-0">${escapeHtml(t('settings.no.libraries'))}</p>`; return; }
-  const usedTypes = _libraries.map(l => l.type);
-  c.innerHTML = _libraries.map((lib, i) => {
-    const opts = _LIB_TYPE_OPTIONS.map(o => {
-      const disabled = o.value !== lib.type && usedTypes.some((t,j) => j !== i && t === o.value) ? 'disabled' : '';
-      const selected = o.value === lib.type ? 'selected' : '';
-      return `<option value="${o.value}" ${selected} ${disabled}>${o.label}</option>`;
-    }).join('');
-    return `
-    <div class="row g-2 mb-2 align-items-center">
-      <div class="col-4"><select class="form-select form-select-sm" id="lib-type-${i}"><option value="">${escapeHtml(t('settings.type'))}</option>${opts}</select></div>
-      <div class="col"><input type="text" class="form-control form-control-sm" id="lib-path-${i}" value="${escapeHtml(lib.path)}" placeholder="/srv/nfs/films"></div>
-      <div class="col-auto"><button class="btn btn-sm btn-outline-danger" data-action="cfg:removeLibrary" data-index="${i}"><i class="ti ti-trash"></i></button></div>
-    </div>`;
-  }).join('');
-}
-function _syncLibs() {
-  _libraries = _libraries.map((_,i) => ({
-    type: document.getElementById(`lib-type-${i}`)?.value||'',
-    path: document.getElementById(`lib-path-${i}`)?.value||'',
-  }));
-}
-function addLibrary() {
-  _syncLibs(); _libraries.push({type:'',path:''}); renderLibrariesList();
-  document.getElementById(`lib-path-${_libraries.length-1}`)?.focus();
-}
-function removeLibrary(idx) { _syncLibs(); _libraries.splice(idx,1); renderLibrariesList(); }
-async function saveLibraries() {
-  const updated = _libraries.map((_,i) => ({
-    type:(document.getElementById(`lib-type-${i}`)?.value||'').trim(),
-    path:(document.getElementById(`lib-path-${i}`)?.value||'').trim(),
-  })).filter(l => l.type && l.path);
-  const excluded = (document.getElementById('excluded-input')?.value||'').split(',').map(s=>s.trim()).filter(Boolean);
-  const btn = document.getElementById('save-libraries-btn');
-  btn.disabled = true;
-  _feedback('libraries-feedback', t('settings.saving'));
-  try {
-    await api.put('/api/domain/libraries', {libraries:updated, excluded_folders:excluded});
-    _libraries = updated;
-    renderLibrariesList();
-    _feedback('libraries-feedback', t('settings.saved'), 'success');
-    showToast(t('settings.libraries.saved'),'success');
-  } catch(e) { _feedback('libraries-feedback', _settingsError(e), 'danger'); }
-  finally { btn.disabled = false; }
-}
-
 
 // ── MCP server ───────────────────────────────────────────────────────────────
 
@@ -1679,28 +1272,12 @@ registerActions({
   'cfg:saveHosts':        () => saveHosts(),
   'cfg:saveRecovery':     () => saveDomainRecovery(),
   'cfg:checkDomain':      () => checkDomainNow(),
-  'cfg:addLibrary':       () => addLibrary(),
-  'cfg:saveLibraries':    () => saveLibraries(),
-  'cfg:removeLibrary':    d => removeLibrary(Number(d.index)),
   'cfg:saveNaming':       () => saveNamingTemplates(),
   'cfg:resetNaming':      () => resetNamingTemplates(),
   'cfg:savePerf':         () => savePerfSettings(),
   'cfg:saveVideo': () => saveVideoSettings(),
   'cfg:refreshVideoEncoders': () => loadVideoEncoders(true),
   'cfg:saveOutput':       () => saveOutputSettings(),
-  'cfg:saveChannel':      () => saveNotificationChannel(),
-  'cfg:toggleChannelForm': () => toggleNotificationChannelForm(),
-  'cfg:channelPicker':    d => toggleChannelEvents(Number(d.id)),
-  'cfg:channelEvents':    d => updateChannelEvents(Number(d.id)),
-  'cfg:channelAllEvents': (d, el) => toggleAllChannelEvents(Number(d.id), el.checked),
-  'cfg:channelEnabled':   (d, el) => toggleNotificationChannel(Number(d.id), el.checked),
-  'cfg:testChannel':      d => testNotificationChannel(Number(d.id)),
-  'cfg:deleteChannel':    d => deleteNotificationChannel(Number(d.id)),
-  'cfg:saveHook':         () => saveHook(),
-  'cfg:toggleHookForm':   () => toggleHookForm(),
-  'cfg:hookEnabled':      (d, el) => toggleHook(Number(d.id), el.checked),
-  'cfg:testHook':         d => testHook(Number(d.id)),
-  'cfg:deleteHook':       d => deleteHook(Number(d.id)),
   'cfg:saveMcp':          () => saveMcpSettings(),
   'cfg:copyMcpToken':     () => _copyWithToast(document.getElementById('mcp-token-display').value, 'Token'),
   'cfg:copyMcpSnippet':   () => _copyWithToast(document.getElementById('mcp-config-snippet').textContent, t('settings.configuration')),
@@ -2210,10 +1787,6 @@ window.addEventListener('sc:language-changed', () => {
   const selection = typeof focused?.selectionStart === 'number'
     ? [focused.selectionStart, focused.selectionEnd] : null;
   if (_hardwareData && !document.getElementById('probe-hardware')?.disabled) renderHardwareResults(_hardwareData);
-  if (document.querySelector('#libraries-list [id^="lib-path-"]')) _syncLibs();
-  renderLibrariesList();
-  renderNotificationChannelsList();
-  renderHooksList();
   for (const [node, descriptor] of _settingsTextBindings) {
     if (!node.isConnected) { _settingsTextBindings.delete(node); continue; }
     node.textContent = scLanguage.resolve(descriptor);

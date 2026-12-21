@@ -29,9 +29,6 @@
           <a class="nav-link" href="#" data-settings-tab="librerie" data-i18n="settings.download.folder.tab">Cartella download</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link" href="#" data-settings-tab="associazioni" data-i18n="settings.associations">Associazioni</a>
-        </li>
-        <li class="nav-item">
           <a class="nav-link" href="#" data-settings-tab="nomi" data-i18n="settings.naming">Nomi</a>
         </li>
         <li class="nav-item">
@@ -252,47 +249,6 @@
           <button class="btn btn-primary btn-sm" data-action="cfg:saveDownloadDirectory" id="save-download-directory" data-i18n="settings.save.folder">Salva cartella</button>
           <div id="download-directory-feedback" class="form-text"></div>
         </div>
-      </div>
-      </div>
-
-      <div class="settings-pane" data-settings-pane="associazioni" style="display:none">
-      <!-- ── Associazioni titolo ↔ cartella ─────────────────────────────── -->
-      <div class="settings-section">
-        <p class="settings-section-label" data-i18n="settings.titles.and.folders">Titoli e cartelle</p>
-        <p class="settings-section-hint" data-i18n="settings.which.library.folder.contains.each.title.the.panel">
-          Quale cartella della libreria contiene quale titolo. Il pannello le registra da solo a
-          fine download, e riconosce le cartelle più vecchie della stessa serie salvate con un
-          anno diverso. Qui si correggono: cambiare ID o cartella sostituisce l&rsquo;associazione,
-          e quella vecchia non viene più proposta. Nessun file viene spostato o rinominato.
-        </p>
-        <div class="lib-toolbar mb-2">
-          <select id="lib-filter" class="form-select form-select-sm" data-change="lib:filter"
-                  aria-label="Filtro" data-i18n-aria-label="settings.filter">
-            <option value="all" data-i18n="settings.all">Tutte</option>
-            <option value="matched" data-i18n="settings.matched.by.year">Riconosciute per anno</option>
-            <option value="manual" data-i18n="settings.set.manually">Impostate a mano</option>
-            <option value="missing" data-i18n="settings.missing.folder">Cartella mancante</option>
-          </select>
-          <input type="search" id="lib-search" class="form-control form-control-sm"
-                 placeholder="Cerca titolo o cartella" data-i18n-placeholder="settings.search.title.or.folder" data-input="lib:filter">
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-action="lib:reconcile"
-                  id="lib-reconcile-btn" title="Cerca le cartelle rinominate o rimosse" data-i18n-title="settings.look.for.renamed.or.removed.folders">
-            <i class="ti ti-refresh me-1"></i><span data-i18n="settings.check.folders">Verifica cartelle</span>
-          </button>
-        </div>
-        <div id="lib-list"></div>
-        <div class="settings-actions">
-          <div id="lib-feedback" class="form-text"></div>
-        </div>
-
-        <details class="lib-rejected mt-3" id="lib-rejected-wrap" hidden>
-          <summary><span data-i18n="settings.excluded.associations">Associazioni escluse (</span><span id="lib-rejected-count">0</span>)</summary>
-          <p class="settings-section-hint mt-2" data-i18n="settings.corrected.or.removed.pairs.the.panel.no.longer">
-            Coppie corrette o rimosse. Il pannello non le ripropone; ripristinarne una la rende di
-            nuovo riconoscibile in automatico.
-          </p>
-          <div id="lib-rejected-list"></div>
-        </details>
       </div>
       </div>
 

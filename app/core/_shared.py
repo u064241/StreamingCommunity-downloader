@@ -324,7 +324,7 @@ class StreamResolutionError(RuntimeError):
     Carries each failure separately, because they say different things: the
     primary one is what usually needs fixing, and a fallback's is what says
     whether there was ever a second chance. The message is one Italian sentence
-    because it lands on job.error, on the notification bell and in a webhook.
+    because it lands on job.error and on the notification bell.
     """
 
     def __init__(self, primary: Exception, fallback: Exception | None):

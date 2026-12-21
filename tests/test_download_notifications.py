@@ -9,7 +9,7 @@ import pytest
 from app import downloads_notify
 from app.jobs import JobManager
 from app.requests import notify
-from tests.conftest import do_setup, make_user, session_for
+from tests.conftest import do_setup, make_user
 
 
 @pytest.fixture(autouse=True)
@@ -21,7 +21,7 @@ def _clean_batches():
 
 @pytest.fixture
 def delivered(monkeypatch):
-    """Capture the direct-download notifications, without touching channels.
+    """Capture the direct-download notifications, without touching the bell.
 
     Only download_* events are recorded: patching notify() catches the request
     system's own messages too, and those belong to service.py's tests.
@@ -29,20 +29,13 @@ def delivered(monkeypatch):
     calls: list[dict] = []
     real = notify.notify
 
-    # **kw so a new presentation argument shows up as a test to update rather
-    # than as a TypeError swallowed inside notify()'s per-channel try/except.
-    def record(event, message, user_ids, request_id=None, *, markdown_message=None,
-               title=None, notify_type=None, **kw):
+    # **kw so a new argument shows up as a test to update rather than as a
+    # TypeError swallowed inside notify().
+    def record(event, message, user_ids, request_id=None, *, panel_wide=False, **kw):
         if not event.startswith("download"):
-            return real(event, message, user_ids, request_id,
-                        markdown_message=markdown_message, title=title,
-                        notify_type=notify_type, **kw)
-        calls.append({
-            "event": event, "message": message, "user_ids": user_ids,
-            "markdown": markdown_message, "title": title,
-            "notify_type": notify_type or notify.EVENT_NOTIFY_TYPE.get(event, notify.INFO),
-            **kw,
-        })
+            return real(event, message, user_ids, request_id, panel_wide=panel_wide, **kw)
+        calls.append({"event": event, "message": message, "user_ids": user_ids,
+                      "panel_wide": panel_wide, **kw})
 
     monkeypatch.setattr(downloads_notify.notify, "notify", record)
     return calls
@@ -88,7 +81,6 @@ def test_a_finished_film_notifies_once(db, manager, delivered):
     assert delivered[0]["event"] == notify.DOWNLOAD_COMPLETED
     assert "Inception (2010)" in delivered[0]["message"]
     assert delivered[0]["user_ids"] == [7]
-    assert delivered[0]["notify_type"] == notify.SUCCESS
 
 
 def test_a_failed_download_reports_the_error(db, manager, delivered):
@@ -98,7 +90,6 @@ def test_a_failed_download_reports_the_error(db, manager, delivered):
 
     assert delivered[0]["event"] == notify.DOWNLOAD_FAILED
     assert "HTTP 403" in delivered[0]["message"]
-    assert delivered[0]["notify_type"] == notify.FAILURE
 
 
 def test_a_cancelled_download_is_not_announced(manager, delivered):
@@ -172,10 +163,9 @@ def test_a_batch_emits_one_summary_not_one_per_episode(manager, delivered):
     assert len(delivered) == 1
     assert delivered[0]["event"] == notify.DOWNLOAD_BATCH_COMPLETED
     assert "3 episodi su 3" in delivered[0]["message"]
-    assert delivered[0]["title"] == "Stagione completata"
 
 
-def test_a_partial_batch_lists_the_failed_episodes(manager, delivered):
+def test_a_partial_batch_counts_the_failed_episodes(manager, delivered):
     downloads_notify.register("b1", kind="season", label="Serie — Stagione 2",
                               expected=3, user_id=7)
 
@@ -186,11 +176,7 @@ def test_a_partial_batch_lists_the_failed_episodes(manager, delivered):
     assert len(delivered) == 1
     summary = delivered[0]
     assert summary["event"] == notify.DOWNLOAD_BATCH_COMPLETED
-    # Mixed outcome: neither green nor red.
-    assert summary["notify_type"] == notify.WARNING
-    assert "S02E02" in summary["markdown"]
-    assert "HTTP 403" in summary["markdown"]
-    assert summary["title"] == "Stagione completata con errori"
+    assert summary["message"] == "«Serie — Stagione 2»: 2 episodi scaricati, 1 falliti."
 
 
 def test_a_batch_where_nothing_worked_uses_the_failure_event(manager, delivered):
@@ -201,7 +187,6 @@ def test_a_batch_where_nothing_worked_uses_the_failure_event(manager, delivered)
         downloads_notify.on_job_finished(_season_job(manager, n, status="error", error="timeout"))
 
     assert delivered[0]["event"] == notify.DOWNLOAD_BATCH_FAILED
-    assert delivered[0]["notify_type"] == notify.FAILURE
     assert "nessun episodio scaricato" in delivered[0]["message"]
 
 
@@ -213,7 +198,6 @@ def test_a_cancelled_episode_still_closes_its_batch(manager, delivered):
     downloads_notify.on_job_finished(_season_job(manager, 2, status="cancelled"))
 
     assert len(delivered) == 1
-    assert "annullati" in delivered[0]["markdown"]
     assert downloads_notify.pending_batches() == 0
 
 
@@ -252,24 +236,11 @@ def test_jobs_that_were_never_submitted_are_written_off(manager, delivered):
     assert downloads_notify.pending_batches() == 0
 
 
-def test_a_long_failure_list_is_capped(manager, delivered):
+def test_a_long_failure_list_stays_one_short_line(manager, delivered):
     downloads_notify.register("b1", kind="series", label="Serie", expected=15, user_id=7)
 
     for n in range(1, 16):
         downloads_notify.on_job_finished(_season_job(manager, n, status="error", error="HTTP 403"))
 
-    markdown = delivered[0]["markdown"]
-    assert markdown.count("• S02E") == downloads_notify.MAX_LISTED_FAILURES
-    assert "…e altri 5." in markdown
-
-
-def test_an_anime_batch_uses_flat_episode_labels(manager, delivered):
-    downloads_notify.register("b1", kind="anime_all", label="Naruto", expected=1, user_id=7)
-    job = _job(manager, title="Naruto E7", type_="anime", status="error", error="timeout",
-               batch_id="b1", batch_kind="anime_all", batch_label="Naruto",
-               media_label="Naruto", episode_number="7", user_id=7)
-
-    downloads_notify.on_job_finished(job)
-
-    assert delivered[0]["title"] == "Anime non scaricato"
-    assert "• E7" in delivered[0]["markdown"]
+    assert len(delivered) == 1
+    assert delivered[0]["message"] == "«Serie»: nessun episodio scaricato, 15 falliti."
