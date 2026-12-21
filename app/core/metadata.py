@@ -183,11 +183,34 @@ def _year(props: dict) -> str | None:
     return date if len(date) == 4 and date.isdigit() else None
 
 
+# The source sends the Unix epoch (1970-01-01) as a placeholder for a missing
+# date; it is no release day. Nothing older than this is a release day either.
+_EPOCH_DAY = "1970-01-01"
+_FIRST_RELEASE_YEAR = 1900
+
+
+def sane_date(value):
+    """A source date kept as sent, or None for the epoch placeholder.
+
+    The source sends 1970-01-01 (Unix epoch 0) where a series has no air date;
+    shown as is it reads as a 1970 release. Other values pass unchanged.
+    """
+    text = str(value or "").strip()
+    if not text or text == "0" or text[:10] == _EPOCH_DAY:
+        return None
+    if text[:4].isdigit() and int(text[:4]) < _FIRST_RELEASE_YEAR:
+        return None
+    return value
+
+
 def _day(value) -> str | None:
     date = str(value or "")
     if len(date) >= 10 and date[4:5] == "-" and date[7:8] == "-" and \
             date[:4].isdigit() and date[5:7].isdigit() and date[8:10].isdigit():
-        return date[:10]
+        day = date[:10]
+        if day == _EPOCH_DAY or int(day[:4]) < _FIRST_RELEASE_YEAR:
+            return None
+        return day
     return None
 
 

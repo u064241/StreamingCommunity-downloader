@@ -20,3 +20,25 @@ def test_film_with_release_date_keeps_it():
     item = page.normalize_title({"id": 3, "name": "Film", "type": "movie",
                                  "release_date": "2027-01-05", "last_air_date": "2026-12-23"})
     assert item["release_date"] == "2027-01-05"
+
+
+def test_epoch_placeholder_is_no_date_for_series():
+    # The source sends 1970-01-01 for a series with no air date: no 1970 year.
+    item = page.normalize_title({"id": 4, "name": "Serie", "type": "tv",
+                                 "last_air_date": "1970-01-01", "seasons_count": 2})
+    assert item["last_air_date"] is None
+    assert item["release_date"] is None
+
+
+def test_epoch_placeholder_is_no_date_for_film():
+    item = page.normalize_title({"id": 5, "name": "Film", "type": "movie",
+                                 "release_date": "1970-01-01", "last_air_date": "1970-01-01"})
+    assert item["release_date"] is None
+    assert item["last_air_date"] is None
+
+
+def test_real_old_film_year_is_kept():
+    # A real film from 1970 has its own day: only the epoch placeholder goes.
+    item = page.normalize_title({"id": 6, "name": "Film", "type": "movie",
+                                 "release_date": "1970-03-12"})
+    assert item["release_date"] == "1970-03-12"

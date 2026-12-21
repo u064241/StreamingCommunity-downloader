@@ -7,6 +7,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from app.core import source_budget
+from app.core.metadata import sane_date
 from app.core.headers import get_headers
 
 logger = logging.getLogger(__name__)
@@ -279,9 +280,9 @@ def normalize_title(t: dict) -> dict | None:
         "score": t.get("score"),
         # A film's two dates are the same day (metadata._year): a film row
         # that sends only last_air_date still gets its day for the card.
-        "release_date": t.get("release_date")
-            or (t.get("last_air_date") if t.get("type") == "movie" else None),
-        "last_air_date": t.get("last_air_date"),
+        "release_date": sane_date(t.get("release_date"))
+            or (sane_date(t.get("last_air_date")) if t.get("type") == "movie" else None),
+        "last_air_date": sane_date(t.get("last_air_date")),
         "age": t.get("age"),
         "seasons_count": t.get("seasons_count", 0),
         "poster": _poster(t.get("images", [])),
