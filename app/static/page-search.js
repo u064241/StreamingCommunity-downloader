@@ -368,39 +368,6 @@ function posterError(image) {
   wrap?.classList.add('poster-fallback');
 }
 
-async function hydrateShelfArtwork(card, item) {
-  const key = `${item.type}:${item.id}`;
-  const cached = _cardArtworkCache.get(key);
-  if (cached) {
-    const image = card?.querySelector('.poster-main');
-    if (image) {
-      image.src = cached;
-      const wrap = image.closest('.poster-wrap');
-      wrap?.querySelector('.poster-backdrop')?.remove();
-      wrap?.classList.remove('poster-fallback');
-    }
-    return;
-  }
-  if (!_isStreamingItem(item)) return;
-  _cardArtworkCache.set(key, null);
-  try {
-    const meta = await api.get(`/api/metadata/${item.type}/${item.id}`,
-      {slug: item.slug || '', version: currentVersion || ''});
-    const backdrop = meta?.backdrop;
-    if (!backdrop || !card?.isConnected) return;
-    const src = (backdrop.startsWith('http') || backdrop.startsWith('/'))
-      ? backdrop : imageUrl(backdrop);
-    _cardArtworkCache.set(key, src);
-    const image = card.querySelector('.poster-main');
-    if (image) {
-      image.src = src;
-      const wrap = image.closest('.poster-wrap');
-      wrap.querySelector('.poster-backdrop')?.remove();
-      wrap.classList.remove('poster-fallback');
-    }
-  } catch (_) { /* the poster remains a valid fallback */ }
-}
-
 // Hover: the zoom is pure CSS (pages.css, .result-card:hover), so it starts on
 // the very frame the pointer arrives. Nothing here reads the layout or writes a
 // style: measuring the card and setting its origin on pointerover forced a
@@ -1805,7 +1772,3 @@ window.addEventListener('sc:language-changed', () => {
 // Only StreamingCommunity titles have numeric ids on /api/metadata. RaiPlay
 // (metadata-only) ids are "programmi:<slug>": asking the metadata route for
 // them is a 400 on every card, so those cards simply keep their own artwork.
-function _isStreamingItem(item) {
-  const source = item && item.source;
-  return (!source || source === 'streamingcommunity') && /^\d+$/.test(String(item && item.id));
-}

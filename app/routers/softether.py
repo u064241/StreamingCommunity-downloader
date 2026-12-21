@@ -22,7 +22,6 @@ import socket
 import zipfile
 import shutil
 import csv
-import io
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 

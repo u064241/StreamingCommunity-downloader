@@ -4,7 +4,7 @@ import pytest
 
 from app.auth.permissions import ALL_PERMISSIONS, Permission
 from app.requests import models, service
-from tests.conftest import do_setup, make_user, session_for
+from tests.conftest import do_setup, make_user
 
 
 def _request(user_id: int, status: str = models.PENDING, **overrides) -> models.Request:

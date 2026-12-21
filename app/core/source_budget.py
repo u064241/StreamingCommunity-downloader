@@ -235,11 +235,6 @@ def _signals_since(cutoff: float) -> int:
     return len(session) + earlier
 
 
-def history_hours() -> float:
-    """How long the refusal history covers, in hours (since its first record)."""
-    with _lock:
-        _load_history()
-        return max(0.0, (_now() - (_history_since or _now())) / 3600)
 
 
 def _prune(now: float) -> None:

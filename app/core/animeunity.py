@@ -8,7 +8,6 @@ from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
-from app.core.headers import sanitize_filename
 
 logger = logging.getLogger(__name__)
 

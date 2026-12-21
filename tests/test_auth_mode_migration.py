@@ -74,7 +74,7 @@ def test_existing_deployment_with_users_is_left_alone(legacy_db, monkeypatch):
 
 def test_existing_deployment_with_a_jellyfin_url_is_left_alone(legacy_db, monkeypatch):
     """Set up before SETTING_AUTH_MODE existed: a URL but no mode key. Those
-    installs are already recognised by setup_done(), and must not be turned
+    installs are already recognised by their URL, and must not be turned
     open behind the admin's back."""
     monkeypatch.delenv("AUTH_ENABLED", raising=False)
     models.set_setting("jellyfin_url", "http://jellyfin.local:8096")

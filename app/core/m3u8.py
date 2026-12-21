@@ -2,7 +2,6 @@ import logging
 import os
 from contextlib import contextmanager
 import random
-import sys
 import shutil
 import time
 import threading
@@ -22,7 +21,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from app.config import get_settings
 from app.core import container, hls_aria2, hls_ytdlp, hosts, source_budget
 from app.core._shared import AES128_KEY_BYTES, with_retry
-from app.core.ffmpeg_path import run_ffmpeg, ffmpeg_file_arg, get_ffmpeg_exe
+from app.core.ffmpeg_path import run_ffmpeg, ffmpeg_file_arg
 from app.core.headers import get_headers
 from app.core.hosts import redact
 from app.core.paths import windows_path_problem
@@ -653,7 +652,6 @@ class M3U8_Segments:
         self.max_retry = 3
         self._failed_segments = set()
         self._prefetched = set()   # segment indices aria2c stored and counted
-        self._saved_count = 0
         self._failure_streak = 0
         self._failed_lock = threading.Lock()
         self._abort = threading.Event()
@@ -1000,7 +998,6 @@ class M3U8_Segments:
     def _record_success(self):
         """One segment obtained. Breaks the failure run: the source is serving."""
         with self._failed_lock:
-            self._saved_count += 1
             self._failure_streak = 0
 
     def _record_failure(self, index, ts_url):
@@ -1142,7 +1139,6 @@ class M3U8_Segments:
         self._phase_started = time.monotonic()
         logger.info("Segment fetch %s: %d segments, connections cap %d, workers %d",
                     self.phase or "video", len(self.segments), _SOURCE_MAX_CONNECTIONS, self._workers)
-        self._saved_count = 0
         self._failure_streak = 0
         self._abort.clear()
         self._fatal = None
@@ -1937,7 +1933,7 @@ def _download_m3u8(
             subtitle_track_urls=subtitle_track_urls,
         ).start()
         return DownloadResult(final_path or output_filename, missing_tracks)
-    except (DownloadCancelledError, Exception) as exc:
+    except (DownloadCancelledError, Exception):
         # Remove the subtitle files this attempt downloaded. They are still in
         # temp: the move beside the video happens only after the video itself
         # has been published, and nothing after that raises.

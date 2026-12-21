@@ -60,7 +60,6 @@ LOCAL_USER = models.User(
 )
 
 # Historical names, kept for callers and tests written against open mode.
-OPEN_MODE_PERMISSIONS = LOCAL_PERMISSIONS
 OPEN_MODE_USER = LOCAL_USER
 
 
@@ -170,7 +169,6 @@ def local_rejection(request: Request) -> str | None:
 
 
 # Historical name, kept for callers and tests written against open mode.
-open_mode_rejection = local_rejection
 
 
 class LocalAccessMiddleware:
@@ -209,8 +207,6 @@ def current_user(request: Request):
     return getattr(request.state, "user", None) or local_user()
 
 
-def get_local_user(request: Request):
-    return current_user(request)
 
 
 def require(*required: Permission, mode: str = "and"):

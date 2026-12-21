@@ -8,7 +8,6 @@ requester and approver; legacy account rows are kept but never created.
 ``get_user`` reads a row by id.
 """
 
-import json
 import logging
 import sqlite3
 from dataclasses import dataclass
@@ -46,9 +45,6 @@ def set_setting(key: str, value: str, conn: sqlite3.Connection | None = None):
     )
 
 
-def setup_done() -> bool:
-    """Always true: a local panel has nothing to set up before it can be used."""
-    return True
 
 
 def runtime_open_mode() -> bool:
@@ -111,5 +107,3 @@ def get_user(user_id: int) -> User | None:
     return _row_to_user(row) if row else None
 
 
-def json_dumps(value) -> str:
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))

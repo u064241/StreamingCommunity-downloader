@@ -209,13 +209,6 @@ def count_by_status(*statuses: str) -> int:
     return row["n"]
 
 
-def find_open_by_key(key: str) -> Request | None:
-    placeholders = ",".join("?" * len(OPEN_STATUSES))
-    row = db.query_one(
-        f"SELECT * FROM jf_request WHERE content_key = ? AND status IN ({placeholders})",
-        (key, *OPEN_STATUSES),
-    )
-    return _row_to_request(row) if row else None
 
 
 def list_all(statuses: tuple[str, ...] | None = None) -> list[Request]:
@@ -288,23 +281,6 @@ def wanted_languages(request: "Request") -> tuple[list[str], list[str]]:
     return sorted(audio), sorted(subtitles)
 
 
-def add_subscribers(request_id: int, user_ids: list[int]) -> None:
-    """Add people to a request's notification list.
-
-    Used for the followers of a series, who never asked for this episode
-    individually — the follow is the asking — and would otherwise watch it
-    download without being told.
-    """
-    if not user_ids:
-        return
-    timestamp = now_iso()
-    with db.tx() as conn:
-        for user_id in dict.fromkeys(user_ids):
-            conn.execute(
-                "INSERT OR IGNORE INTO jf_request_subscriber(request_id, user_id, created_at) "
-                "VALUES(?, ?, ?)",
-                (request_id, user_id, timestamp),
-            )
 
 
 def subscriber_names(request_id: int) -> list[str]:

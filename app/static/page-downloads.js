@@ -639,59 +639,6 @@ function addJobCard(job) {
   renderAllJobCards();
 }
 
-function refreshCardAppearance(jobId) {
-  const j = _jobs.get(jobId);
-  if (!j) return;
-  const card = document.getElementById(`job-card-${jobId}`);
-  if (!card) return;
-
-  const phase = j.status === 'running' ? (_jobPhases[j.job_id] || j.progress?.phase || 'running') : j.status;
-  const isActive = _isUnfinished(j);
-
-  // Update card classes and border
-  card.classList.toggle('is-done', j.status==='done');
-  card.classList.toggle('is-error', j.status==='error');
-  card.style.borderLeftColor = _phaseBorder(phase);
-
-  // Update badge
-  const badge = document.getElementById(`job-badge-${jobId}`);
-  if (badge) {
-    badge.className = `badge ${_phaseBadge(phase)} flex-shrink-0`;
-    badge.textContent = _phaseLabel(phase);
-  }
-
-  // Update progress bar
-  const bar = document.getElementById(`job-bar-${jobId}`);
-  if (bar) {
-    const barClass = _phaseBar(phase);
-    const animated = isActive && j.status==='running' ? ' progress-bar-striped progress-bar-animated' : '';
-    bar.className = `progress-bar ${barClass}${animated} job-progress-bar`;
-    bar.style.width = ((j.status==='queued' || j.status==='paused') ? 0
-      : (j.status==='done' ? 100 : (j.progress?.pct||0))) + '%';
-  }
-
-  // Update fire/stop buttons
-  const fire = document.getElementById(`job-fire-${jobId}`);
-  if (fire) fire.innerHTML = j.status === 'scheduled' ? _fireBtnHtml(jobId) : '';
-  const stop = document.getElementById(`job-stop-${jobId}`);
-  if (stop) {
-    stop.innerHTML = isActive && j.status !== 'scheduled' ? _stopBtnHtml(jobId)
-      : (j.status === 'error' ? _failedBtnsHtml(jobId) : '');
-  }
-
-  // Update info text
-  const info = document.getElementById(`job-info-${jobId}`);
-  if (info) {
-    if (j.status==='error') info.textContent = j.error||window.t("dynamic.ui9");
-    else if (j.status==='queued' && !j.retry_at) info.textContent = _waitingText(j);
-    else if (j.status==='paused') info.textContent = _pausedText();
-    else if (j.status==='done') info.textContent = window.t("dynamic.ui8");
-    else if (j.status==='cancelled') info.textContent = window.t("dynamic.ui10");
-  }
-
-  updateActiveSection();
-}
-
 function updateActiveSection() {
   renderDlStats();
 }

@@ -11,7 +11,7 @@ import re
 from typing import Any
 from urllib.parse import urlsplit
 
-from ..contracts import NOT_DOWNLOADABLE_REASON, ContentRef, TitleDetails
+from ..contracts import ContentRef, TitleDetails
 from .client import BASE_URL
 
 SOURCE = "raiplay"

@@ -6,7 +6,6 @@ video never matches. Jobs: a paused job cancelled while parked removes its
 staging directory at once.
 """
 import contextlib
-import os
 import threading
 import time
 

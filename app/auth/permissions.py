@@ -43,15 +43,6 @@ def to_names(value: int) -> list[str]:
     return [p.name for p in Permission if p is not Permission.NONE and value & int(p)]
 
 
-def from_names(names: list[str]) -> int:
-    """Build a permissions integer from names, rejecting anything unknown."""
-    total = 0
-    for name in names:
-        try:
-            total |= int(Permission[name])
-        except KeyError:
-            raise ValueError(f"Unknown permission: {name!r}")
-    return total
 
 
 def sanitize(value: int) -> int:

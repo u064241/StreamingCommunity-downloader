@@ -1,4 +1,3 @@
-from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import threading
 import pytest

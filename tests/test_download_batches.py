@@ -173,7 +173,6 @@ def test_the_client_cannot_choose_the_source_domain(client, panel, stub_jobs):
 
 def test_a_scheduled_batch_creates_scheduled_jobs(client, panel, stub_jobs, monkeypatch):
     from app.jobs import job_manager
-    from app.schedule import ScheduleStore
 
     scheduled: list[dict] = []
     monkeypatch.setattr(

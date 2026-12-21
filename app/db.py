@@ -446,7 +446,7 @@ def _v8_carry_over_open_mode(conn: sqlite3.Connection, fresh: bool):
 
     The backfill is skipped whenever the panel shows any sign of having been
     set up (a user, a Jellyfin URL, an explicit mode) — those installations
-    already have their answer and ``setup_done()`` finds it.
+    already have their answer and the mode key or URL shows it.
     """
     if fresh:
         return

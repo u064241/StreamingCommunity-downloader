@@ -111,22 +111,11 @@ def get_localized(domain: str, path: str, **kwargs) -> requests.Response:
     return retry
 
 
-def fetch_page_props(url: str, *, params: dict | None = None, timeout: int = 10) -> dict:
-    """The ``props`` of one server-rendered page.
-
-    One request, no session: the payload is in the HTML the source hands to any
-    visitor. Shared by the search and by the start page's shelves.
-    """
-    response = _budgeted_get(
-        url, params=params, headers={"user-agent": get_headers()}, timeout=timeout,
-    )
-    response.raise_for_status()
-    return _props(response, urlparse(url).hostname)
 
 
 def fetch_site_props(domain: str, path: str = "", *, params: dict | None = None,
                      timeout: int = 10) -> dict:
-    """``fetch_page_props`` for a page of the source, locale segment or not."""
+    """The props of a page of the source, locale segment or not."""
     response = get_localized(
         domain, path, params=params, headers={"user-agent": get_headers()}, timeout=timeout,
     )

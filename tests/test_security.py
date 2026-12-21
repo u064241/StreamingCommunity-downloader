@@ -1,6 +1,5 @@
 """Untrusted input: the source host, poster names and titles from third parties."""
 
-import json
 
 import pytest
 

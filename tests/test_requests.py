@@ -1,6 +1,5 @@
 """Requests: creation, deduplication, approval, dead links, missing tracks."""
 
-import os
 
 import pytest
 

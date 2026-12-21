@@ -10,7 +10,7 @@ import inspect
 
 import pytest
 
-from app.auth.permissions import ALL_PERMISSIONS, Permission
+from app.auth.permissions import ALL_PERMISSIONS
 from app.jobs import job_manager
 from app.requests import models, notify, resolver, service
 from tests.conftest import do_setup, make_user

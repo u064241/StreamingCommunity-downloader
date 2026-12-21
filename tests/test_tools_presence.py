@@ -2,7 +2,6 @@
 import re
 from pathlib import Path
 
-import pytest
 
 from app.core import ytdlp_update
 from app.core import ffmpeg_path

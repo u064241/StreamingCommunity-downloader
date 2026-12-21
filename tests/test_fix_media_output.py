@@ -17,8 +17,7 @@ import pytest
 import requests
 
 from app import config
-from app.core import container, domain_recovery, ffmpeg_path, film, format as fmt, hosts, m3u8, tv
-from app.core._shared import StreamSource
+from app.core import domain_recovery, ffmpeg_path, film, format as fmt, hosts, m3u8, tv
 from app.core.headers import MAX_FILENAME, fit_title, sanitize_filename
 from app.core.m3u8 import DownloadResult, M3U8_Downloader, M3U8_Segments
 from app.progress import DownloadCancelledError
