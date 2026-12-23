@@ -605,6 +605,10 @@ class JobManager:
         except ValueError:
             pass
 
+    def subscriber_count(self) -> int:
+        """Open global SSE streams: a page is still attached even if it stopped heartbeating."""
+        return len(self._subscribers)
+
     def _broadcast(self, event: dict):
         """Thread-safe push to all global SSE subscribers."""
         if self._loop:

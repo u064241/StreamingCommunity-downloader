@@ -74,11 +74,20 @@ def last_seen() -> float:
 def should_stop_idle(timeout: float = HEARTBEAT_TIMEOUT, *,
                      hidden_timeout: float = HIDDEN_TIMEOUT,
                      startup_grace: float = STARTUP_GRACE,
-                     now: float | None = None) -> bool:
-    """Whether every portal tab is gone (downloads and updates not considered)."""
+                     now: float | None = None,
+                     sse_clients: int = 0) -> bool:
+    """Whether every portal tab is gone (downloads and updates not considered).
+
+    An open SSE stream (/api/progress/stream) means a page is still attached.
+    Browsers freeze background tabs, which stops heartbeats but keeps the
+    connection open, so a live stream blocks the idle stop. The stream drops
+    when the tab really closes, and then the heartbeat rules apply again.
+    """
     now = time.monotonic() if now is None else now
     with _lock:
         if now - _started < startup_grace:
+            return False
+        if sse_clients > 0:
             return False
         if not _last_heartbeat:
             # No portal ever opened: stop after NO_PORTAL_CAP so the app does
@@ -108,11 +117,12 @@ def _busy() -> str:
 async def stop_server_when_idle(app, *, poll: float = 1.0, exit_app=None) -> None:
     import asyncio
     from app import app_exit
+    from app.jobs import job_manager
     exit_app = exit_app or app_exit.request_exit
     waiting_for = ""
     while True:
         await asyncio.sleep(poll)
-        if not should_stop_idle():
+        if not should_stop_idle(sse_clients=job_manager.subscriber_count()):
             waiting_for = ""
             continue
         busy = _busy()

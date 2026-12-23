@@ -54,6 +54,16 @@ def test_regular_heartbeats_keep_the_app_open(monkeypatch):
         assert not portal.should_stop_idle()
 
 
+def test_open_sse_stream_keeps_app_open_while_heartbeats_are_frozen(monkeypatch):
+    # Frozen background tab: no heartbeat for an hour, but its SSE stream is still attached.
+    clock = [1000.0]
+    monkeypatch.setattr(portal.time, "monotonic", lambda: clock[0])
+    portal.heartbeat("tab")
+    clock[0] += 3600
+    assert not portal.should_stop_idle(sse_clients=1)
+    assert portal.should_stop_idle(sse_clients=0)  # stream gone: heartbeat rules apply again
+
+
 def test_hidden_tab_gets_the_longer_timeout(monkeypatch):
     clock = [1000.0]
     monkeypatch.setattr(portal.time, "monotonic", lambda: clock[0])
