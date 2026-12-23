@@ -86,7 +86,9 @@ def download_playlist(url: str, out_path: str, *, work_dir: str, ext: str, refer
             raise HlsEngineError(f"yt-dlp HLS fallito: {tail[0][:300]}")
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         try:
-            os.replace(str(produced[-1]), out_path)
+            # shutil.move, not os.replace: work dir (temp) and output can sit on
+            # different drives, and os.replace fails there (WinError 17).
+            shutil.move(str(produced[-1]), out_path)
         except OSError as exc:
             raise HlsEngineError(f"yt-dlp HLS: spostamento del file non riuscito ({exc})") from exc
     except (ytdlp_update.YtdlpMissingError, ytdlp_update.YtdlpBusyError) as exc:

@@ -3,6 +3,7 @@
 No network: yt-dlp itself is replaced by a fake that writes a file.
 """
 import contextlib
+import errno
 import os
 from pathlib import Path
 
@@ -171,15 +172,29 @@ def test_argv_aborts_on_holes_and_ignores_user_config(tmp_path, fake_exe):
     assert "--ignore-config" in argv
 
 
-def test_os_replace_failure_becomes_engine_error(tmp_path, fake_exe, monkeypatch):
+def test_move_failure_becomes_engine_error(tmp_path, fake_exe, monkeypatch):
     def refuse(src, dst):
         raise PermissionError("bloccato")
 
-    monkeypatch.setattr(hls_ytdlp.os, "replace", refuse)
+    monkeypatch.setattr(hls_ytdlp.shutil, "move", refuse)
     with pytest.raises(hls_ytdlp.HlsEngineError, match="spostamento"):
         hls_ytdlp.download_playlist("https://cdn.example/a.m3u8", str(tmp_path / "v.mkv"),
                                     work_dir=str(tmp_path / "w"), ext="mkv", referer=None, connections=2)
     assert not (tmp_path / "w").exists()
+
+
+def test_cross_drive_move_succeeds(tmp_path, fake_exe, monkeypatch):
+    # Work dir and output on different drives: rename/replace fail with EXDEV
+    # (WinError 17 on Windows). The move must copy instead of falling back.
+    def cross_device(src, dst):
+        raise OSError(errno.EXDEV, "cross-device link")
+
+    monkeypatch.setattr(hls_ytdlp.os, "rename", cross_device)
+    monkeypatch.setattr(hls_ytdlp.os, "replace", cross_device)
+    out = tmp_path / "out" / "v.mkv"
+    hls_ytdlp.download_playlist("https://cdn.example/a.m3u8", str(out),
+                                work_dir=str(tmp_path / "w"), ext="mkv", referer=None, connections=2)
+    assert out.exists()
 
 
 def test_pushback_in_output_reports_to_budget(tmp_path, monkeypatch):
