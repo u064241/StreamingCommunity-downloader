@@ -668,7 +668,10 @@ function handleProgressEvent(msg) {
     const phase = msg.phase || _jobPhases[msg.job_id] || 'running';
     const prevPhase = _jobPhases[msg.job_id];
     _jobPhases[msg.job_id] = phase;
-    if (phase !== prevPhase) _updateSteps(msg.job_id, phase);
+    if (phase !== prevPhase) {
+      _updateSteps(msg.job_id, phase);
+      if (msg.phase) _setPhaseBadge(msg.job_id, phase);
+    }
   }
   // Update bar and info without full card rebuild
   const bar = document.getElementById(`job-bar-${msg.job_id}`);
@@ -693,6 +696,19 @@ function handleEngineEvent(jobId, engine) {
   badge.hidden = !engine;
 }
 
+// Badge and card border follow the phase. Called from both the status events
+// and the progress frames: a yt-dlp audio track emits only progress frames
+// (phase audio_<lang>), never a status event, so the badge read "Video" for it.
+function _setPhaseBadge(jobId, phase) {
+  const badge = document.getElementById(`job-badge-${jobId}`);
+  if (badge) {
+    badge.className = `badge ${_phaseBadge(phase)} flex-shrink-0`;
+    badge.textContent = _phaseLabel(phase);
+  }
+  const card = document.getElementById(`job-card-${jobId}`);
+  if (card) card.style.borderLeftColor = _phaseBorder(phase);
+}
+
 function handlePhaseEvent(jobId, phase) {
   _jobPhases[jobId] = phase;
   const job = _jobs.get(jobId);
@@ -701,13 +717,7 @@ function handlePhaseEvent(jobId, phase) {
     if (phase === 'converting') job.progress = {...job.progress, phase, pct:0, encoder:null};
   }
 
-  const badge = document.getElementById(`job-badge-${jobId}`);
-  if (badge) {
-    badge.className = `badge ${_phaseBadge(phase)} flex-shrink-0`;
-    badge.textContent = _phaseLabel(phase);
-  }
-  const card = document.getElementById(`job-card-${jobId}`);
-  if (card) card.style.borderLeftColor = _phaseBorder(phase);
+  _setPhaseBadge(jobId, phase);
   const bar = document.getElementById(`job-bar-${jobId}`);
   if (bar) {
     bar.className = `progress-bar ${_phaseBar(phase)} progress-bar-striped progress-bar-animated job-progress-bar`;

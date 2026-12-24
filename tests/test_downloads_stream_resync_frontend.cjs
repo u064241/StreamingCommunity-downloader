@@ -77,3 +77,16 @@ test('Pulisci errori removes the job failed on a missing destination, not one in
   assert.deepEqual(deleted, ['/api/download/a']);
   assert.equal(app.run("[..._jobs.keys()].join()"), 'b');
 });
+
+test('the phase badge follows audio progress frames, with no status event', () => {
+  const app = create([]);
+  app.run("var __badge = {className:'', textContent:''}; var __card = {style:{}};");
+  app.run("document.getElementById = id => id === 'job-badge-a' ? __badge : id === 'job-card-a' ? __card : null;");
+  app.send({type:'snapshot', jobs:[{job_id:'a', status:'running'}]});
+  app.send({type:'progress', job_id:'a', phase:'video', pct:40});
+  app.send({type:'progress', job_id:'a', phase:'audio_eng', pct:10});
+  assert.equal(app.run('__badge.textContent'), 'Audio ENG');
+  assert.match(app.run('__badge.className'), /bg-teal-lt/);
+  app.send({type:'progress', job_id:'a', phase:'audio_eng', pct:20});
+  assert.equal(app.run('__badge.textContent'), 'Audio ENG');
+});
