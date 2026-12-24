@@ -207,7 +207,7 @@ def test_endpoint_drops_a_series_found_unreleased_by_the_date_lookup(client, mon
     monkeypatch.setattr(catalog, "archive", lambda host, **k: (
         {"items": [{"id": 1, "coming_soon": False}, {"id": 2, "coming_soon": False}], "page": 1}, None))
 
-    def fill(rows):
+    def fill(rows, **kwargs):
         rows[1]["coming_soon"] = True
     monkeypatch.setattr(router, "fill_upcoming_quietly", fill)
     assert [i["id"] for i in client.get("/api/archive").json()["items"]] == [1]

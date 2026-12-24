@@ -36,7 +36,7 @@ def test_lookups_are_bounded_per_search(monkeypatch):
     monkeypatch.setattr(search_router, "configured_domain", lambda: "d.test")
     monkeypatch.setattr(search_router.source_budget, "version", lambda host: None)
     rows = [_row(id=i) for i in range(20)]
-    search_router._fill_upcoming_series_dates(rows)
+    search_router._fill_upcoming_series_dates(rows, films=True)
     assert len(calls) == search_router.UPCOMING_DATE_LOOKUPS
 
 
@@ -120,3 +120,38 @@ def test_placeholder_year_lookups_are_bounded(monkeypatch):
     rows = [{"id": i, "slug": "s", "type": "tv", "date_placeholder": True} for i in range(20)]
     search_router.fill_placeholder_years(rows)
     assert len(calls) == search_router.PLACEHOLDER_YEAR_LOOKUPS
+
+
+def test_film_with_placeholder_date_not_out_yet_is_coming_soon(monkeypatch):
+    # Jumanji: Open World in the archive. The list row has no real date, so no
+    # banner and an archive card that plays; the title page knows it is ahead.
+    _setup(monkeypatch, lambda *a, **k: {"release_date": "2099-12-23", "year": "2099"})
+    row = {"id": 66827, "slug": "jumanji-open-world", "type": "movie", "release_date": None,
+           "last_air_date": None, "date_placeholder": True, "coming_soon": False}
+    search_router.fill_upcoming_quietly([row], films=True)
+    assert row["release_date"] == "2099-12-23"
+    assert row["coming_soon"] is True
+
+
+def test_film_already_out_is_not_coming_soon(monkeypatch):
+    _setup(monkeypatch, lambda *a, **k: {"release_date": "2001-01-06"})
+    row = {"id": 7, "slug": "x", "type": "movie", "release_date": None, "coming_soon": False}
+    search_router._fill_upcoming_series_dates([row], films=True)
+    assert row["release_date"] == "2001-01-06"
+    assert row["coming_soon"] is False
+
+
+def test_film_lookups_share_the_per_page_bound(monkeypatch):
+    calls = []
+    _setup(monkeypatch, lambda *a, **k: calls.append(a) or {})
+    rows = [{"id": i, "slug": "s", "type": "movie", "release_date": None} for i in range(20)]
+    search_router._fill_upcoming_series_dates(rows, films=True)
+    assert len(calls) == search_router.UPCOMING_DATE_LOOKUPS
+
+
+def test_films_are_not_looked_up_outside_the_archive(monkeypatch):
+    calls = []
+    _setup(monkeypatch, lambda *a, **k: calls.append(a) or {"release_date": "2099-01-01"})
+    row = {"id": 9, "slug": "s", "type": "movie", "release_date": None, "coming_soon": False}
+    search_router.fill_upcoming_quietly([row])
+    assert calls == [] and row["coming_soon"] is False

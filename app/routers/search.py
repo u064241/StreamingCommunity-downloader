@@ -33,24 +33,34 @@ router = APIRouter(
 UPCOMING_DATE_LOOKUPS = 6
 
 
-def _fill_upcoming_series_dates(rows: list[dict]) -> None:
+def _fill_upcoming_series_dates(rows: list[dict], *, films: bool = False) -> None:
+    """films: also look up films with no date. Only the archive asks: on the
+    other pages each film lookup is a source request nobody needed."""
     version = source_budget.version(configured_domain()) or ""
     # A series with no season out yet ("0 stagioni" on the site) is looked up
     # too: its date is what tells it is coming.
-    pending = [row for row in rows
-               if row.get("type") == "tv" and not row.get("release_date") and row.get("slug")
-               and (row.get("coming_soon") or row.get("upcoming_seasons")
-                    or row.get("seasons_count") == 0)][:UPCOMING_DATE_LOOKUPS]
+    # A film with no real date is looked up as well: a list row (the archive's
+    # in particular) can carry only the source's 1970 placeholder, and the
+    # title page is the only place that says the film is still ahead.
+    series = [row for row in rows
+              if row.get("type") == "tv" and not row.get("release_date") and row.get("slug")
+              and (row.get("coming_soon") or row.get("upcoming_seasons")
+                   or row.get("seasons_count") == 0)]
+    wanted = [row for row in rows
+              if films and row.get("type") == "movie" and not row.get("release_date") and row.get("slug")]
+    pending = (series + wanted)[:UPCOMING_DATE_LOOKUPS]
     today = date.today().isoformat()
     for row in pending:
+        media_type = row.get("type")
         meta = metadata.title_metadata(
-            "tv", str(row["id"]), row["slug"], version, source="streamingcommunity")
+            media_type, str(row["id"]), row["slug"], version, source="streamingcommunity")
         day = meta.get("release_date")
         if not day:
             continue
         row["release_date"] = day
-        # Future date and no season out yet: the title is coming soon.
-        if row.get("seasons_count") == 0 and day > today:
+        # Future date and no season out yet (a series), or a film not out yet:
+        # the title is coming soon.
+        if day > today and (media_type == "movie" or row.get("seasons_count") == 0):
             row["coming_soon"] = True
 
 
@@ -81,11 +91,11 @@ def fill_placeholder_years(rows: list[dict]) -> None:
                 row["year"] = year
 
 
-def fill_upcoming_quietly(rows: list[dict]) -> None:
+def fill_upcoming_quietly(rows: list[dict], *, films: bool = False) -> None:
     """Same fill for the home rails, browse and archive pages: a failed date
     lookup must not fail the page, the card just has no date."""
     try:
-        _fill_upcoming_series_dates(rows)
+        _fill_upcoming_series_dates(rows, films=films)
     except Exception:
         logger.warning("Upcoming dates not filled", exc_info=True)
     fill_years_quietly(rows)

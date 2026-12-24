@@ -1,4 +1,5 @@
 import asyncio
+from functools import partial
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -162,7 +163,8 @@ async def archive(
     except Exception:
         logger.exception("Archive fetch failed")
         raise HTTPException(status_code=502, detail="Archivio sorgente non disponibile")
-    await asyncio.to_thread(fill_upcoming_quietly, result.get("items") or [])
+    # Films too: an archive row often carries only the source's placeholder date.
+    await asyncio.to_thread(partial(fill_upcoming_quietly, films=True), result.get("items") or [])
     # The fill may have just found a series with no season out yet: not here.
     result["items"] = [i for i in result.get("items") or [] if not i.get("coming_soon")]
     if response is not None and info:
