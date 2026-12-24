@@ -498,15 +498,24 @@ async def download_anime_all(body: AnimeAllDownloadRequest, http_request: HttpRe
 
 @router.post("/film", status_code=202, dependencies=CAN_DOWNLOAD)
 def download_film(body: FilmDownloadRequest, http_request: HttpRequest):
-    job_id = job_manager.submit_film(
-        body.id, body.title, _domain(), year=body.year,
-        source=body.source,
-        audio_languages=body.audio_languages,
-        subtitle_languages=body.subtitle_languages,
-        user_id=_acting_user_id(http_request),
-        tmdb_id=_tmdb_id("movie", body.id),
-    )
-    return {"job_id": job_id, "status": "queued"}
+    domain = _domain()
+    user_id = _acting_user_id(http_request)
+    tmdb_id = _tmdb_id("movie", body.id)
+
+    def submit(batch_id):
+        return job_manager.submit_film(
+            body.id, body.title, domain, year=body.year,
+            source=body.source,
+            audio_languages=body.audio_languages,
+            subtitle_languages=body.subtitle_languages,
+            user_id=user_id,
+            tmdb_id=tmdb_id,
+            batch_id=batch_id, batch_kind="film", batch_label=body.title,
+        )
+    result = _run_batch("film", body.title, user_id, [submit])
+    if not result["job_ids"]:
+        raise HTTPException(status_code=500, detail="Download non avviato")
+    return {"job_id": result["job_ids"][0], "batch_id": result["batch_id"], "status": "queued"}
 
 
 @router.post("/raiplay", status_code=202, dependencies=CAN_DOWNLOAD)
@@ -534,12 +543,19 @@ async def download_raiplay(body: RaiPlayDownloadRequest, http_request: HttpReque
         downloadable, reason = await call_provider(registry.get("raiplay").video_downloadable, page)
         if not downloadable:
             raise HTTPException(409, reason)
-        job_id = job_manager.submit_raiplay(
-            page, body.title, year=body.year, user_id=user_id,
-            season=body.season_number, episode_number=body.episode_number,
-            external_id=body.external_id,
-        )
-        return {"job_id": job_id, "count": 1, "status": "queued"}
+        # One job, as a batch of one, so its group carries Pausa/Annulla.
+        label = body.title
+        result = _run_batch("film", label, user_id, [
+            lambda batch_id: job_manager.submit_raiplay(
+                page, body.title, year=body.year, user_id=user_id,
+                season=body.season_number, episode_number=body.episode_number,
+                external_id=body.external_id,
+                batch_id=batch_id, batch_kind="film", batch_label=label,
+            )])
+        if not result["job_ids"]:
+            raise HTTPException(status_code=500, detail="Download non avviato")
+        return {"job_id": result["job_ids"][0], "batch_id": result["batch_id"],
+                "count": 1, "status": "queued"}
     path = parsed.path.rstrip("/")
     segments = path.strip("/").split("/")
     external_id = parser.external_id_from_path("/" + "/".join(segments[:2]))

@@ -1316,13 +1316,18 @@ class JobManager:
                     subtitle_languages: list[str] = None,
                     strict_audio: bool = False,
                     user_id: int = None,
-                    tmdb_id: int = None, *, source: str = "streamingcommunity") -> str:
+                    tmdb_id: int = None, *, source: str = "streamingcommunity",
+                    batch_id: str = None, batch_kind: str = None,
+                    batch_label: str = None) -> str:
         from app.core.film import download_film
 
+        # A film is a batch of one: the group heading carries Pausa/Annulla,
+        # the same controls a series has.
         job = self._make_job(title, "film", schedule_id=schedule_id,
                              phases=self._compute_phases(audio_languages or ["ita"]),
                              user_id=user_id, media_label=title, year=year,
-                             external_id=str(id_film), source=source)
+                             external_id=str(id_film), source=source,
+                             batch_id=batch_id, batch_kind=batch_kind, batch_label=batch_label)
         return self._submit_job(
             job, download_film,
             id_film, title, domain,
