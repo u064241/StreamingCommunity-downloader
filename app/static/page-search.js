@@ -234,9 +234,11 @@ function _cardWatchAttrs(item, source) {
 
 // Download from the card is for films only: a series or anime needs its
 // seasons and episodes, which the title page chooses. idx finds the item.
-function _cardDownloadAttrs(item, idx, source) {
+// action: the handler that reads the index. A page with its own card list
+// (the archive) names its own, so the index never reaches _searchResults.
+function _cardDownloadAttrs(item, idx, source, action = 'search:download') {
   return (!item.coming_soon && source === 'streamingcommunity' && item.id != null && item.type === 'movie')
-    ? {action: 'search:download', idx: String(idx)} : null;
+    ? {action, idx: String(idx)} : null;
 }
 
 function _cardButtonHtml(attrs, cls, icon, label, extra = '') {
@@ -316,7 +318,7 @@ function renderResultCards(items, container, baseIndex,
     const cardSource = options?.source || item.source || currentSource;
     card.dataset.source = String(cardSource || '');
     const watchHtml = _cardButtonHtml(_cardWatchAttrs(item, cardSource), 'card-watch', 'ti-player-play', t('ui.card.watch'));
-    const downloadHtml = _cardButtonHtml(_cardDownloadAttrs(item, idx, cardSource), 'card-download', 'ti-download', t('title.download'));
+    const downloadHtml = _cardButtonHtml(_cardDownloadAttrs(item, idx, cardSource, options?.downloadAction || 'search:download'), 'card-download', 'ti-download', t('title.download'));
     card.innerHTML = `${rankHtml}
       <div class="result-card" ${options?.action ? `data-action="${escapeHtml(options.action)}"` : 'data-action="search:open"'} data-idx="${idx}"
            role="button" tabindex="0" aria-label="${escapeHtml(t('ui.search.openItem', {name: item.name}))}">
@@ -1355,8 +1357,13 @@ registerActions({
 // subtitles. startFilmDownload asks for a request instead when the user lacks
 // the Download permission, as it does on the title page.
 function downloadFromCard(idx) {
-  const item = _searchResults[idx];
-  if (!item || item.type !== 'movie') return;
+  downloadFilmItem(_searchResults[idx]);
+}
+
+// Shared by every card list: the item is the one the card shows, whatever list
+// it came from.
+function downloadFilmItem(item) {
+  if (!item || item.type !== 'movie' || item.coming_soon) return;
   // year is a string on the server (FilmDownloadRequest), as on the title page.
   startFilmDownload(item.id, item.name, itemYear(item), null, null, null, item.poster || null);
 }

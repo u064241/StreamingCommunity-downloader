@@ -7,7 +7,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from app.core import source_budget
-from app.core.metadata import sane_date
+from app.core.metadata import sane_date, unreleased_film
 from app.core.headers import get_headers
 
 logger = logging.getLogger(__name__)
@@ -287,7 +287,7 @@ def normalize_title(t: dict) -> dict | None:
         "seasons_count": t.get("seasons_count", 0),
         "poster": _poster(t.get("images", [])),
         "backdrop": _backdrop(t.get("images", [])),
-        "coming_soon": bool(t.get("coming_soon")),
+        "coming_soon": bool(t.get("coming_soon")) or unreleased_film(t),
         "upcoming_seasons": t.get("upcoming_seasons") or [],
     }
 

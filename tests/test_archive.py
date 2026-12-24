@@ -181,3 +181,33 @@ def test_endpoint_maps_refusals(client, monkeypatch):
         raise ValueError("Filtro 'genre' non ancora supportato")
     monkeypatch.setattr(catalog, "archive", unsupported)
     assert client.get("/api/archive?genre_id=4").status_code == 422
+
+
+def test_titles_not_out_yet_stay_out_of_the_archive(source, clock):
+    source["props"] = _props([
+        _title(1, type="movie", last_air_date="2020-01-01"),
+        _title(2, type="movie", coming_soon=True),
+        # Not flagged by the source: only the date says so.
+        _title(3, type="movie", last_air_date="2099-01-01"),
+        _title(4, type="movie", release_date="2099-01-01", coming_soon=False),
+        _title(5, coming_soon=True, seasons_count=0),
+        # Aired seasons, a new one on its way: watchable, so it stays.
+        _title(6, upcoming_seasons=[{"number": 3}]),
+        _title(7, type="movie"),
+    ])
+    result, _ = catalog.archive("s.test")
+    assert [i["id"] for i in result["items"]] == [1, 6, 7]
+    assert result["has_more"]
+
+
+def test_endpoint_drops_a_series_found_unreleased_by_the_date_lookup(client, monkeypatch):
+    enable_open_mode()
+    from app.routers import home as router
+    monkeypatch.setattr(router, "configured_domain", lambda: "trusted.test")
+    monkeypatch.setattr(catalog, "archive", lambda host, **k: (
+        {"items": [{"id": 1, "coming_soon": False}, {"id": 2, "coming_soon": False}], "page": 1}, None))
+
+    def fill(rows):
+        rows[1]["coming_soon"] = True
+    monkeypatch.setattr(router, "fill_upcoming_quietly", fill)
+    assert [i["id"] for i in client.get("/api/archive").json()["items"]] == [1]

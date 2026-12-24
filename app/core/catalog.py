@@ -101,6 +101,9 @@ def _archive_lists(props):
 def archive(domain, *, number=1, genre_id=None, country_id=None, media_type=None, sort=None):
     """One page of /archive. Returns ``(result, cache_info)``.
 
+    Titles not out yet are left out: they have their own "In arrivo" section
+    and nothing to watch or download. A series with aired seasons stays.
+
     Raises ValueError for a filter the source is not known to accept (nothing
     is sent), SourceUnavailable when nothing is cached and nothing may be sent.
     """
@@ -133,7 +136,8 @@ def archive(domain, *, number=1, genre_id=None, country_id=None, media_type=None
     if not isinstance(raw, list):
         raise RuntimeError("Formato archivio sorgente non riconosciuto")
     items = [item for row in raw if isinstance(row, dict)
-             if (item := page.normalize_title(row)) is not None]
+             if (item := page.normalize_title(row)) is not None
+             and not item["coming_soon"]]
     total = props.get("totalCount")
     total = total if isinstance(total, int) and not isinstance(total, bool) else None
     more = (number * ARCHIVE_PAGE_SIZE < total) if total is not None else len(raw) >= ARCHIVE_PAGE_SIZE

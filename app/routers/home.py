@@ -163,6 +163,8 @@ async def archive(
         logger.exception("Archive fetch failed")
         raise HTTPException(status_code=502, detail="Archivio sorgente non disponibile")
     await asyncio.to_thread(fill_upcoming_quietly, result.get("items") or [])
+    # The fill may have just found a series with no season out yet: not here.
+    result["items"] = [i for i in result.get("items") or [] if not i.get("coming_soon")]
     if response is not None and info:
         response.headers["X-Cache"] = "HIT" if info.get("cached") else "MISS"
         if info.get("updated_at"):

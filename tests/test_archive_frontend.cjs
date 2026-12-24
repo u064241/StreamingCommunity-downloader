@@ -107,3 +107,25 @@ test('an error shows a message and does not retry by itself', async () => {
   assert.equal(app.calls.length, 1);
   assert.match(app.element('archive-results').textContent, /in pausa/);
 });
+
+test('a page left empty by titles not out yet does not end the list', async () => {
+  const app = create((params, n) => page(params, n === 2 ? [] : titles(n * 100, 3)));
+  await app.run('archivePageEnter()');
+  await app.actions['archive:more']();
+  assert.equal(app.element('archive-more').hidden, false);
+  await app.actions['archive:more']();
+  assert.deepEqual(app.calls.map(c => c.params.page), [1, 2, 3]);
+});
+
+test('the archive card download acts on the archive list, not the search results', async () => {
+  const app = create(params => page(params, [
+    {id: 5, type: 'movie', name: 'Uno'}, {id: 6, type: 'movie', name: 'Due'},
+  ]));
+  app.run('var __dl = []; downloadFilmItem = item => __dl.push(item);');
+  await app.run('archivePageEnter()');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.renders[0].options.downloadAction, 'archive:download');
+  await app.actions['archive:download']({idx: '1'});
+  assert.equal(app.run('__dl[0].id'), 6);
+  assert.equal(app.run('__dl.length'), 1);
+});

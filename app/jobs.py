@@ -10,6 +10,7 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor, wait as wait_for_futures
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Optional
 
 from app import config
@@ -332,6 +333,19 @@ class DownloadJob:
 _JOB_BOUND_KWARGS = ("temp_dir", "progress_factory", "cancel_event")
 
 
+def _root_missing(exc: Exception) -> bool:
+    """The error names a path whose drive or network share is not there.
+
+    A library on a disconnected drive fails with ``[WinError 3] ... 'U:\\\\'``.
+    A missing folder on a drive that exists is created, so only the root counts.
+    On POSIX the root always exists: never true there.
+    """
+    if not isinstance(exc, OSError) or not isinstance(exc.filename, str):
+        return False
+    anchor = Path(exc.filename).anchor
+    return bool(anchor) and not os.path.exists(anchor)
+
+
 def _worth_retrying(exc: Exception) -> bool:
     """Everything but what no retry can fix.
 
@@ -341,6 +355,9 @@ def _worth_retrying(exc: Exception) -> bool:
     on Windows a sharing violation (a file held open by Jellyfin or an
     antivirus) is also a PermissionError, carries a ``winerror``, and does go
     away. Never all of OSError: ``requests.ConnectionError`` is one too.
+    A destination drive that is not connected needs a person too: retried, the
+    job sat in "queued" showing the error, where "Pulisci errori" (failed jobs
+    only) could not remove it.
     """
     from app.core._shared import MissingAudioTrackError
     from app.core.raiplay import RaiPlayDownloadError
@@ -352,6 +369,8 @@ def _worth_retrying(exc: Exception) -> bool:
     if isinstance(exc, RaiPlayDownloadError):
         return False
     if isinstance(exc, PermissionError) and getattr(exc, "winerror", None) is None:
+        return False
+    if _root_missing(exc):
         return False
     return True
 

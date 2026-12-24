@@ -251,6 +251,17 @@ def _unreleased_series(props: dict) -> bool:
     return bool(day) and day > date.today().isoformat()
 
 
+def unreleased_film(row: dict) -> bool:
+    """A film whose day is still ahead, whatever ``coming_soon`` says.
+
+    The source does not flag every film not out yet; its watch page is a 404.
+    """
+    if row.get("type") != "movie":
+        return False
+    day = _day(row.get("release_date")) or _day(row.get("last_air_date"))
+    return bool(day) and day > date.today().isoformat()
+
+
 def _from_props(props: dict) -> dict:
     """Everything the title page carries — which is nearly everything."""
     from app.core.tv import season_numbers
@@ -284,7 +295,8 @@ def _from_props(props: dict) -> dict:
         "poster": _source_image(props.get("images"), "poster"),
         "type": props.get("type") or None,
         "seasons_count": props.get("seasons_count"),
-        "coming_soon": bool(props.get("coming_soon")) or _unreleased_series(props),
+        "coming_soon": (bool(props.get("coming_soon")) or _unreleased_series(props)
+                        or unreleased_film(props)),
         "upcoming_seasons": props.get("upcoming_seasons") or [],
         # The pills are drawn from these, not counted up to seasons_count:
         # numbering has holes (#40).

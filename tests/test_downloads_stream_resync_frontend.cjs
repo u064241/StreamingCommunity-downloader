@@ -65,3 +65,15 @@ test('known jobs never trigger a resync', async()=>{
   await app.run('_resyncPending');
   assert.deepEqual(app.requests, []);
 });
+
+test('Pulisci errori removes the job failed on a missing destination, not one in line', async()=>{
+  const app = create([]);
+  const deleted = [];
+  app.run('scConfirm = async () => true');
+  app.run('api').del = async path => { deleted.push(path); };
+  app.send({type:'snapshot', jobs:[{job_id:'a', status:'running'}, {job_id:'b', status:'queued'}]});
+  app.send({type:'error', job_id:'a', message:"[WinError 3] Impossibile trovare il percorso specificato: 'U:'"});
+  await app.run('clearErrors()');
+  assert.deepEqual(deleted, ['/api/download/a']);
+  assert.equal(app.run("[..._jobs.keys()].join()"), 'b');
+});

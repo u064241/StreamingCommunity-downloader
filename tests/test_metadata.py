@@ -441,3 +441,10 @@ def test_series_with_no_season_out_and_future_premiere_is_coming_soon():
     assert metadata._from_props(base)["coming_soon"] is True
     assert metadata._from_props({**base, "release_date": "2001-01-06"})["coming_soon"] is False
     assert metadata._from_props({**base, "seasons_count": 1})["coming_soon"] is False
+
+
+def test_film_page_with_a_future_day_is_coming_soon():
+    from app.core import metadata
+    film = {"type": "movie", "release_date": "2099-01-06", "coming_soon": False}
+    assert metadata._from_props(film)["coming_soon"] is True
+    assert metadata._from_props({**film, "release_date": "2001-01-06"})["coming_soon"] is False

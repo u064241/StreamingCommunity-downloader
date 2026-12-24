@@ -89,6 +89,8 @@ async function loadArchive(append = false) {
     if (!append && box) box.innerHTML = '';
     // A page that brings nothing new (the source ignoring the page number,
     // say) ends the list: better one wasted request than an endless button.
+    // An empty page that has more after it held only titles not out yet, which
+    // the server leaves out: the list goes on.
     const fresh = (data.items || []).filter(item => {
       const id = `${item.type}:${item.id}`;
       if (_arc.seen.has(id)) return false;
@@ -96,10 +98,10 @@ async function loadArchive(append = false) {
       return true;
     });
     if (box) renderResultCards(fresh, box, _arc.items.length, undefined,
-      {action: 'archive:open', noPreview: true});
+      {action: 'archive:open', downloadAction: 'archive:download', noPreview: true});
     _arc.items.push(...fresh);
     _arc.page = data.page;
-    _arc.exhausted = !data.has_more || (append && !fresh.length);
+    _arc.exhausted = !data.has_more || (append && !fresh.length && data.items?.length > 0);
     _arc.loaded = true;
     _arcLoadedKey = key;
     if (!_arc.items.length && box) box.innerHTML = `<p class="text-muted">${escapeHtml(t('catalog.empty'))}</p>`;
@@ -148,6 +150,8 @@ registerActions({
     _arcFiltersChanged();
   },
   'archive:more': () => loadArchive(true),
+  // The card's download reads the archive's own list, not the search results.
+  'archive:download': d => downloadFilmItem(_arc.items[Number(d.idx)]),
   'archive:open': d => {
     const item = _arc.items[Number(d.idx)];
     if (!item) return;

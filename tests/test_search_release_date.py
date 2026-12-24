@@ -54,3 +54,16 @@ def test_epoch_placeholder_row_is_flagged_for_the_year_fill():
     assert real["date_placeholder"] is False
     none = page.normalize_title({"id": 9, "name": "Serie", "type": "tv"})
     assert none["date_placeholder"] is False
+
+
+def test_film_with_a_future_day_is_coming_soon_even_unflagged():
+    # No flag from the source: the card offered Riproduci, a 404 there.
+    film = {"id": 10, "name": "Film", "type": "movie"}
+    assert page.normalize_title({**film, "last_air_date": "2099-01-01"})["coming_soon"] is True
+    assert page.normalize_title({**film, "release_date": "2099-01-01",
+                                 "coming_soon": False})["coming_soon"] is True
+    assert page.normalize_title({**film, "last_air_date": "2020-01-01"})["coming_soon"] is False
+    assert page.normalize_title(film)["coming_soon"] is False
+    # A series' last_air_date is its latest season's, not the title's.
+    assert page.normalize_title({**film, "type": "tv",
+                                 "last_air_date": "2099-01-01"})["coming_soon"] is False

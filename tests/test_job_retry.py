@@ -3,6 +3,8 @@
 import os
 import time
 
+import pytest
+
 from app.jobs import JobManager
 
 
@@ -246,3 +248,51 @@ def test_cancelling_during_the_wait_ends_it_at_once(monkeypatch):
         assert finished == ["cancelled"]
     finally:
         jm._executor.shutdown(wait=False)
+
+
+def _missing_root():
+    if os.name != "nt":
+        pytest.skip("drive letters are Windows only")
+    for letter in "QXYZVWUTSPONML":
+        if not os.path.exists(f"{letter}:\\"):
+            return f"{letter}:\\"
+    pytest.skip("no free drive letter")
+
+
+def test_a_missing_destination_drive_fails_at_once_and_can_be_cleared(monkeypatch):
+    """Retried, the job stayed "queued" with the error on its card, and
+    "Pulisci errori" (failed jobs only) left it there."""
+    from app import jobs
+
+    root = _missing_root()
+    monkeypatch.setattr(jobs, "AUTO_RETRIES", 3)
+    monkeypatch.setattr(jobs, "AUTO_RETRY_DELAY", 60)
+    jm = JobManager()
+    attempts = []
+
+    def download():
+        attempts.append(1)
+        os.makedirs(os.path.join(root, "Film", "Shrek 2 (2004)"), exist_ok=True)
+
+    try:
+        job = jm._make_job("Film", "film")
+        jm._submit_job(job, download)
+        _wait(job)
+
+        assert job.status == "error" and job.retry_at is None
+        assert root[:2] in job.error
+        assert len(attempts) == 1
+        assert jm.dismiss(job.job_id)
+        assert jm.list_jobs() == []
+    finally:
+        jm.cancel_all()
+        jm._executor.shutdown(wait=False)
+
+
+def test_only_a_missing_root_stops_the_retries(tmp_path):
+    from app.jobs import _worth_retrying
+
+    # The drive is there: a file missing on it may be a passing condition.
+    assert _worth_retrying(FileNotFoundError(2, "missing", str(tmp_path / "1.ts")))
+    assert _worth_retrying(FileNotFoundError(2, "missing", "relative.ts"))
+    assert _worth_retrying(FileNotFoundError(2, "missing"))
