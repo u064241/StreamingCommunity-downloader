@@ -155,3 +155,12 @@ def test_films_are_not_looked_up_outside_the_archive(monkeypatch):
     row = {"id": 9, "slug": "s", "type": "movie", "release_date": None, "coming_soon": False}
     search_router.fill_upcoming_quietly([row])
     assert calls == [] and row["coming_soon"] is False
+
+
+def test_film_flagged_on_its_title_page_is_coming_soon_whatever_its_date(monkeypatch):
+    # The announced day can pass with the film still not out on the source.
+    _setup(monkeypatch, lambda *a, **k: {"release_date": "2001-12-23", "coming_soon": True})
+    row = {"id": 66827, "slug": "jumanji-open-world", "type": "movie", "release_date": None,
+           "coming_soon": False}
+    search_router._fill_upcoming_series_dates([row], films=True)
+    assert row["coming_soon"] is True

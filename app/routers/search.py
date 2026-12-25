@@ -54,13 +54,18 @@ def _fill_upcoming_series_dates(rows: list[dict], *, films: bool = False) -> Non
         media_type = row.get("type")
         meta = metadata.title_metadata(
             media_type, str(row["id"]), row["slug"], version, source="streamingcommunity")
+        unaired = media_type == "movie" or row.get("seasons_count") == 0
+        # The title page's own flag: the announced day can pass with nothing
+        # out on the source yet.
+        if meta.get("coming_soon") and unaired:
+            row["coming_soon"] = True
         day = meta.get("release_date")
         if not day:
             continue
         row["release_date"] = day
         # Future date and no season out yet (a series), or a film not out yet:
         # the title is coming soon.
-        if day > today and (media_type == "movie" or row.get("seasons_count") == 0):
+        if day > today and unaired:
             row["coming_soon"] = True
 
 

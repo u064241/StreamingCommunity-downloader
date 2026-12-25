@@ -211,3 +211,67 @@ def test_endpoint_drops_a_series_found_unreleased_by_the_date_lookup(client, mon
         rows[1]["coming_soon"] = True
     monkeypatch.setattr(router, "fill_upcoming_quietly", fill)
     assert [i["id"] for i in client.get("/api/archive").json()["items"]] == [1]
+
+
+# Jumanji: Open World, 25 December 2026: the day the source gives (23 December)
+# is past, the film is still in the source's "In arrivo" and its watch page is a
+# 404. The archive row says nothing of it: no flag, and the date is no help.
+
+def _by_path(monkeypatch, archive, upcoming, seen=None):
+    def fake(domain, path="", *, params=None, timeout=10):
+        if seen is not None:
+            seen.append(path)
+        rows = {"/archive": archive, "/browse/upcoming": upcoming}[path]
+        if isinstance(rows, Exception):
+            raise rows
+        return _props(rows)
+    monkeypatch.setattr(page, "fetch_site_props", fake)
+
+
+@pytest.fixture
+def archive_api(client, monkeypatch):
+    enable_open_mode()
+    from app.routers import home as router
+    from app.routers import search as search_router
+    monkeypatch.setattr(router, "configured_domain", lambda: "trusted.test")
+    monkeypatch.setattr(search_router, "configured_domain", lambda: "trusted.test")
+    monkeypatch.setattr(search_router.metadata, "title_metadata", lambda *a, **k: {})
+    return lambda: [i["id"] for i in client.get("/api/archive").json()["items"]]
+
+
+@pytest.mark.parametrize("dates", [
+    {"last_air_date": "2001-12-23"}, {"release_date": "1970-01-01"}, {}])
+def test_a_film_the_source_lists_as_upcoming_is_not_in_the_archive(archive_api, monkeypatch, dates):
+    jumanji = {"name": "Jumanji: Open World", "slug": "jumanji-open-world", "type": "movie"}
+    _by_path(monkeypatch,
+             archive=[_title(66827, **jumanji, **dates),
+                      _title(1, type="movie", last_air_date="2001-01-01")],
+             upcoming=[_title(66827, **jumanji, last_air_date="2001-12-23", coming_soon=True)])
+    assert archive_api() == [1]
+
+
+def test_a_series_with_aired_seasons_stays_though_listed_as_upcoming(archive_api, monkeypatch):
+    # "In arrivo" also lists a new season of a running series.
+    _by_path(monkeypatch, archive=[_title(3), _title(4, seasons_count=0)],
+             upcoming=[_title(3, upcoming_seasons=[{"number": 3}]), _title(4, seasons_count=0)])
+    assert archive_api() == [3]
+
+
+def test_the_archive_survives_an_unreadable_upcoming_page(archive_api, monkeypatch):
+    _by_path(monkeypatch, archive=[_title(1, type="movie", last_air_date="2001-01-01")],
+             upcoming=RuntimeError("down"))
+    assert archive_api() == [1]
+
+
+def test_the_upcoming_page_is_asked_once_and_only_when_it_can_matter(archive_api, monkeypatch):
+    seen = []
+    _by_path(monkeypatch, archive=[_title(1, type="movie", last_air_date="2001-01-01")],
+             upcoming=[], seen=seen)
+    archive_api()
+    archive_api()
+    assert seen == ["/archive", "/browse/upcoming"]
+    catalog.clear_cache()
+    seen.clear()
+    _by_path(monkeypatch, archive=[_title(3)], upcoming=[], seen=seen)
+    archive_api()
+    assert seen == ["/archive"]

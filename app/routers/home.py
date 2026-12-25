@@ -145,7 +145,9 @@ async def archive(
 ):
     """One page of the source's /archive (60 titles), on explicit user action.
 
-    Same cache and budget as ``/api/browse``; where the page came from rides in
+    Titles in the source's "In arrivo" section are left out, which reads that
+    section too (cached like any other). Same cache and budget as
+    ``/api/browse``; where the page came from rides in
     ``X-Cache`` / ``X-Cache-Updated`` / ``X-Stale`` as for ``/api/home``. With
     nothing cached and the source in backoff or out of budget: 503, nothing sent.
     """
@@ -163,10 +165,11 @@ async def archive(
     except Exception:
         logger.exception("Archive fetch failed")
         raise HTTPException(status_code=502, detail="Archivio sorgente non disponibile")
+    result["items"] = await asyncio.to_thread(catalog.drop_upcoming, host, result.get("items") or [])
     # Films too: an archive row often carries only the source's placeholder date.
-    await asyncio.to_thread(partial(fill_upcoming_quietly, films=True), result.get("items") or [])
-    # The fill may have just found a series with no season out yet: not here.
-    result["items"] = [i for i in result.get("items") or [] if not i.get("coming_soon")]
+    await asyncio.to_thread(partial(fill_upcoming_quietly, films=True), result["items"])
+    # The fill may have just found a title not out yet: not here.
+    result["items"] = [i for i in result["items"] if not i.get("coming_soon")]
     if response is not None and info:
         response.headers["X-Cache"] = "HIT" if info.get("cached") else "MISS"
         if info.get("updated_at"):

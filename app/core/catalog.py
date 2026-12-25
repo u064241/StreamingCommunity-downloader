@@ -4,9 +4,12 @@ Cached like the start page they extend: ten minutes (±20%), expired early by a
 new site version, and served expired while the source is in backoff or out of
 budget (see ``source_budget``).
 """
+import logging
 import time
 
 from app.core import page, source_budget
+
+logger = logging.getLogger(__name__)
 
 SECTIONS = ("trending", "latest", "top10", "upcoming", "genre")
 TTL = 10 * 60
@@ -65,6 +68,32 @@ def browse(domain, section, *, genre_id=None, number=1, media_type=None):
     return {"source": "streamingcommunity", "section": section,
             "genre_id": genre_id, "title": props.get("label") or (genre or {}).get("name") or section,
             "items": items, "page": number, "has_more": len(raw) >= 60 and number < 50}
+
+
+def drop_upcoming(domain, items):
+    """*items* without the titles the source lists in its "In arrivo" section.
+
+    An archive row does not say that a film is not out: the flag is missing and
+    its day can be a placeholder, or already past while the source still has no
+    video (its watch page is a 404). The section itself is the source's answer.
+    A series with aired seasons stays: it is listed there for its next season.
+
+    One page, the same cached one the "In arrivo" section shows, and only when
+    *items* holds something it could remove. Unreadable: *items* unchanged.
+    """
+    def unaired(item):
+        return item.get("type") == "movie" or (
+            item.get("type") == "tv" and item.get("seasons_count") == 0)
+
+    if not any(unaired(item) for item in items):
+        return items
+    try:
+        listed = {(item["type"], str(item["id"])) for item in browse(domain, "upcoming")["items"]}
+    except Exception as exc:
+        logger.warning("Upcoming titles not read, archive not checked against them: %s", exc)
+        return items
+    return [item for item in items
+            if not (unaired(item) and (item["type"], str(item["id"])) in listed)]
 
 
 # ── Archive (/archive) ────────────────────────────────────────────────────────
