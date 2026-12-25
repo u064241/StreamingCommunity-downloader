@@ -240,8 +240,8 @@ JOB_RETENTION = timedelta(hours=24)
 
 _ACTIVE = ("scheduled", "queued", "paused", "running")
 
-# Batch ids whose pause is saved on disk (set by the downloads router). A job
-# paused inside one of these comes back paused after a restart, so the idle
+# Keys (pause_key) whose pause is saved on disk, set by the downloads router. A
+# job paused under one of these comes back paused after a restart, so the idle
 # shutdown may close without waiting for it.
 _durable_pause_batches = lambda: frozenset()
 
@@ -251,8 +251,47 @@ def set_durable_pause_source(fn) -> None:
     _durable_pause_batches = fn
 
 
+def pause_key(job) -> str:
+    """What a saved pause is filed under: the batch, or a lone job's own id."""
+    return job.batch_id or job.job_id
+
+
 def _restorable_pause(job, durable) -> bool:
-    return job.status == "paused" and job.batch_id is not None and job.batch_id in durable
+    return job.status == "paused" and pause_key(job) in durable
+
+
+def _pause_item(job) -> Optional[dict]:
+    """What submits *job* again after a restart, or None when it is not known.
+
+    Identity and choices only, never the stream address, the token or the
+    domain: those expire or change, and are asked for again.
+    """
+    if job.call is None:
+        return None
+    _, args, kwargs = job.call
+    try:
+        if job.source == "raiplay":
+            return {"type": "raiplay", "job_id": job.job_id, "url": args[0], "title": args[1],
+                    "external_id": job.external_id,
+                    **{k: kwargs.get(k) for k in ("year", "season", "episode_number", "episode_title")}}
+        common = {"job_id": job.job_id, "source": job.source, "year": kwargs.get("year"),
+                  "audio_languages": kwargs.get("audio_languages"),
+                  "subtitle_languages": kwargs.get("subtitle_languages"),
+                  "strict_audio": bool(kwargs.get("strict_audio"))}
+        if job.type == "film":
+            return {**common, "type": "film", "id": args[0], "title": args[1],
+                    "tmdb_id": kwargs.get("tmdb_id")}
+        if job.type == "episode":
+            return {**common, "type": "episode", "tv_id": args[0], "episode": args[1][args[2]],
+                    "tv_name": args[5], "season": args[6], "tmdb_id": kwargs.get("tmdb_id")}
+        if job.type == "anime":
+            return {**common, "type": "anime", "anime_id": args[0], "episode": args[1],
+                    "anime_name": args[2], "anime_type": args[3]}
+    except (IndexError, KeyError, TypeError):
+        logger.warning("Job %s: its call cannot be saved for a restart", job.job_id)
+    return None
+
+
 _TERMINAL = ("done", "error", "cancelled")
 
 # What one attempt came to (_attempt). Decided under the manager's lock and
@@ -992,6 +1031,22 @@ class JobManager:
         # Waiters re-check and leave the line; each parks on its own thread.
         self._slots.wake()
         return len(jobs)
+
+    def pause_recipe(self, key: str) -> Optional[dict]:
+        """The paused jobs filed under *key* (see pause_key), ready to be saved.
+
+        None when nothing is paused there, or when one of them could not be
+        rebuilt: saving the rest would let the app close and lose that one.
+        """
+        with self._lock:
+            jobs = [j for j in self._jobs.values() if j.status == "paused" and pause_key(j) == key]
+            items = [_pause_item(j) for j in jobs]
+        if not items or None in items:
+            return None
+        first = jobs[0]
+        return {"kind": "jobs", "batch_kind": first.batch_kind or first.type,
+                "label": first.batch_label or first.title, "user_id": first.user_id,
+                "items": items}
 
     def resume_batch(self, batch_id: str) -> int:
         """Put a paused batch back in the line, behind whatever joined it since."""

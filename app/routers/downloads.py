@@ -12,7 +12,7 @@ from app import downloads_notify
 from app.auth.deps import current_user, is_local_user, require
 from app.auth.permissions import Permission
 from app.config import configured_domain
-from app.jobs import job_manager, set_durable_pause_source
+from app.jobs import job_manager, pause_key, set_durable_pause_source
 from app.routers._providers import require_downloadable_source, call_provider
 from app.providers import get_registry, ProviderRegistry
 
@@ -323,18 +323,34 @@ def _series_submits(body: "SeriesDownloadRequest", user_id):
     return submits, skipped
 
 
-# What a batch needs to be rebuilt after a restart, per batch id: the request
-# without its schedule, and the user it belongs to. Kept in memory; written to
-# the paused-batches file only when the batch is paused.
+# What a season or a series needs to be rebuilt after a restart, per batch id:
+# the request without its schedule, and the user it belongs to. Kept in memory;
+# written to the paused-batches file only when the batch is paused. Everything
+# else (film, single episode, anime, RaiPlay, a retry) has no entry here: its
+# recipe is read off the paused jobs themselves (JobManager.pause_recipe).
 _recipes: dict[str, dict] = {}
 _recipes_lock = threading.Lock()
 _paused_store = None
+# Held across "read what is paused" and "write it", so a job that ends in
+# between is not saved as paused.
+_pause_lock = threading.RLock()
 
 
 def set_paused_store(store) -> None:
     global _paused_store
     _paused_store = store
     set_durable_pause_source(lambda: frozenset(e["batch_id"] for e in store.list_all()))
+    if _on_job_over not in job_manager._listeners:
+        job_manager.add_listener(_on_job_over)
+
+
+def _on_job_over(job) -> None:
+    """A download that finished as the pause arrived is not paused any more.
+
+    Only "done": the shutdown cancels every job, and those must stay saved.
+    """
+    if job.status == "done":
+        _drop_paused_job(job)
 
 
 def _remember_recipe(batch_id: str, recipe: dict) -> None:
@@ -345,16 +361,77 @@ def _remember_recipe(batch_id: str, recipe: dict) -> None:
 def _persist_pause(batch_id: str) -> bool:
     """Write the batch's recipe to disk. False when it could not be saved: the
     pause still holds in memory, but will not survive a restart."""
-    with _recipes_lock:
-        recipe = _recipes.get(batch_id)
-    if recipe is None or _paused_store is None:
-        return False
-    try:
-        _paused_store.add(batch_id, recipe)
-        return True
-    except Exception:
-        logger.exception("Batch %s: pause not saved to disk", batch_id)
-        return False
+    with _pause_lock:
+        with _recipes_lock:
+            recipe = _recipes.get(batch_id)
+        recipe = recipe or job_manager.pause_recipe(batch_id)
+        if recipe is None or _paused_store is None:
+            return False
+        try:
+            _paused_store.add(batch_id, recipe)
+            return True
+        except Exception:
+            logger.exception("Batch %s: pause not saved to disk", batch_id)
+            return False
+
+
+def _drop_paused_job(job) -> None:
+    """One job left the paused state; the others saved with it stay saved."""
+    if _paused_store is None:
+        return
+    key = pause_key(job)
+    with _pause_lock:
+        entry = next((e for e in _paused_store.list_all() if e["batch_id"] == key), None)
+        if entry is None or entry["recipe"].get("kind") != "jobs":
+            return
+        items = [i for i in entry["recipe"]["items"] if i["job_id"] != job.job_id]
+        if len(items) == len(entry["recipe"]["items"]):
+            return
+        if not items:
+            _forget_paused(key)
+            return
+        try:
+            _paused_store.add(key, {**entry["recipe"], "items": items})
+        except Exception:
+            logger.exception("Batch %s: paused entry not updated on disk", key)
+
+
+def _item_submits(recipe: dict) -> list:
+    """One submit per saved job. Episodes get a fresh token from the source."""
+    from app.core.tv import get_token
+
+    items = recipe["items"]
+    domain = _domain() if any(i["type"] in ("film", "episode") for i in items) else None
+    tokens = {tv_id: get_token(tv_id, domain)
+              for tv_id in {i["tv_id"] for i in items if i["type"] == "episode"}}
+
+    def make(item):
+        def submit(batch_id):
+            common = dict(user_id=recipe["user_id"], batch_id=batch_id,
+                          batch_kind=recipe["batch_kind"], batch_label=recipe["label"],
+                          year=item["year"])
+            if item["type"] == "raiplay":
+                return job_manager.submit_raiplay(
+                    item["url"], item["title"], season=item["season"],
+                    episode_number=item["episode_number"], episode_title=item["episode_title"],
+                    external_id=item["external_id"], **common)
+            common.update({k: item[k] for k in ("source", "audio_languages", "subtitle_languages",
+                                                "strict_audio")})
+            if item["type"] == "film":
+                return job_manager.submit_film(item["id"], item["title"], domain,
+                                               tmdb_id=item["tmdb_id"], **common)
+            if item["type"] == "episode":
+                return job_manager.submit_episode(
+                    item["tv_id"], [item["episode"]], 0, domain, tokens[item["tv_id"]],
+                    item["tv_name"], item["season"], tmdb_id=item["tmdb_id"], **common)
+            if item["type"] == "anime":
+                return job_manager.submit_anime_episode(
+                    item["anime_id"], item["episode"], item["anime_name"], item["anime_type"],
+                    **common)
+            raise ValueError(f"unknown item type {item['type']!r}")
+        return submit
+
+    return [make(item) for item in items]
 
 
 def _forget_paused(batch_id: str) -> None:
@@ -385,6 +462,8 @@ def _restore_batch(entry: dict) -> None:
         elif kind == "series":
             body = SeriesDownloadRequest.model_validate(recipe["body"])
             submits, skipped = _series_submits(body, recipe["user_id"])
+        elif kind == "jobs":
+            submits, skipped = _item_submits(recipe), 0
         else:
             raise ValueError(f"unknown kind {kind!r}")
         if not submits:
@@ -393,10 +472,16 @@ def _restore_batch(entry: dict) -> None:
             return
         job_manager.hold_batch(batch_id)
         try:
-            _run_batch(kind, recipe["label"], recipe["user_id"], submits, batch_id=batch_id)
+            result = _run_batch(recipe.get("batch_kind", kind), recipe["label"],
+                                recipe["user_id"], submits, batch_id=batch_id)
         finally:
             job_manager.release_batch_hold(batch_id)
-        _remember_recipe(batch_id, recipe)
+        if kind != "jobs":
+            _remember_recipe(batch_id, recipe)
+        elif result["count"] == len(submits):
+            # Saved again under the new job ids. Resumed or cancelled already:
+            # nothing is paused, and this saves nothing.
+            _persist_pause(batch_id)
         logger.info("Restored paused batch %s (%d episodes, %d skipped)",
                     batch_id, len(submits), skipped)
     except Exception:
@@ -610,9 +695,16 @@ async def download_raiplay(body: RaiPlayDownloadRequest, http_request: HttpReque
 
     details, scope, items, unavailable = await call_provider(enumerate_items)
     if scope == "film":
-        job_id = job_manager.submit_raiplay(items[0]["page_url"], details.title,
-            year=details.year, user_id=user_id, external_id=external_id)
-        return {"job_id": job_id, "count": 1, "scope": scope, "status": "queued"}
+        result = _run_batch("film", details.title, user_id, [
+            lambda batch_id: job_manager.submit_raiplay(
+                items[0]["page_url"], details.title, year=details.year, user_id=user_id,
+                external_id=external_id,
+                batch_id=batch_id, batch_kind="film", batch_label=details.title,
+            )])
+        if not result["job_ids"]:
+            raise HTTPException(status_code=500, detail="Download non avviato")
+        return {"job_id": result["job_ids"][0], "batch_id": result["batch_id"],
+                "count": 1, "scope": scope, "status": "queued"}
     label = details.title + (f" — Stagione {items[0]['season']}" if scope == "season" else "")
 
     def make(ep):
@@ -735,6 +827,12 @@ def resume_batch(batch_id: str):
 def pause_job(job_id: str):
     if not job_manager.pause_job(job_id):
         raise HTTPException(status_code=404, detail="Questo download non si può mettere in pausa")
+    job = job_manager.get(job_id)
+    # A job of the request queue is not saved: a restart already fails its
+    # request (reconcile_orphaned_requests), and it would come back twice.
+    from app.requests import models
+    if job is not None and models.get_by_job_id(job_id) is None:
+        _persist_pause(pause_key(job))
     return {"job_id": job_id, "status": "paused"}
 
 
@@ -742,6 +840,9 @@ def pause_job(job_id: str):
 def resume_job(job_id: str):
     if not job_manager.resume_job(job_id):
         raise HTTPException(status_code=404, detail="Questo download non è in pausa")
+    job = job_manager.get(job_id)
+    if job is not None:
+        _drop_paused_job(job)
     return {"job_id": job_id, "status": "queued"}
 
 
@@ -763,7 +864,11 @@ def cancel_batch(batch_id: str, request: HttpRequest, delete_files: bool = False
 
 @router.post("/all/cancel", status_code=200, dependencies=CAN_CONTROL_JOBS)
 def cancel_all_downloads():
-    return {"cancelled": job_manager.cancel_all()}
+    paused = {j["batch_id"] or j["job_id"] for j in job_manager.list_jobs() if j["status"] == "paused"}
+    cancelled = job_manager.cancel_all()
+    for key in paused:
+        _forget_paused(key)
+    return {"cancelled": cancelled}
 
 
 # Starts a download, so it takes what starting one takes — not the job-control
@@ -781,6 +886,8 @@ def cancel_or_dismiss(job_id: str):
     """Cancel a running/queued/scheduled job, or dismiss a finished one (also cleans schedule store)."""
     if job_manager.dismiss(job_id):
         return {"job_id": job_id, "status": "dismissed"}
+    job = job_manager.get(job_id)
     if job_manager.cancel(job_id):
+        _drop_paused_job(job)
         return {"job_id": job_id, "status": "cancelled"}
     raise HTTPException(status_code=404, detail="Job non trovato")

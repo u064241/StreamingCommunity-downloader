@@ -11,7 +11,13 @@ Each entry:
     "batch_id": str,
     "recipe": { "kind": "season" | "series", "label": str,
                 "user_id": int | null, "body": {...} }
+            | { "kind": "jobs", "batch_kind": str, "label": str,
+                "user_id": int | null, "items": [{...}, ...] }
   }
+
+"jobs" is everything else (a film, one episode, anime, RaiPlay): one item per
+paused job. A download with no batch is filed under its own job id, and comes
+back as a batch of one with that id.
 """
 
 import json
