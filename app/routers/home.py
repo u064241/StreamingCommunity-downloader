@@ -11,7 +11,7 @@ from app.core import catalog, source_budget
 from app.core import home as home_core
 from app.providers import ProviderRegistry, get_registry
 from app.routers._providers import call_provider
-from app.routers.search import fill_upcoming_quietly
+from app.routers.search import fill_upcoming_quietly, only_upcoming
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +131,11 @@ async def browse(
     except Exception:
         logger.exception("Catalog fetch failed")
         raise HTTPException(status_code=502, detail="Catalogo sorgente non disponibile")
-    await asyncio.to_thread(fill_upcoming_quietly, result.get("items") or [])
+    items = result.get("items") or []
+    if section == "upcoming":
+        result["items"] = await asyncio.to_thread(only_upcoming, items)
+    else:
+        await asyncio.to_thread(fill_upcoming_quietly, items)
     return result
 
 

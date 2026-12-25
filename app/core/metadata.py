@@ -81,6 +81,7 @@ EMPTY: dict = {
     "poster": None,
     "type": None,
     "seasons_count": None,
+    "available": None,
     "season_numbers": [],
     "cast": [],
     "directors": [],
@@ -139,6 +140,20 @@ def cached_tmdb_id(media_type: str, title_id, *, source: str = "streamingcommuni
         return None
     hit = _cached(_cache_key(media_type, title_id, source))
     return hit.get("tmdb_id") if hit else None
+
+
+def is_cached(media_type: str, title_id) -> bool:
+    """Whether title_metadata would answer without a request. No I/O."""
+    return _cached(_cache_key(media_type, title_id)) is not None
+
+
+def known_available(row: dict) -> bool:
+    """A title whose page, already read, showed content to watch. No I/O.
+
+    False also when the page was never read: this only ever confirms.
+    """
+    hit = _cached(_cache_key(row.get("type"), row.get("id")))
+    return bool(hit and hit.get("available")) and not unreleased_film(row)
 
 
 # ── Normalisation ─────────────────────────────────────────────────────────────
@@ -214,33 +229,75 @@ def _day(value) -> str | None:
     return None
 
 
+def _today() -> str:
+    return date.today().isoformat()
+
+
+def _season_out(season: dict) -> bool:
+    """A season with episodes on the source and no day still ahead."""
+    try:
+        count = int(season.get("episodes_count") or 0)
+    except (TypeError, ValueError):
+        return False
+    day = _day(season.get("release_date"))
+    return count > 0 and not (day and day > _today())
+
+
+def _available(props: dict) -> bool | None:
+    """Whether the source already has something to watch; None when not said.
+
+    The source's "coming soon" flag and its "In arrivo" section outlive the
+    release, so the content decides: a film's video id (``scws_id``), a
+    series' seasons with episodes. A page without those fields says nothing.
+    """
+    if props.get("type") == "movie":
+        if "scws_id" not in props:
+            return None
+        return bool(props["scws_id"]) and not unreleased_film(props)
+    if props.get("type") != "tv":
+        return None
+    seasons = [s for s in (props.get("seasons") or []) if isinstance(s, dict)]
+    if any(_season_out(s) for s in seasons):
+        return True
+    if seasons:
+        return False if all("episodes_count" in s for s in seasons) else None
+    return False if props.get("seasons_count") == 0 else None
+
+
+def _pending_seasons(props: dict) -> list:
+    """``upcoming_seasons`` without the ones whose episodes are already out."""
+    out = {s.get("number") for s in (props.get("seasons") or [])
+           if isinstance(s, dict) and _season_out(s)}
+    return [u for u in (props.get("upcoming_seasons") or [])
+            if not (isinstance(u, dict) and u.get("number") in out)]
+
+
 def _release_day(props: dict) -> str | None:
-    """The full release date (YYYY-MM-DD) for a title that is not out yet.
+    """The full release date (YYYY-MM-DD), of what is not out yet if anything.
 
     Shown in place of the generic "coming soon" line, so the page says when.
-    The title's own premiere first. A series that has nothing out yet has no
-    premiere field: the source gives the date on its first season ("Stagione 1
-    in arrivo il ..."), so that season's date is used, and only for a series
-    the source flags as upcoming. last_air_date is never used for a series.
+    A series waiting for a season gets that season's day ("Stagione 1 in
+    arrivo il ..."), never the premiere of the seasons already aired. Any
+    other title gets its own premiere. last_air_date is never used for a
+    series.
     """
-    day = _day(props.get("release_date"))
-    if day or props.get("type") == "movie":
-        return day
-    if not (props.get("coming_soon") or props.get("upcoming_seasons")):
-        return None
-    # Only the season(s) not out yet: a later season's date must not name a
-    # series whose earlier seasons already aired.
-    upcoming = {u.get("number") for u in (props.get("upcoming_seasons") or [])
-                if isinstance(u, dict)}
-    seasons = [s for s in (props.get("seasons") or []) if isinstance(s, dict)]
-    if upcoming:
-        seasons = [s for s in seasons if s.get("number") in upcoming]
+    premiere = _day(props.get("release_date"))
+    if props.get("type") == "movie":
+        return premiere
+    available = _available(props)
+    upcoming = {u.get("number") for u in _pending_seasons(props) if isinstance(u, dict)}
+    if not upcoming and (premiere or available or not props.get("coming_soon")):
+        return premiere
+    seasons = [s for s in (props.get("seasons") or []) if isinstance(s, dict)
+               and (not upcoming or s.get("number") in upcoming)]
     seasons.sort(key=lambda s: s.get("number") if isinstance(s.get("number"), int) else 1 << 30)
     for season in seasons:
         day = _day(season.get("release_date"))
         if day:
             return day
-    return None
+    # The awaited season has no day: the premiere is its day only when nothing
+    # has aired.
+    return premiere if premiere and (available is False or premiere > _today()) else None
 
 
 def _unreleased_series(props: dict) -> bool:
@@ -266,6 +323,7 @@ def _from_props(props: dict) -> dict:
     """Everything the title page carries — which is nearly everything."""
     from app.core.tv import season_numbers
 
+    available = _available(props)
     score = props.get("score")
     trailers = props.get("trailers") or []
     youtube_id = trailers[0].get("youtube_id") if trailers else None
@@ -295,9 +353,12 @@ def _from_props(props: dict) -> dict:
         "poster": _source_image(props.get("images"), "poster"),
         "type": props.get("type") or None,
         "seasons_count": props.get("seasons_count"),
-        "coming_soon": (bool(props.get("coming_soon")) or _unreleased_series(props)
-                        or unreleased_film(props)),
-        "upcoming_seasons": props.get("upcoming_seasons") or [],
+        # The source's flag stays on after the release: content already there
+        # overrules it, and a season with episodes is no longer upcoming.
+        "available": available,
+        "coming_soon": ((bool(props.get("coming_soon")) and not available)
+                        or _unreleased_series(props) or unreleased_film(props)),
+        "upcoming_seasons": _pending_seasons(props),
         # The pills are drawn from these, not counted up to seasons_count:
         # numbering has holes (#40).
         "season_numbers": season_numbers(props) if props.get("type") == "tv" else [],

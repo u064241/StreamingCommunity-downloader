@@ -1,5 +1,6 @@
 # A coming-soon series gets its premiere date from its title page (cached,
-# budgeted by metadata); films, aired series and rows with a date are left alone.
+# budgeted by metadata); aired series and rows with a day ahead are left alone. A
+# row flagged with no day ahead is checked: the source's flag outlives the release.
 from app.routers import search as search_router
 
 
@@ -19,13 +20,13 @@ def test_coming_soon_series_gets_the_premiere_from_its_title(monkeypatch):
     monkeypatch.setattr(search_router.metadata, "title_metadata", fake)
     monkeypatch.setattr(search_router, "configured_domain", lambda: "d.test")
     monkeypatch.setattr(search_router.source_budget, "version", lambda host: "v1")
-    rows = [_row(), _row(id=2, type="movie"), _row(id=3, coming_soon=False),
-            _row(id=4, release_date="2026-05-05")]
+    rows = [_row(), _row(id=2, type="movie", coming_soon=False), _row(id=3, coming_soon=False),
+            _row(id=4, release_date="2099-05-05")]
     search_router._fill_upcoming_series_dates(rows)
     assert rows[0]["release_date"] == "2027-02-01"
     assert rows[1]["release_date"] is None
     assert rows[2]["release_date"] is None
-    assert rows[3]["release_date"] == "2026-05-05"
+    assert rows[3]["release_date"] == "2099-05-05"
     assert calls == [("tv", "1", "x")]
 
 
@@ -164,3 +165,46 @@ def test_film_flagged_on_its_title_page_is_coming_soon_whatever_its_date(monkeyp
            "coming_soon": False}
     search_router._fill_upcoming_series_dates([row], films=True)
     assert row["coming_soon"] is True
+
+
+# ── Flagged by the source, already out ────────────────────────────────────────
+
+def test_a_flagged_film_already_out_loses_the_flag_on_any_page(monkeypatch):
+    _setup(monkeypatch, lambda *a, **k: {"release_date": "2020-01-06", "available": True,
+                                         "coming_soon": False})
+    rows = [_row(id=1, type="movie", release_date="2020-01-06"), _row(id=2, type="movie")]
+    search_router.fill_upcoming_quietly(rows)
+    assert [r["coming_soon"] for r in rows] == [False, False]
+
+
+def test_a_flagged_film_with_no_video_yet_keeps_the_flag(monkeypatch):
+    _setup(monkeypatch, lambda *a, **k: {"release_date": "2020-01-06", "available": False,
+                                         "coming_soon": True})
+    row = _row(type="movie", release_date="2020-01-06")
+    search_router.fill_upcoming_quietly([row])
+    assert row["coming_soon"] is True
+
+
+def test_a_series_whose_awaited_season_is_out_loses_the_banner(monkeypatch):
+    _setup(monkeypatch, lambda *a, **k: {"release_date": "2015-01-01", "available": True,
+                                         "coming_soon": False, "upcoming_seasons": []})
+    row = _row(coming_soon=False, seasons_count=2, upcoming_seasons=[{"number": 2}])
+    search_router.fill_upcoming_quietly([row])
+    assert row["upcoming_seasons"] == [] and row["coming_soon"] is False
+
+
+def test_a_title_page_that_could_not_be_read_changes_nothing(monkeypatch):
+    _setup(monkeypatch, lambda *a, **k: dict(search_router.metadata.EMPTY))
+    rows = [_row(type="movie", release_date="2020-01-06"),
+            _row(id=2, coming_soon=False, seasons_count=2, upcoming_seasons=[{"number": 2}])]
+    before = [dict(r) for r in rows]
+    search_router._fill_upcoming_series_dates(rows)
+    assert rows == before
+
+
+def test_pages_already_read_do_not_use_up_the_bound(monkeypatch):
+    calls = []
+    _setup(monkeypatch, lambda *a, **k: calls.append(a[1]) or {})
+    monkeypatch.setattr(search_router.metadata, "is_cached", lambda t, i: i < 10)
+    search_router._fill_upcoming_series_dates([_row(id=i) for i in range(30)])
+    assert len(calls) == 10 + search_router.UPCOMING_DATE_LOOKUPS

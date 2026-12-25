@@ -29,44 +29,114 @@ router = APIRouter(
 
 # A coming-soon series' search row has no premiere date (its last_air_date is
 # the latest season's), so the card asks its title page, one lookup per row.
-# Cached by metadata, budgeted by source_budget; bounded per search.
+# Cached by metadata, budgeted by source_budget; bounded per page: only the
+# lookups that may send a request count, so a page seen again gets further.
 UPCOMING_DATE_LOOKUPS = 6
 
 
-def _fill_upcoming_series_dates(rows: list[dict], *, films: bool = False) -> None:
-    """films: also look up films with no date. Only the archive asks: on the
-    other pages each film lookup is a source request nobody needed."""
+def _upcoming_flag(row: dict) -> bool:
+    """What puts the "In arrivo" banner on a card (isUpcomingItem in the UI)."""
+    return bool(row.get("coming_soon")
+                or (row.get("type") == "tv" and row.get("upcoming_seasons")))
+
+
+def _ahead(row: dict) -> bool:
+    return str(row.get("release_date") or "")[:10] > date.today().isoformat()
+
+
+def _fill_upcoming_series_dates(rows: list[dict], *, films: bool = False,
+                                listed: bool = False) -> dict[tuple, dict]:
+    """Dates of the titles not out yet, and the flags of those already out.
+
+    films: also look up films with no date. Only the archive asks: on the
+    other pages each film lookup is a source request nobody needed.
+    listed: *rows* are the source's "In arrivo" section, where a film with no
+    day ahead is looked up whatever its flag says.
+    Returns the title pages read, by ``(type, id)``.
+    """
     version = source_budget.version(configured_domain()) or ""
-    # A series with no season out yet ("0 stagioni" on the site) is looked up
-    # too: its date is what tells it is coming.
-    # A film with no real date is looked up as well: a list row (the archive's
-    # in particular) can carry only the source's 1970 placeholder, and the
-    # title page is the only place that says the film is still ahead.
-    series = [row for row in rows
-              if row.get("type") == "tv" and not row.get("release_date") and row.get("slug")
-              and (row.get("coming_soon") or row.get("upcoming_seasons")
-                   or row.get("seasons_count") == 0)]
-    wanted = [row for row in rows
-              if films and row.get("type") == "movie" and not row.get("release_date") and row.get("slug")]
-    pending = (series + wanted)[:UPCOMING_DATE_LOOKUPS]
-    today = date.today().isoformat()
-    for row in pending:
-        media_type = row.get("type")
+
+    def wanted(row):
+        if row.get("type") not in ("tv", "movie") or not row.get("slug") or _ahead(row):
+            return False
+        # Flagged with no day ahead: the source keeps the flag after the
+        # release, only the title page tells whether there is something to watch.
+        if _upcoming_flag(row):
+            return True
+        # A series with no season out yet ("0 stagioni" on the site) is looked
+        # up too: its date is what tells it is coming.
+        if row["type"] == "tv":
+            return not row.get("release_date") and row.get("seasons_count") == 0
+        # A film with no real date is looked up as well: a list row (the
+        # archive's in particular) can carry only the source's 1970
+        # placeholder, and the title page is the only place that says the film
+        # is still ahead.
+        return listed or (films and not row.get("release_date"))
+
+    pages: dict[tuple, dict] = {}
+    left = UPCOMING_DATE_LOOKUPS
+    # Series first, as their card has no other date.
+    for row in sorted(filter(wanted, rows), key=lambda r: r["type"] != "tv" and not listed):
+        media_type = row["type"]
+        if not metadata.is_cached(media_type, row["id"]):
+            if left <= 0:
+                continue
+            left -= 1
         meta = metadata.title_metadata(
             media_type, str(row["id"]), row["slug"], version, source="streamingcommunity")
-        unaired = media_type == "movie" or row.get("seasons_count") == 0
-        # The title page's own flag: the announced day can pass with nothing
-        # out on the source yet.
-        if meta.get("coming_soon") and unaired:
-            row["coming_soon"] = True
-        day = meta.get("release_date")
-        if not day:
-            continue
-        row["release_date"] = day
+        pages[(media_type, str(row["id"]))] = meta
+        _apply_title_page(row, meta)
+    return pages
+
+
+def _apply_title_page(row: dict, meta: dict) -> None:
+    unaired = row["type"] == "movie" or row.get("seasons_count") == 0
+    if meta.get("available"):
+        # Something to watch: only a season still to come keeps the banner.
+        row["coming_soon"] = False
+        if row["type"] == "tv":
+            row["upcoming_seasons"] = meta.get("upcoming_seasons") or []
+            # Not the premiere of what already aired next to "In arrivo".
+            row["release_date"] = meta.get("release_date")
+    # The title page's own flag: the announced day can pass with nothing out
+    # on the source yet.
+    elif meta.get("coming_soon") and unaired:
+        row["coming_soon"] = True
+    if meta.get("release_date"):
+        row["release_date"] = meta["release_date"]
         # Future date and no season out yet (a series), or a film not out yet:
         # the title is coming soon.
-        if day > today and unaired:
+        if _ahead(row) and unaired:
             row["coming_soon"] = True
+
+
+def only_upcoming(rows: list[dict]) -> list[dict]:
+    """The source's "In arrivo" section without the titles already out.
+
+    The source leaves a title there after its release. One stays when its day is
+    ahead, or when the source has nothing to watch yet (the announced day can
+    pass with the watch page still a 404). A title page not read (bound,
+    budget, failure) leaves the row's own word: flagged, or no date at all.
+    """
+    pages: dict[tuple, dict] = {}
+    try:
+        pages = _fill_upcoming_series_dates(rows, listed=True)
+    except Exception:
+        logger.warning("Upcoming titles not checked", exc_info=True)
+
+    def still(row):
+        if _ahead(row):
+            return True
+        available = pages.get((row.get("type"), str(row.get("id"))), {}).get("available")
+        if available is not None:
+            return not available
+        if row.get("type") == "tv" and not row.get("seasons_count"):
+            return True
+        return _upcoming_flag(row) or (row.get("type") == "movie" and not row.get("release_date"))
+
+    kept = [row for row in rows if still(row)]
+    fill_years_quietly(kept)
+    return kept
 
 
 # A row whose only date was the source's epoch placeholder (1970-01-01,

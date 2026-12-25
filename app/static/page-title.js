@@ -263,7 +263,9 @@ function _tpApplyMeta(meta) {
   if (typeof meta.coming_soon === 'boolean') _tp.comingSoon = meta.coming_soon;
   if (meta.release_date) _tp.releaseDate = meta.release_date;
   // The search row said so too: a metadata answer with no list does not undo it.
+  // One that found episodes and no season to come does.
   if (meta.upcoming_seasons?.length) _tp.seasonNotOut = true;
+  else if (meta.available) _tp.seasonNotOut = false;
   // The page's own name is authoritative, so a language change can bring the Italian back.
   _tp.name = meta.name || _tp.name || '';
   _tp.plot = meta.plot || _tp.plot;

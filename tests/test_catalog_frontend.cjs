@@ -113,6 +113,12 @@ test('upcoming detail disables the primary action but available seasons remain u
   assert.doesNotMatch(app.element('th-cta').innerHTML, /non ancora disponibile/);
   app.run('_tpApplyMeta({coming_soon: false, upcoming_seasons: [{number: 2}]});');
   assert.equal(app.run('_tp.comingSoon'), false);
+  assert.equal(app.run('_tp.seasonNotOut'), true);
+  // An answer that says nothing keeps the search row's word; episodes out and no season to come drop it.
+  app.run('_tpApplyMeta({available: null, upcoming_seasons: []});');
+  assert.equal(app.run('_tp.seasonNotOut'), true);
+  app.run('_tpApplyMeta({available: true, upcoming_seasons: []});');
+  assert.equal(app.run('_tp.seasonNotOut'), false);
 });
 
 test('upcoming film has no Riproduci: the source has no page for it (404)', () => {

@@ -7,7 +7,7 @@ budget (see ``source_budget``).
 import logging
 import time
 
-from app.core import page, source_budget
+from app.core import metadata, page, source_budget
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +77,8 @@ def drop_upcoming(domain, items):
     its day can be a placeholder, or already past while the source still has no
     video (its watch page is a 404). The section itself is the source's answer.
     A series with aired seasons stays: it is listed there for its next season.
+    So does a title whose page, already read, has its video: the section keeps
+    titles after their release.
 
     One page, the same cached one the "In arrivo" section shows, and only when
     *items* holds something it could remove. Unreadable: *items* unchanged.
@@ -93,7 +95,8 @@ def drop_upcoming(domain, items):
         logger.warning("Upcoming titles not read, archive not checked against them: %s", exc)
         return items
     return [item for item in items
-            if not (unaired(item) and (item["type"], str(item["id"])) in listed)]
+            if not (unaired(item) and (item["type"], str(item["id"])) in listed
+                    and not metadata.known_available(item))]
 
 
 # ── Archive (/archive) ────────────────────────────────────────────────────────
@@ -165,8 +168,12 @@ def archive(domain, *, number=1, genre_id=None, country_id=None, media_type=None
     if not isinstance(raw, list):
         raise RuntimeError("Formato archivio sorgente non riconosciuto")
     items = [item for row in raw if isinstance(row, dict)
-             if (item := page.normalize_title(row)) is not None
-             and not item["coming_soon"]]
+             if (item := page.normalize_title(row)) is not None]
+    for item in items:
+        # The source's flag outlives the release.
+        if item["coming_soon"] and metadata.known_available(item):
+            item["coming_soon"] = False
+    items = [item for item in items if not item["coming_soon"]]
     total = props.get("totalCount")
     total = total if isinstance(total, int) and not isinstance(total, bool) else None
     more = (number * ARCHIVE_PAGE_SIZE < total) if total is not None else len(raw) >= ARCHIVE_PAGE_SIZE

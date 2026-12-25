@@ -40,11 +40,11 @@ SLIDER_KEYS = frozenset({"name", "label", "titles"})
 TITLE_CARD_KEYS = TITLE_ROW_KEYS | frozenset({
     "plot", "genres", "runtime", "trailers", "tmdb_id", "seasons",
     "main_actors", "main_directors", "original_name", "original_language",
-    "status", "quality",
+    "status", "quality", "scws_id",
 })
 TRAILER_KEYS = frozenset({"youtube_id"})
 PERSON_KEYS = frozenset({"name"})
-SEASON_KEYS = frozenset({"number"})
+SEASON_KEYS = frozenset({"number", "release_date", "episodes_count"})
 
 _lock = threading.Lock()
 _counts: dict[str, int] = {}

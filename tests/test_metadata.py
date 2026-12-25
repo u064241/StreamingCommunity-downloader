@@ -448,3 +448,52 @@ def test_film_page_with_a_future_day_is_coming_soon():
     film = {"type": "movie", "release_date": "2099-01-06", "coming_soon": False}
     assert metadata._from_props(film)["coming_soon"] is True
     assert metadata._from_props({**film, "release_date": "2001-01-06"})["coming_soon"] is False
+
+
+# ── Listed as upcoming, already out ───────────────────────────────────────────
+
+def test_a_flagged_film_with_its_video_is_not_coming_soon():
+    from app.core import metadata
+    film = {"type": "movie", "coming_soon": True, "release_date": "2020-01-06"}
+    assert metadata._from_props({**film, "scws_id": 12})["coming_soon"] is False
+    # Jumanji: the day is past, there is no video yet.
+    assert metadata._from_props({**film, "scws_id": None})["coming_soon"] is True
+    # The page does not say: the source's flag stands.
+    assert metadata._from_props(film)["coming_soon"] is True
+    # A day still ahead wins over a video id.
+    assert metadata._from_props({**film, "scws_id": 12, "release_date": "2099-01-06"})["coming_soon"] is True
+
+
+def test_a_season_with_episodes_is_no_longer_upcoming():
+    from app.core import metadata
+    props = {"type": "tv", "coming_soon": True, "seasons_count": 2, "release_date": "2015-01-01",
+             "upcoming_seasons": [{"number": 2}],
+             "seasons": [{"number": 1, "episodes_count": 8, "release_date": "2015-01-01"},
+                         {"number": 2, "episodes_count": 3, "release_date": "2020-01-01"}]}
+    meta = metadata._from_props(props)
+    assert meta["available"] is True
+    assert meta["coming_soon"] is False and meta["upcoming_seasons"] == []
+
+
+def test_a_running_series_shows_the_day_of_its_next_season_not_its_premiere():
+    from app.core import metadata
+    props = {"type": "tv", "seasons_count": 2, "release_date": "2015-01-01",
+             "upcoming_seasons": [{"number": 2}],
+             "seasons": [{"number": 1, "episodes_count": 8, "release_date": "2015-01-01"},
+                         {"number": 2, "episodes_count": 0, "release_date": "2099-01-01"}]}
+    meta = metadata._from_props(props)
+    assert meta["upcoming_seasons"] == [{"number": 2}]
+    assert meta["release_date"] == "2099-01-01" and meta["year"] == "2015"
+    # No day for that season: no day at all, rather than the premiere.
+    props["seasons"][1]["release_date"] = None
+    assert metadata._from_props(props)["release_date"] is None
+
+
+def test_a_series_whose_only_season_is_still_empty_is_coming_soon():
+    from app.core import metadata
+    props = {"type": "tv", "coming_soon": True, "seasons_count": 1,
+             "upcoming_seasons": [{"number": 1}],
+             "seasons": [{"number": 1, "episodes_count": 0, "release_date": "2099-01-01"}]}
+    meta = metadata._from_props(props)
+    assert meta["available"] is False and meta["coming_soon"] is True
+    assert meta["release_date"] == "2099-01-01"
