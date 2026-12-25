@@ -133,7 +133,7 @@ def test_pause_is_saved_lets_the_app_close_and_comes_back(panel, request_):
     assert panel.saved() == []
 
     (name, first, kw1), (again, second, kw2) = panel.runs
-    drop = ("temp_dir", "progress_factory")
+    drop = ("temp_dir", "progress_factory", "keep_partials")  # a closure per job
     assert name == again
     assert {k: v for k, v in kw1.items() if k not in drop} == {k: v for k, v in kw2.items() if k not in drop}
     if name == "episode":

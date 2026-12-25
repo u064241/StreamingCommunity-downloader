@@ -156,6 +156,19 @@ def purge_stale_temp_dirs(keep: frozenset = frozenset()) -> int:
     return removed
 
 
+def _discard_raiplay_partials(job) -> None:
+    """Remove the yt-dlp partials of a RaiPlay job cancelled while paused."""
+    if not job.call:
+        return
+    _, args, kwargs = job.call
+    try:
+        from app.core.raiplay import discard_job_partials
+        discard_job_partials(args[1], args[2], **{k: kwargs.get(k) for k in (
+            "year", "season", "episode_number", "episode_title")})
+    except Exception as exc:  # noqa: BLE001 - cleanup must not break the cancel
+        logger.warning("Parziali RaiPlay non rimossi per %s: %s", job.job_id, exc)
+
+
 def _cleanup_temp_dir(path: str | None) -> None:
     """Remove a job's staging directory when it is no longer resumable."""
     if not path:
@@ -974,6 +987,9 @@ class JobManager:
             # else would ever tell listeners it is over. Queued and running ones
             # go through _run_download, which notifies on every path.
             orphaned = job.status == "scheduled" or job.parked is not None
+            # A paused RaiPlay download kept its partial files for the resume.
+            # Cancelling it now is the moment to remove them.
+            was_paused = job.status == "paused" and job.source == "raiplay"
             job.parked = None
             job.paused = False
             job.interrupted = False
@@ -981,6 +997,8 @@ class JobManager:
             job.status = "cancelled"
         self._slots.wake()
         self._emit(job, {"type": "error", "message": "Annullato"})
+        if was_paused:
+            _discard_raiplay_partials(job)
         if orphaned:
             # A paused job cancelled while parked never reaches _run_download,
             # so its staging segments would stay in TMP_DIR until a restart.
@@ -1017,10 +1035,14 @@ class JobManager:
                 jobs = [j for j in mine if j.status == "running"
                         and j.progress.get("phase") != "converting"]
             for job in jobs:
-                if job.status == "running":
+                running = job.status == "running"
+                if running:
                     job.interrupted = True
-                    job.cancel_event.set()
+                # Before the event: the worker wakes up and reads "paused" at once
+                # (keep_partials), so the flag must already be set.
                 job.paused = True
+                if running:
+                    job.cancel_event.set()
                 job.status = "paused"
                 job.queue_seq = None
                 # One between automatic retries parks when its wait ends.
@@ -1496,6 +1518,7 @@ class JobManager:
             progress_factory=self._make_progress_factory(job),
             cancel_event=job.cancel_event, year=year, season=season,
             episode_number=episode_number, episode_title=episode_title,
+            keep_partials=lambda: job.paused,
         )
 
     def submit_episode(self, tv_id: int, eps: list[dict], ep_index: int, domain: str,

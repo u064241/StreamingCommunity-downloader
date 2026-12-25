@@ -252,10 +252,33 @@ def _attempt(exe: str, url: str, target_dir: Path, stem: str, work_dir: Path,
     return str(candidates[-1])
 
 
+def _target(title: str, output_dir, year: str | None = None, season: int | None = None,
+            episode_number: str | None = None, episode_title: str | None = None) -> tuple[Path, str]:
+    """Folder and file stem of one RaiPlay download (the partials live there too)."""
+    stem = _safe_name(title + (f" ({year})" if year else ""))
+    # Programme/season expansion happens before jobs are created. One worker
+    # owns one video, one progress bar at a time and one final output file.
+    target_dir = Path(output_dir)
+    if season is not None:
+        target_dir = target_dir / stem / f"Season {season:02d}"
+        stem = _safe_name(f"{title} S{season:02d}E{int(episode_number or 1):02d}" +
+                          (f" - {episode_title}" if episode_title else ""))
+    return target_dir, stem
+
+
+def discard_job_partials(title: str, output_dir, year: str | None = None, season: int | None = None,
+                         episode_number: str | None = None, episode_title: str | None = None) -> list[str]:
+    """Remove what a paused download left behind, when the job is cancelled while paused."""
+    target_dir, stem = _target(title, output_dir, year, season, episode_number, episode_title)
+    return discard_partials(target_dir, stem)
+
+
 def download(url: str, title: str, output_dir: str, *, temp_dir=None,
              progress_factory=None, cancel_event=None, year: str | None = None,
              season: int | None = None, episode_number: str | None = None,
-             episode_title: str | None = None) -> str:
+             episode_title: str | None = None, keep_partials=None) -> str:
+    """*keep_partials*: callable, True when the stop is a pause. Then yt-dlp's
+    partial files stay so the next run resumes them instead of starting over."""
     from app.providers.raiplay.parser import video_page
     url = video_page(url)
     if url is None:
@@ -265,14 +288,7 @@ def download(url: str, title: str, output_dir: str, *, temp_dir=None,
     if ytdlp_update.executable() is None:
         raise RaiPlayDownloadError(ytdlp_update.MISSING_MESSAGE)
     os.makedirs(output_dir, exist_ok=True)
-    stem = _safe_name(title + (f" ({year})" if year else ""))
-    # Programme/season expansion happens before jobs are created. One worker
-    # owns one video, one progress bar at a time and one final output file.
-    target_dir = Path(output_dir)
-    if season is not None:
-        target_dir = target_dir / stem / f"Season {season:02d}"
-        stem = _safe_name(f"{title} S{season:02d}E{int(episode_number or 1):02d}" +
-                          (f" - {episode_title}" if episode_title else ""))
+    target_dir, stem = _target(title, output_dir, year, season, episode_number, episode_title)
     target_dir.mkdir(parents=True, exist_ok=True)
     work_dir = Path(temp_dir) if temp_dir else target_dir
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -301,7 +317,9 @@ def download(url: str, title: str, output_dir: str, *, temp_dir=None,
     except BaseException:
         # Final failure or cancel: a partial file is not a download. Runs after
         # _run_download has killed yt-dlp, so the files are no longer held open.
-        discard_partials(target_dir, stem)
+        # A pause is the exception: the partials are what the resume starts from.
+        if not (keep_partials is not None and keep_partials()):
+            discard_partials(target_dir, stem)
         raise
 
 
