@@ -90,6 +90,16 @@ class RaiPlayProvider:
         except Exception as exc:
             raise self._error(ProviderErrorCode.UPSTREAM, "Risposta RaiPlay non valida", exc) from exc
 
+        feed = details.extra.get("single_feed")
+        if details.downloadable and feed:
+            # One puntata: its page comes from the main set, never from the
+            # programme's first item (often a clip). No page, no download.
+            page = self._single_video_page(feed)
+            if page is None:
+                return replace(details, downloadable=False,
+                               download_disabled_reason="Video della puntata RaiPlay non trovato",
+                               extra={**details.extra, "video_page_url": None})
+            details = replace(details, extra={**details.extra, "video_page_url": page})
         page = details.extra.get("video_page_url")
         if details.downloadable and details.extra.get("programme_drm") and page:
             # One video: it says itself whether it is protected. Fail closed.
@@ -100,6 +110,26 @@ class RaiPlayProvider:
             if not downloadable:
                 return replace(details, downloadable=False, download_disabled_reason=reason)
         return details
+
+    def _single_video_page(self, feed: str) -> str | None:
+        """The video page of a single-video programme's main set, or None."""
+        try:
+            payload = self.client.title(feed)
+        except Exception:  # noqa: BLE001 - unreadable feed: refuse, do not guess
+            return None
+        items = payload.get("items") if isinstance(payload, dict) else None
+        if not isinstance(items, list):
+            return None
+        # episode_rows() needs a season number, which a single puntata lacks:
+        # read the items here, with the same DRM and Extra filters.
+        pages = set()
+        for item in items:
+            if not isinstance(item, dict) or parser._explicit_drm(item) or parser._extra_item(item):
+                continue
+            page = parser.video_page(item.get("weblink")) or parser.video_page(item.get("path_id"))
+            if page:
+                pages.add(page)
+        return pages.pop() if len(pages) == 1 else None
 
     def video_downloadable(self, page_url: str) -> tuple[bool, str | None]:
         """Fail closed: a video page is queued only when its own data declares no DRM."""

@@ -164,16 +164,51 @@ def test_series_of_a_flagged_programme_is_decided_by_an_episode(rai, video, stat
     assert len(rai.queued) == (status == 202)
 
 
+PUNTATA_FEED = "/programmi/titolo/PublishingBlock-1/ContentSet-1/episodes.json"
+PUNTATA_PAGE = "https://www.raiplay.it/video/2026/01/puntata.html"
+
+
+def _feed(weblink):
+    return {"items": [{"name": "Puntata", "weblink": weblink}]}
+
+
 @pytest.mark.parametrize("scope", ["film", "series", "auto"])
 def test_programme_made_of_one_video_is_downloaded_as_one(rai, scope):
     http = rai({"/programmi/titolo.json": _programme(
-        {"layout": "multi"}, [_block("Titolo", "Titolo", 1), _block("Extra", "Backstage", 4)])})
+                    {"layout": "multi"}, [_block("Titolo", "Titolo", 1), _block("Extra", "Backstage", 4)]),
+                PUNTATA_FEED: _feed("/video/2026/01/episodio-1.html")})
     card = http.get("/api/titles/raiplay/programmi:titolo").json()
     assert card["type"] == "tv" and card["download_scope"] == "single"
     answer = http.post("/api/download/raiplay", json={
         "url": "https://www.raiplay.it/programmi/titolo", "title": "Titolo", "scope": scope})
     assert answer.status_code == 202, answer.text
     assert [url for url, _ in rai.queued] == [PAGE]
+
+
+def test_single_puntata_is_taken_from_main_set_not_from_a_clip_first(rai):
+    # The programme's first item is a clip; the puntata is in the main set.
+    programme = {**_programme({"layout": "multi"},
+                              [_block("Puntata", "Puntata", 1), _block("Clip", "Clip", 9)]),
+                 "first_item_path": "/video/2026/01/clip-1.json"}
+    http = rai({"/programmi/titolo.json": programme, PUNTATA_FEED: _feed(PUNTATA_PAGE.removeprefix("https://www.raiplay.it"))})
+    card = http.get("/api/titles/raiplay/programmi:titolo").json()
+    assert card["download_scope"] == "single" and card["downloadable"] is True
+    answer = http.post("/api/download/raiplay", json={
+        "url": "https://www.raiplay.it/programmi/titolo", "title": "Titolo", "scope": "film"})
+    assert answer.status_code == 202, answer.text
+    assert [url for url, _ in rai.queued] == [PUNTATA_PAGE]
+
+
+def test_single_puntata_with_unreadable_feed_is_refused_not_clip(rai):
+    programme = {**_programme({"layout": "multi"}, [_block("Puntata", "Puntata", 1)]),
+                 "first_item_path": "/video/2026/01/clip-1.json"}
+    http = rai({"/programmi/titolo.json": programme})   # feed missing: 404
+    card = http.get("/api/titles/raiplay/programmi:titolo").json()
+    assert card["downloadable"] is False
+    answer = http.post("/api/download/raiplay", json={
+        "url": "https://www.raiplay.it/programmi/titolo", "title": "Titolo", "scope": "film"})
+    assert answer.status_code == 409
+    assert rai.queued == []
 
 
 @pytest.mark.parametrize("number", [2, None])

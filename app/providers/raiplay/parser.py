@@ -346,13 +346,14 @@ def _seasons(blocks: Any) -> tuple[dict, ...]:
                  for row in season_entries(blocks))
 
 
-def _single_video(blocks: Any) -> bool:
-    """A programme made of one video (a special, a concert): no season to list.
+def single_set(blocks: Any) -> dict | None:
+    """The one main set of a programme made of one video (a special, a concert).
 
-    Its only block carries the programme's own name, so season_entries() finds
-    nothing. Any doubt about the count, or more than one video: False.
+    Returns its catalogue IDs ``{"block_id", "set_id"}``, or None. Extra sets
+    (clips, backstage...) are ignored: a programme with a single puntata and
+    many clips is still one video. Any doubt about the count: None.
     """
-    counts = []
+    found = []
     for block in blocks if isinstance(blocks, list) else []:
         if not isinstance(block, dict) or block.get("type") != "RaiPlay Multimedia Block":
             continue
@@ -360,8 +361,11 @@ def _single_video(blocks: Any) -> bool:
             if not isinstance(row, dict) or _EXTRA.search(f"{block.get('name') or ''} {row.get('name') or ''}"):
                 continue
             size = row.get("episode_size")
-            counts.append(size.get("number") if isinstance(size, dict) else None)
-    return counts == [1]
+            count = size.get("number") if isinstance(size, dict) else None
+            found.append((count, block.get("id"), row.get("id")))
+    if len(found) != 1 or found[0][0] != 1 or not found[0][1] or not found[0][2]:
+        return None
+    return {"block_id": found[0][1], "set_id": found[0][2]}
 
 
 def title_details(external_id: str, payload: Any) -> TitleDetails:
@@ -383,8 +387,13 @@ def title_details(external_id: str, payload: Any) -> TitleDetails:
                     if row["block_id"] and row["set_id"] else row["path"])
             season_paths.append({"name": row["name"], "number": row["number"],
                                  "path": row["path"], "episodes_path": feed})
+    # The programme's first item can be a clip: a single-video programme takes
+    # its video from its main set instead (provider.details resolves it).
     first_video = video_page(payload.get("first_item_path"))
-    single = media_type == "tv" and not season_paths and bool(first_video) and _single_video(payload.get("blocks"))
+    main = single_set(payload.get("blocks")) if media_type == "tv" and not season_paths else None
+    single = main is not None
+    root = "/" + external_id.replace(":", "/")
+    single_feed = (f"{root}/{main['block_id']}/{main['set_id']}/episodes.json" if main else None)
     extra = {
         "typology": typology,
         "plot": _text(info.get("vanity"), 600),
@@ -395,8 +404,10 @@ def title_details(external_id: str, payload: Any) -> TitleDetails:
         "subgenres": list(_names(info.get("subgenres"))),
         "metadata_only": False,
         "season_paths": season_paths,
-        "video_page_url": first_video if media_type == "movie" or single else None,
+        # A single-video tv programme gets its page from single_feed (see provider).
+        "video_page_url": first_video if media_type == "movie" else None,
         "download_scope": "single" if single else None,
+        "single_feed": single_feed,
         # Declared by the programme only: its videos decide (see video_drm).
         "programme_drm": _explicit_drm(info) or None,
     }
