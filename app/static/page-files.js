@@ -223,6 +223,7 @@ async function searchFiles(query) {
     renderSearchResults(await api.get('/api/files/search', {q: query}), query);
   } catch(e) {
     pane.innerHTML = `<div class="text-danger text-center py-4 px-3">${escapeHtml(errText(e, window.t("dynamic.ui67")))}</div>`;
+    return false;
   }
 }
 
@@ -306,6 +307,7 @@ async function loadFiles() {
   // If search is active, refresh search results instead of reloading the tree
   const searchInput = document.getElementById('fm-search-input');
   if (_fmSearchActive && searchInput && searchInput.value.trim().length >= 2) {
+    _cachedTree = null;   // clearing the search must not bring back the old tree
     return searchFiles(searchInput.value.trim());
   }
   // Show skeleton while loading
@@ -321,6 +323,20 @@ async function loadFiles() {
     renderFileTree(tree);
   } catch(e) {
     pane.innerHTML=`<div class="text-danger text-center py-4">${escapeHtml(errText(e))}</div>`;
+    return false;
+  }
+}
+
+// "Aggiorna": the list is already re-read on entering the page and after every
+// change made here, so this is for what changed outside the panel (Explorer,
+// another program). Usually nothing did, and the same list drawn again looked
+// like a dead button: it says when it is done.
+async function reloadFiles(btn) {
+  if (btn) btn.disabled = true;
+  try {
+    if (await loadFiles() !== false) showToast(window.t('ui.files.reloaded'), 'success');
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -612,7 +628,7 @@ function renderDiskUsage(data) {
 // ── Delegated handlers ───────────────────────────────────────────────────────
 
 registerActions({
-  'files:reload':      () => loadFiles(),
+  'files:reload':      (d, el) => reloadFiles(el),
   'files:search':      (d, el) => onFmSearchInput(el.value),
   'files:clearSearch': () => clearFmSearch(),
 });

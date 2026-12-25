@@ -151,7 +151,7 @@ registerActions({
   },
   'archive:more': () => loadArchive(true),
   // The card's download reads the archive's own list, not the search results.
-  'archive:download': d => downloadFilmItem(_arc.items[Number(d.idx)]),
+  'archive:download': d => downloadCardItem(_arc.items[Number(d.idx)]),
   'archive:open': d => {
     const item = _arc.items[Number(d.idx)];
     if (!item) return;

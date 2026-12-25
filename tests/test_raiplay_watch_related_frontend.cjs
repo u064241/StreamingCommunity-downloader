@@ -170,3 +170,19 @@ test('page-title.js no longer doubles the related cards', () => {
   assert.doesNotMatch(source, /RELATED_MAX_PER_VIEW/);
   assert.doesNotMatch(source, /_tpRelatedCards/);
 });
+
+test('a series card has Scarica when it has seasons out, never when it has none', () => {
+  const app = create();
+  app.context.releaseDateLabel = () => '';
+  const base = {source: 'streamingcommunity', type: 'tv', name: 'Serie'};
+  const html = cardsFor(app, [
+    {...base, id: 1, seasons_count: 2},
+    // A new season on its way: the aired ones are there to download.
+    {...base, id: 2, seasons_count: 2, upcoming_seasons: [{number: 3}]},
+    {...base, id: 3, seasons_count: 0},
+    {...base, id: 4, seasons_count: 1, coming_soon: true},
+    {...base, id: 5, seasons_count: 1, source: 'raiplay'},
+  ]);
+  assert.deepEqual(html.map(card => /class="card-download"/.test(card)), [true, true, false, false, false]);
+  assert.deepEqual(html.map(card => /class="card-watch"/.test(card)), [true, false, false, false, false]);
+});

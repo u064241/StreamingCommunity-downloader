@@ -121,7 +121,7 @@ test('the archive card download acts on the archive list, not the search results
   const app = create(params => page(params, [
     {id: 5, type: 'movie', name: 'Uno'}, {id: 6, type: 'movie', name: 'Due'},
   ]));
-  app.run('var __dl = []; downloadFilmItem = item => __dl.push(item);');
+  app.run('var __dl = []; downloadCardItem = item => __dl.push(item);');
   await app.run('archivePageEnter()');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(app.renders[0].options.downloadAction, 'archive:download');

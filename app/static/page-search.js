@@ -232,12 +232,15 @@ function _cardWatchAttrs(item, source) {
   return raiPage ? {action: 'search:watchPage', url: raiPage} : null;
 }
 
-// Download from the card is for films only: a series or anime needs its
-// seasons and episodes, which the title page chooses. idx finds the item.
+// Download from the card: a film, or a whole series (every season, as "Scarica
+// serie" on its title page; a single season or episode is chosen there). Not a
+// title not out yet, nor a series with no season out: nothing to fetch. A new
+// season still to come does not hide the aired ones. idx finds the item.
 // action: the handler that reads the index. A page with its own card list
 // (the archive) names its own, so the index never reaches _searchResults.
 function _cardDownloadAttrs(item, idx, source, action = 'search:download') {
-  return (!item.coming_soon && source === 'streamingcommunity' && item.id != null && item.type === 'movie')
+  if (item.coming_soon || source !== 'streamingcommunity' || item.id == null) return null;
+  return item.type === 'movie' || (item.type === 'tv' && item.seasons_count > 0)
     ? {action, idx: String(idx)} : null;
 }
 
@@ -1353,15 +1356,53 @@ registerActions({
   'search:download': d => downloadFromCard(Number(d.idx)),
 });
 
-// Films only, with the title page's defaults: Italian audio, Italian and English
+// With the title page's defaults: Italian audio, Italian and English
 // subtitles. startFilmDownload asks for a request instead when the user lacks
 // the Download permission, as it does on the title page.
 function downloadFromCard(idx) {
-  downloadFilmItem(_searchResults[idx]);
+  downloadCardItem(_searchResults[idx]);
 }
 
 // Shared by every card list: the item is the one the card shows, whatever list
 // it came from.
+function downloadCardItem(item) {
+  return item?.type === 'tv' ? downloadSeriesItem(item) : downloadFilmItem(item);
+}
+
+// Every season of a series, through the title page's own call. Its year and name
+// come from the title page's metadata, because the folder is named after them
+// and a search row has only the latest season's date (issue #21): without them
+// nothing is queued. Episodes already in the library are skipped.
+const _seriesStarting = new Set();   // a second click while the first is asking
+
+async function downloadSeriesItem(item) {
+  if (!item || item.type !== 'tv' || item.coming_soon || !(item.seasons_count > 0)) return;
+  // Without the permission it is a request, season by season: the title page does it.
+  if (!can('DOWNLOAD')) { _tpSeed = item; location.hash = titleHash(item); return; }
+  const id = String(item.id);
+  if (_seriesStarting.has(id)) return;
+  _seriesStarting.add(id);
+  try {
+    if (!await scConfirm(t('ui.search.confirmSeries', {name: item.name, count: item.seasons_count}))) return;
+    await ensureDomain();
+    const meta = await api.get(`/api/metadata/tv/${encodeURIComponent(id)}`, {
+      slug: item.slug || '', version: currentVersion || '', source: 'streamingcommunity',
+      lang: scLanguage.current() === 'en' ? 'en' : 'it',
+    });
+    if (!meta || meta.source === 'none') { showToast(t('title.sourceUnavailable'), 'danger'); return; }
+    await _startBatch('/api/download/series', {
+      source: 'streamingcommunity', tv_id: item.id, slug: item.slug || '',
+      tv_name: meta.name || item.name, year: meta.year || null,
+      audio_languages: ['ita'], subtitle_languages: ['ita', 'eng'],
+      scheduled_at: null, only_missing: true,
+    });
+  } catch (e) {
+    showToast(errText(e, t('title.startError')), 'danger');
+  } finally {
+    _seriesStarting.delete(id);
+  }
+}
+
 function downloadFilmItem(item) {
   if (!item || item.type !== 'movie' || item.coming_soon) return;
   // year is a string on the server (FilmDownloadRequest), as on the title page.

@@ -150,7 +150,7 @@ test('(b) the preview holds only payload fields and opens without any request', 
   assert.equal(panel.getAttribute('data-action'), 'search:open');
   assert.equal(panel.dataset.idx, '0');
   assert.match(html, /data-action="search:watch" data-title-id="7"/);
-  assert.doesNotMatch(html, /search:download/, 'Scarica is for films only');
+  assert.match(html, /data-action="search:download" data-idx="0"/, 'a series can be queued from its card');
   assert.doesNotMatch(html, /ti-plus/, 'no inert "+" placeholder');
   // Inside the rail: never over the arrow gutters.
   const left = parseFloat(panel.style.left), width = parseFloat(panel.style.width);
