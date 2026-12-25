@@ -319,3 +319,166 @@ def test_nothing_outside_a_library_is_removed(tmp_path, monkeypatch):
     assert jobs_module.remove_download_output(str(stray)) == []
     assert jobs_module.remove_download_output(str(library)) == []
     assert stray.exists() and library.exists()
+
+
+# ── Pausing what is already downloading ──────────────────────────────────────
+#
+# A film is a batch of one and starts at once: with only waiting jobs pausable
+# it never had anything to pause, nor had a season on its last episodes.
+
+def _resumable(calls, gate, tmp_path):
+    """A fake download that keeps segments in its staging dir, as the real one."""
+    def fake_download(name, cancel_event=None, temp_dir=None, progress_factory=None):
+        folder = tmp_path / os.path.basename(temp_dir)
+        calls.append(sorted(p.name for p in folder.glob("*")) if folder.exists() else [])
+        folder.mkdir(exist_ok=True)
+        (folder / f"{len(calls)}.ts").write_bytes(b"x")
+        while not gate.wait(0.01):
+            if cancel_event.is_set():
+                raise DownloadCancelledError("Download annullato dall'utente")
+        return "ok"
+    return fake_download
+
+
+def _film(jm, fn, batch_id="film"):
+    job = jm._make_job("Film", "film", batch_id=batch_id)
+    jm._submit_job(job, fn, "Film", cancel_event=job.cancel_event,
+                   temp_dir=str(jobs_module.TMP_DIR / job.job_id),
+                   progress_factory=jm._make_progress_factory(job))
+    assert _wait_for(lambda: job.status == "running")
+    return job
+
+
+def test_a_running_film_pauses_and_resumes_from_its_segments(tmp_path, monkeypatch):
+    monkeypatch.setattr(jobs_module, "TMP_DIR", tmp_path)
+    jm, gate, calls, heard = JobManager(), threading.Event(), [], []
+    jm.add_listener(lambda job: heard.append(job.status))
+    try:
+        job = _film(jm, _resumable(calls, gate, tmp_path))
+        assert _wait_for(lambda: calls)
+
+        assert jm.pause_batch("film") == 1
+        assert _wait_for(lambda: job.parked is not None)
+        assert job.status == "paused" and heard == []
+        assert jm._slots._busy == 0, "a paused download holds no slot"
+
+        assert jm.resume_batch("film") == 1
+        assert _wait_for(lambda: len(calls) == 2)
+        assert calls == [[], ["1.ts"]], "the segments fetched before the pause are still there"
+        gate.set()
+        assert _wait_for(lambda: job.status == "done")
+        assert _wait_for(lambda: heard == ["done"])
+    finally:
+        gate.set()
+        jm._executor.shutdown(wait=False)
+
+
+def test_a_job_without_a_batch_is_paused_by_its_own_id(tmp_path, monkeypatch):
+    monkeypatch.setattr(jobs_module, "TMP_DIR", tmp_path)
+    jm, gate, calls = JobManager(), threading.Event(), []
+    try:
+        job = _film(jm, _resumable(calls, gate, tmp_path), batch_id=None)
+        other = _film(jm, _resumable(calls, gate, tmp_path), batch_id=None)
+        assert jm.pause_job(job.job_id) and not jm.pause_job(job.job_id)
+        assert _wait_for(lambda: job.parked is not None)
+        assert other.status == "running"
+        assert not jm.resume_job(other.job_id)
+        assert jm.resume_job(job.job_id)
+        gate.set()
+        assert _wait_for(lambda: job.status == other.status == "done")
+    finally:
+        gate.set()
+        jm._executor.shutdown(wait=False)
+
+
+def test_resumed_before_the_download_has_stopped_it_still_runs_again(tmp_path):
+    jm, stop, calls = JobManager(), threading.Event(), []
+
+    def slow_to_stop(name, cancel_event=None, **kwargs):
+        calls.append(name)
+        if len(calls) == 1:
+            cancel_event.wait(2)
+            stop.wait(2)
+            raise RuntimeError("socket closed")   # torn down any way it likes
+        return "ok"
+
+    try:
+        job = _film(jm, slow_to_stop)
+        assert jm.pause_batch("film") == 1
+        assert jm.resume_batch("film") == 1
+        stop.set()
+        assert _wait_for(lambda: job.status == "done")
+        assert len(calls) == 2 and job.retries == 0
+    finally:
+        stop.set()
+        jm._executor.shutdown(wait=False)
+
+
+def test_a_download_cancelled_while_its_pause_is_landing_ends_once(tmp_path):
+    jm, stop, heard = JobManager(), threading.Event(), []
+    jm.add_listener(lambda job: heard.append(job.status))
+
+    def slow_to_stop(name, cancel_event=None, **kwargs):
+        cancel_event.wait(2)
+        stop.wait(2)
+        raise DownloadCancelledError()
+
+    try:
+        job = _film(jm, slow_to_stop)
+        jm.pause_batch("film")
+        assert jm.cancel(job.job_id)
+        stop.set()
+        assert _wait_for(lambda: heard == ["cancelled"])
+        time.sleep(0.05)
+        assert heard == ["cancelled"] and job.status == "cancelled"
+    finally:
+        stop.set()
+        jm._executor.shutdown(wait=False)
+
+
+def test_a_pause_landing_as_the_file_is_complete_leaves_it_done():
+    jm, stop = JobManager(), threading.Event()
+
+    def finishes_anyway(name, **kwargs):
+        stop.wait(2)
+        return "ok"
+
+    try:
+        job = _film(jm, finishes_anyway)
+        assert jm.pause_batch("film") == 1
+        stop.set()
+        assert _wait_for(lambda: job.status == "done")
+        assert not job.paused and jm.resume_batch("film") == 0
+    finally:
+        stop.set()
+        jm._executor.shutdown(wait=False)
+
+
+def test_a_conversion_is_not_paused():
+    """The file is in the library already: starting over would fetch it all again."""
+    jm, gate = JobManager(), threading.Event()
+
+    def converting(name, **kwargs):
+        gate.wait(2)
+        return "ok"
+
+    try:
+        job = _film(jm, converting)
+        job.progress = {**job.progress, "phase": "converting"}
+        assert jm.pause_batch("film") == 0
+        assert job.status == "running" and not job.cancel_event.is_set()
+    finally:
+        gate.set()
+        jm._executor.shutdown(wait=False)
+
+
+def test_job_pause_endpoints(client, monkeypatch):
+    from app.routers import downloads
+    calls = []
+    monkeypatch.setattr(downloads.job_manager, "pause_job", lambda i: calls.append(("p", i)) or i == "a")
+    monkeypatch.setattr(downloads.job_manager, "resume_job", lambda i: calls.append(("r", i)) or i == "a")
+    assert client.post("/api/download/a/pause").json() == {"job_id": "a", "status": "paused"}
+    assert client.post("/api/download/a/resume").json() == {"job_id": "a", "status": "queued"}
+    assert client.post("/api/download/b/pause").status_code == 404
+    assert client.post("/api/download/b/resume").status_code == 404
+    assert calls == [("p", "a"), ("r", "a"), ("p", "b"), ("r", "b")]

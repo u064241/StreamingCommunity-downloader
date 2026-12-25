@@ -61,6 +61,8 @@ function connectGlobalStream() {
           const job = _jobs.get(msg.job_id);
           job.status = msg.status;
           if (msg.status === 'running' || msg.status === 'paused') { job.retry_at = null; job.queue_seq = null; }
+          // Paused midway: it starts over on resume, so what it was doing is no longer so.
+          if (msg.status === 'paused') { delete _jobPhases[msg.job_id]; job.progress = null; }
           // A job starting moves every waiting one up a place, and moves itself
           // from "In attesa" to "In corso": the whole list, not one card.
           renderAllJobCards();
@@ -357,13 +359,13 @@ function _buildJobCard(j) {
 
   const infoStr = j.retry_at ? _retryText(j)
     : (j.status === 'queued' ? _waitingText(j)
-      : (j.status === 'paused' ? _pausedText() : _jobInfoText(j.progress, j.status)));
+      : (j.status === 'paused' ? _pausedText(j) : _jobInfoText(j.progress, j.status)));
   const infoTitle = (j.progress?.bytes_total && j.status !== 'done')
     ? ` title="${escapeHtml(window.t('ui.dl.sizeEstimated'))}"`
     : '';
 
   const fireBtn = j.status === 'scheduled' ? _fireBtnHtml(j.job_id) : '';
-  const stopBtn = isActive ? _stopBtnHtml(j.job_id)
+  const stopBtn = isActive ? _jobPauseBtnHtml(j) + _stopBtnHtml(j.job_id)
     : (j.status === 'error' ? _failedBtnsHtml(j.job_id) : '');
 
   const rawTs = j.scheduled_at || j.created_at;
@@ -518,23 +520,40 @@ function _buildJobGroup(batchId, label, jobs) {
   </div>`;
 }
 
-// Pausing a batch stops what has not started; what is downloading finishes,
-// because its stream token would not survive a long pause (#43). So the button
-// is there while something waits in line, and turns into "Riprendi" once
-// nothing does and something is held back.
-const _pausedText = () => window.t("dynamic.hint1");
+// Pausing a batch holds back what has not started; what is downloading finishes
+// (#43). With nothing in line - a film, the last episodes of a season - it
+// stops the downloads in progress instead, which start again on resume. The
+// server decides the same way (app/jobs.py, _hold).
+const _pausedText = j => window.t(j.batch_id ? 'dynamic.hint1' : 'ui.dl.pausedSingle');
+
+// Not while it converts: the file is already in the library by then.
+function _canPauseRunning(j) {
+  return j.status === 'running' && (_jobPhases[j.job_id] || j.progress?.phase) !== 'converting';
+}
+
+// A download in a group is paused from the group's heading.
+function _jobPauseBtnHtml(j) {
+  if (j.batch_id) return '';
+  if (j.status === 'paused') return `<button class="btn btn-sm btn-outline-primary ms-1" data-action="jobs:resume"
+      data-job="${j.job_id}" title="${window.t('dynamic.extra53')}"><i class="ti ti-player-play"></i></button>`;
+  if (j.status !== 'queued' && !_canPauseRunning(j)) return '';
+  return `<button class="btn btn-sm btn-outline-secondary ms-1" data-action="jobs:pause"
+      data-job="${j.job_id}" title="${window.t('dynamic.hint0')}"><i class="ti ti-player-pause"></i></button>`;
+}
 
 function _groupPauseBtnHtml(batchId, all) {
   const waiting = all.some(j => j.status === 'queued');
   const paused = all.some(j => j.status === 'paused');
   const id = escapeHtml(batchId);
-  if (waiting) return `<button class="btn btn-sm btn-ghost-secondary jg-action" data-action="jobs:pauseGroup"
-      data-batch="${id}" title="${window.t('dynamic.hint14')}">
-      <i class="ti ti-player-pause"></i><span class="d-none d-sm-inline ms-1">${window.t('dynamic.hint0')}</span></button>`;
-  if (paused) return `<button class="btn btn-sm btn-ghost-primary jg-action" data-action="jobs:resumeGroup"
+  const pauseBtn = waiting || all.some(_canPauseRunning)
+    ? `<button class="btn btn-sm btn-ghost-secondary jg-action" data-action="jobs:pauseGroup"
+      data-batch="${id}" title="${window.t(waiting ? 'dynamic.hint14' : 'ui.dl.pauseRunningHint')}">
+      <i class="ti ti-player-pause"></i><span class="d-none d-sm-inline ms-1">${window.t('dynamic.hint0')}</span></button>`
+    : '';
+  if (waiting || !paused) return pauseBtn;
+  return pauseBtn + `<button class="btn btn-sm btn-ghost-primary jg-action" data-action="jobs:resumeGroup"
       data-batch="${id}" title="${window.t('dynamic.hint15')}">
       <i class="ti ti-player-play"></i><span class="d-none d-sm-inline ms-1">${window.t('dynamic.extra53')}</span></button>`;
-  return '';
 }
 
 // A paused group is one somebody stopped to think about, so that is when
@@ -548,9 +567,26 @@ function _groupCancelBtnHtml(batchId, all) {
 }
 
 async function pauseJobGroup(batchId) {
+  const waiting = [..._jobs.values()].some(j => j.batch_id === batchId && j.status === 'queued');
+  // Stopping a download in progress can cost what it has fetched: ask first.
+  if (!waiting && !await scConfirm(window.t('ui.dl.confirmPauseRunning'))) return;
   try {
     const r = await api.post(`/api/download/batch/${encodeURIComponent(batchId)}/pause`);
-    showToast(window.t("downloads.pausedCount", {count: r.paused}), 'info');
+    showToast(waiting ? window.t("downloads.pausedCount", {count: r.paused}) : window.t('ui.dl.pausedRunning'), 'info');
+  } catch (e) { showToast(errText(e), 'danger'); }
+}
+
+async function pauseJob(jobId) {
+  if (_jobs.get(jobId)?.status === 'running' && !await scConfirm(window.t('ui.dl.confirmPauseRunning'))) return;
+  try {
+    await api.post(`/api/download/${jobId}/pause`);
+    showToast(window.t('ui.dl.pausedRunning'), 'info');
+  } catch (e) { showToast(errText(e), 'danger'); }
+}
+
+async function resumeJob(jobId) {
+  try {
+    await api.post(`/api/download/${jobId}/resume`);
   } catch (e) { showToast(errText(e), 'danger'); }
 }
 
@@ -732,6 +768,8 @@ function handlePhaseEvent(jobId, phase) {
     if (phase === 'converting') info.textContent = window.t('ui.dl.conversionWaiting') + '…';
   }
   _updateSteps(jobId, phase);
+  // A conversion cannot be paused: the button goes.
+  if (phase === 'converting') renderAllJobCards();
 }
 
 function handleDoneEvent(jobId, outputPath) {
@@ -890,6 +928,8 @@ registerActions({
   'jobs:filter':      d => setDlFilter(d.filter),
   'jobs:fire':        d => fireNow(d.job),
   'jobs:cancel':      d => cancelJob(d.job),
+  'jobs:pause':       d => pauseJob(d.job),
+  'jobs:resume':      d => resumeJob(d.job),
   'jobs:cancelAll':   () => cancelAllJobs(),
   'jobs:retry':       d => retryJob(d.job),
   'jobs:retryFailed': () => retryFailed(),

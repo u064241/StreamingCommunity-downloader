@@ -345,6 +345,15 @@ def test_scheduled_and_paused_jobs_count_as_work(scheduled):
     jm._jobs[paused.job_id] = paused
     assert jm.has_active_work()
 
+    # A pause saved on disk comes back after a restart: it no longer holds the app open.
+    from app import jobs as jobs_module
+    jobs_module.set_durable_pause_source(lambda: frozenset({"b1"}))
+    try:
+        assert not jm.has_active_work()
+    finally:
+        jobs_module.set_durable_pause_source(lambda: frozenset())
+    assert jm.has_active_work()
+
 
 def test_a_call_that_cannot_be_built_fails_the_job_after_a_few_tries(scheduled, monkeypatch):
     jm = scheduled

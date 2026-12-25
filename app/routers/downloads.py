@@ -12,7 +12,7 @@ from app import downloads_notify
 from app.auth.deps import current_user, is_local_user, require
 from app.auth.permissions import Permission
 from app.config import configured_domain
-from app.jobs import job_manager
+from app.jobs import job_manager, set_durable_pause_source
 from app.routers._providers import require_downloadable_source, call_provider
 from app.providers import get_registry, ProviderRegistry
 
@@ -334,6 +334,7 @@ _paused_store = None
 def set_paused_store(store) -> None:
     global _paused_store
     _paused_store = store
+    set_durable_pause_source(lambda: frozenset(e["batch_id"] for e in store.list_all()))
 
 
 def _remember_recipe(batch_id: str, recipe: dict) -> None:
@@ -706,13 +707,14 @@ def fire_now(job_id: str):
     raise HTTPException(status_code=404, detail="Job non trovato o non in stato programmato")
 
 
-# Pausing holds back what has not started; resuming only lets go what was
-# already approved and queued, so both are job control, like stopping (#43).
+# Pausing holds back what has not started, or stops what is downloading when
+# nothing waits; resuming only lets go what was already approved and queued, so
+# both are job control, like stopping (#43).
 @router.post("/batch/{batch_id}/pause", status_code=200, dependencies=CAN_CONTROL_JOBS)
 def pause_batch(batch_id: str):
     count = job_manager.pause_batch(batch_id)
     if not count:
-        raise HTTPException(status_code=404, detail="Nessun download in attesa in questo gruppo")
+        raise HTTPException(status_code=404, detail="Nessun download da mettere in pausa in questo gruppo")
     # Saved while paused: a restart brings the rest of the batch back paused.
     persisted = _persist_pause(batch_id)
     return {"batch_id": batch_id, "paused": count, "persisted": persisted}
@@ -725,6 +727,22 @@ def resume_batch(batch_id: str):
         raise HTTPException(status_code=404, detail="Nessun download in pausa in questo gruppo")
     _forget_paused(batch_id)
     return {"batch_id": batch_id, "resumed": count}
+
+
+# The same for a download with no batch: one episode, a retry, an approved
+# request, a scheduled title once it has started.
+@router.post("/{job_id}/pause", status_code=200, dependencies=CAN_CONTROL_JOBS)
+def pause_job(job_id: str):
+    if not job_manager.pause_job(job_id):
+        raise HTTPException(status_code=404, detail="Questo download non si può mettere in pausa")
+    return {"job_id": job_id, "status": "paused"}
+
+
+@router.post("/{job_id}/resume", status_code=200, dependencies=CAN_CONTROL_JOBS)
+def resume_job(job_id: str):
+    if not job_manager.resume_job(job_id):
+        raise HTTPException(status_code=404, detail="Questo download non è in pausa")
+    return {"job_id": job_id, "status": "queued"}
 
 
 # Stopping a whole batch is stopping each of its jobs, so it takes what

@@ -239,6 +239,20 @@ MAX_FIRE_FAILURES = 3
 JOB_RETENTION = timedelta(hours=24)
 
 _ACTIVE = ("scheduled", "queued", "paused", "running")
+
+# Batch ids whose pause is saved on disk (set by the downloads router). A job
+# paused inside one of these comes back paused after a restart, so the idle
+# shutdown may close without waiting for it.
+_durable_pause_batches = lambda: frozenset()
+
+
+def set_durable_pause_source(fn) -> None:
+    global _durable_pause_batches
+    _durable_pause_batches = fn
+
+
+def _restorable_pause(job, durable) -> bool:
+    return job.status == "paused" and job.batch_id is not None and job.batch_id in durable
 _TERMINAL = ("done", "error", "cancelled")
 
 # What one attempt came to (_attempt). Decided under the manager's lock and
@@ -248,6 +262,7 @@ _TERMINAL = ("done", "error", "cancelled")
 _FINISHED = "finished"   # reached a terminal state: clean up and notify
 _RETRY = "retry"         # failed, and runs again after a wait
 _PARKED = "parked"       # paused: left the executor, and is not over
+_INTERRUPTED = "interrupted"  # stopped midway by a pause: back to the line, which parks it
 
 
 @dataclass
@@ -320,10 +335,14 @@ class DownloadJob:
     queue_seq: Optional[int] = None
     # Held back with the rest of its batch (#43). A paused job gives up its
     # place in the line *and its executor thread*: ``parked`` keeps the exact
-    # call, so resuming resubmits it. Only a job that has not started is ever
-    # paused - one mid-download would come back to an expired stream token.
+    # call, so resuming resubmits it. A job paused mid-download is stopped and
+    # started again on resume, which resolves the stream afresh: its old token
+    # would not outlive a long pause.
     paused: bool = False
     parked: Optional[tuple] = field(default=None, repr=False)
+    # Its cancel_event was set by a pause, not by a cancel: the attempt winding
+    # down goes back to the line instead of ending the job.
+    interrupted: bool = field(default=False, repr=False)
     # Cancelled with its batch and its files with it: a download that finishes
     # in the instant after the cancel removes what it just wrote.
     purge: bool = False
@@ -574,8 +593,11 @@ class JobManager:
         memory, and the idle shutdown used to take both down as "nothing
         running".
         """
+        durable = _durable_pause_batches()
         with self._lock:
-            return bool(self._workers) or any(job.status in _ACTIVE for job in self._jobs.values())
+            return bool(self._workers) or any(
+                job.status in _ACTIVE and not _restorable_pause(job, durable)
+                for job in self._jobs.values())
 
     def _job_to_dict(self, job: DownloadJob) -> dict:
         return {
@@ -915,6 +937,7 @@ class JobManager:
             orphaned = job.status == "scheduled" or job.parked is not None
             job.parked = None
             job.paused = False
+            job.interrupted = False
             job.cancel_event.set()
             job.status = "cancelled"
         self._slots.wake()
@@ -929,14 +952,35 @@ class JobManager:
     def pause_batch(self, batch_id: str) -> int:
         """Hold back every job of a batch still waiting to start (#43).
 
-        What is already downloading finishes: its stream token was issued when
-        it started and would not outlive a long pause, while a job that has not
-        started asks for its own when it does. Returns how many were paused.
+        What is already downloading finishes, so nothing fetched is wasted.
+        With nothing waiting - a film, the last episodes of a season - the
+        downloads in progress are what there is to pause, and they stop (see
+        _hold). Returns how many were paused.
+        """
+        return self._hold(lambda j: j.batch_id == batch_id)
+
+    def pause_job(self, job_id: str) -> bool:
+        """Pause one download, waiting or in progress."""
+        return bool(self._hold(lambda j: j.job_id == job_id))
+
+    def _hold(self, wanted) -> int:
+        """Pause the waiting jobs among *wanted*, or the running ones if none waits.
+
+        A running one is stopped through its cancel_event and starts again when
+        resumed, reusing the segments still in its staging directory. Not while
+        it converts: the file is already in the library, and starting over
+        would download it all again to reach the same encode.
         """
         with self._lock:
-            jobs = [j for j in self._jobs.values()
-                    if j.batch_id == batch_id and j.status == "queued" and not j.paused]
+            mine = [j for j in self._jobs.values() if wanted(j)]
+            jobs = [j for j in mine if j.status == "queued" and not j.paused]
+            if not jobs:
+                jobs = [j for j in mine if j.status == "running"
+                        and j.progress.get("phase") != "converting"]
             for job in jobs:
+                if job.status == "running":
+                    job.interrupted = True
+                    job.cancel_event.set()
                 job.paused = True
                 job.status = "paused"
                 job.queue_seq = None
@@ -951,9 +995,14 @@ class JobManager:
 
     def resume_batch(self, batch_id: str) -> int:
         """Put a paused batch back in the line, behind whatever joined it since."""
+        return self._let_go(lambda j: j.batch_id == batch_id)
+
+    def resume_job(self, job_id: str) -> bool:
+        return bool(self._let_go(lambda j: j.job_id == job_id))
+
+    def _let_go(self, wanted) -> int:
         with self._lock:
-            jobs = [j for j in self._jobs.values()
-                    if j.batch_id == batch_id and j.status == "paused"]
+            jobs = [j for j in self._jobs.values() if wanted(j) and j.status == "paused"]
             parked = []
             for job in jobs:
                 job.paused = False
@@ -1118,6 +1167,11 @@ class JobManager:
         try:
             while True:
                 outcome = self._attempt(job, fn, args, kwargs)
+                if outcome == _INTERRUPTED:
+                    # A new event and new totals; the staging directory stays.
+                    kwargs = {**kwargs, "cancel_event": job.cancel_event,
+                              "progress_factory": self._make_progress_factory(job)}
+                    continue
                 if outcome != _RETRY:
                     break
                 # The wait holds no download slot, and a cancel ends it at once.
@@ -1162,8 +1216,22 @@ class JobManager:
             logger.info("Kept %s: it was in the library before job %s started",
                         path, job.job_id)
 
+    def _was_interrupted(self, job: DownloadJob) -> bool:
+        """Whether a pause stopped this attempt; if so the job is ready to run again."""
+        with self._lock:
+            if not job.interrupted:
+                return False
+            job.interrupted = False
+            job.cancel_event = threading.Event()
+            job.progress = {**job.progress, "phase": None, "current": 0, "pct": 0, "speed": 0,
+                            "bytes_speed": 0, "eta": None, "bytes_done": 0}
+            # Said again: a last frame of the stopped attempt may have reached
+            # the page after the pause did.
+            self._broadcast({"type": "job_status", "job_id": job.job_id, "status": job.status})
+            return True
+
     def _attempt(self, job: DownloadJob, fn, args, kwargs) -> str:
-        """Run the download once. Returns _FINISHED, _RETRY or _PARKED."""
+        """Run the download once. Returns _FINISHED, _RETRY, _PARKED or _INTERRUPTED."""
         from app.core.transcode import on_conversion_admitted
         while not self._slots.acquire(job, on_queued=self._announce_queued):
             if self._park(job, fn, args, kwargs):
@@ -1204,8 +1272,10 @@ class JobManager:
                 # told "Annullato" and its status already says so; writing
                 # "done" over it would bring it back to life.
                 with self._lock:
-                    cancelled = job.purge or job.cancel_event.is_set()
+                    # A pause that lands there loses: there is nothing left to pause.
+                    cancelled = job.purge or (job.cancel_event.is_set() and not job.interrupted)
                     if not cancelled:
+                        job.interrupted = job.paused = False
                         job.status = "done"
                         job.output_path = result
                         job.output_created = created
@@ -1218,11 +1288,18 @@ class JobManager:
                 _phase_finish(job.job_id, "done")
                 self._emit(job, {"type": "done", "output_path": result})
             except DownloadCancelledError:
+                if self._was_interrupted(job):
+                    _phase_finish(job.job_id, "in pausa")
+                    return _INTERRUPTED
                 _phase_finish(job.job_id, "annullato")
                 with self._lock:
                     job.status = "cancelled"
                 self._emit(job, {"type": "error", "message": "Annullato"})
             except Exception as e:
+                # Torn down by the pause, it fails any way it likes.
+                if self._was_interrupted(job):
+                    _phase_finish(job.job_id, "in pausa")
+                    return _INTERRUPTED
                 _phase_finish(job.job_id, f"errore: {type(e).__name__}")
                 with self._lock:
                     cancelled = job.cancel_event.is_set()

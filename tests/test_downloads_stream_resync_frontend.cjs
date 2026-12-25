@@ -90,3 +90,63 @@ test('the phase badge follows audio progress frames, with no status event', () =
   app.send({type:'progress', job_id:'a', phase:'audio_eng', pct:20});
   assert.equal(app.run('__badge.textContent'), 'Audio ENG');
 });
+
+// ── Pausa ────────────────────────────────────────────────────────────────────
+
+function pauseApp(jobs) {
+  const app = create([]);
+  const posts = [], asked = [];
+  app.run("can = () => true; escapeHtml = String; confirmed = true; showToast = () => {};");
+  app.run('api').post = async path => { posts.push(path); return {paused: 1}; };
+  app.run('globalThis').__asked = asked;
+  app.run('scConfirm = async msg => { __asked.push(msg); return confirmed; }');
+  app.send({type:'snapshot', jobs});
+  return {...app, posts, asked,
+    group: () => app.run("_buildJobGroup('b', 'Film', [..._jobs.values()])"),
+    card: id => app.run(`_buildJobCard(_jobs.get('${id}'))`)};
+}
+
+test('a film group, running alone, offers Pausa; paused, Riprendi and Annulla', () => {
+  const app = pauseApp([{job_id:'a', type:'film', title:'Film', status:'running', batch_id:'b'}]);
+  assert.match(app.group(), /jobs:pauseGroup/);
+  assert.doesNotMatch(app.group(), /jobs:resumeGroup/);
+  assert.doesNotMatch(app.card('a'), /jobs:pause"/, 'one Pausa, on the heading');
+  app.send({type:'job_status', job_id:'a', status:'paused'});
+  assert.match(app.group(), /jobs:resumeGroup/);
+  assert.match(app.group(), /jobs:cancelGroup/);
+  assert.doesNotMatch(app.group(), /jobs:pauseGroup/);
+});
+
+test('a season with nothing left in line still offers Pausa', () => {
+  const app = pauseApp([{job_id:'a', title:'E1', status:'done', batch_id:'b'},
+    {job_id:'c', title:'E2', status:'running', batch_id:'b'}]);
+  assert.match(app.group(), /jobs:pauseGroup/);
+});
+
+test('a conversion offers no Pausa', () => {
+  const app = pauseApp([{job_id:'a', type:'film', title:'Film', status:'running', batch_id:'b'}]);
+  app.send({type:'status', job_id:'a', phase:'converting'});
+  assert.doesNotMatch(app.group(), /jobs:pauseGroup/);
+});
+
+test('a download with no group has its own Pausa and Riprendi', async () => {
+  const app = pauseApp([{job_id:'a', title:'E1', status:'running'}, {job_id:'c', title:'E2', status:'paused'},
+    {job_id:'d', title:'E3', status:'queued'}, {job_id:'e', title:'E4', status:'done'}]);
+  assert.match(app.card('a'), /data-action="jobs:pause"/);
+  assert.match(app.card('d'), /data-action="jobs:pause"/);
+  assert.match(app.card('c'), /data-action="jobs:resume"/);
+  assert.doesNotMatch(app.card('e'), /jobs:pause|jobs:resume/);
+  await app.run("pauseJob('a')");
+  await app.run("resumeJob('c')");
+  assert.deepEqual(app.posts, ['/api/download/a/pause', '/api/download/c/resume']);
+});
+
+test('pausing a download in progress asks first; holding back waiting ones does not', async () => {
+  const app = pauseApp([{job_id:'a', title:'Film', status:'running', batch_id:'b'}]);
+  app.run('confirmed = false');
+  await app.run("pauseJobGroup('b')");
+  assert.deepEqual([app.asked.length, app.posts.length], [1, 0]);
+  app.send({type:'job_created', job:{job_id:'c', title:'E2', status:'queued', batch_id:'b'}});
+  await app.run("pauseJobGroup('b')");
+  assert.deepEqual([app.asked.length, app.posts.length], [1, 1]);
+});
