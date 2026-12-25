@@ -901,7 +901,9 @@ function tpPrimary() {
   // Fail-closed: a metadata-only title has no download path (the server
   // refuses it with 422 as well).
   if (!_tp || _tp.comingSoon) return;
-  if (_tp.source === 'raiplay') return tpQueueRai(_tp.type === 'movie' ? 'film' : 'series');
+  if (_tp.source === 'raiplay') {
+    return tpQueueRai(_tp.type === 'movie' || _tp.downloadScope === 'single' ? 'film' : 'series');
+  }
   if (_tp.metadataOnly) {
     return;
   }

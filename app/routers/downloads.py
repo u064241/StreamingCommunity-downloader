@@ -604,6 +604,12 @@ def download_film(body: FilmDownloadRequest, http_request: HttpRequest):
     return {"job_id": result["job_ids"][0], "batch_id": result["batch_id"], "status": "queued"}
 
 
+def _raiplay_refusal(url: str, reason: str) -> HTTPException:
+    """409 with its reason in the log too: the access line says only "409"."""
+    logger.warning("RaiPlay download refused for %s: %s", url, reason)
+    return HTTPException(409, reason)
+
+
 @router.post("/raiplay", status_code=202, dependencies=CAN_DOWNLOAD)
 async def download_raiplay(body: RaiPlayDownloadRequest, http_request: HttpRequest,
                            registry: ProviderRegistry = Depends(get_registry)):
@@ -628,7 +634,7 @@ async def download_raiplay(body: RaiPlayDownloadRequest, http_request: HttpReque
         # a page URL alone is not proof that the content is free of DRM.
         downloadable, reason = await call_provider(registry.get("raiplay").video_downloadable, page)
         if not downloadable:
-            raise HTTPException(409, reason)
+            raise _raiplay_refusal(page, reason)
         # One job, as a batch of one, so its group carries Pausa/Annulla.
         label = body.title
         result = _run_batch("film", label, user_id, [
@@ -652,13 +658,14 @@ async def download_raiplay(body: RaiPlayDownloadRequest, http_request: HttpReque
         provider = registry.get("raiplay")
         details = provider.details(external_id)
         if not details.downloadable:
-            raise HTTPException(409, details.download_disabled_reason)
-        if details.ref.media_type == "movie":
-            if body.scope in {"series", "season", "episode"}:
+            raise _raiplay_refusal(body.url, details.download_disabled_reason)
+        single = details.extra.get("download_scope") == "single"
+        if details.ref.media_type == "movie" or single:
+            if not single and body.scope in {"series", "season", "episode"}:
                 raise HTTPException(422, "Il titolo RaiPlay è un film")
             video = details.extra.get("video_page_url")
             if not video:
-                raise HTTPException(409, "RaiPlay non ha fornito il video del film")
+                raise _raiplay_refusal(body.url, "RaiPlay non ha fornito il video del film")
             return details, "film", [{"page_url": video}], []
         if body.scope in {"film", "episode"}:
             raise HTTPException(422, "Per un episodio serve il link completo del video")
@@ -672,7 +679,7 @@ async def download_raiplay(body: RaiPlayDownloadRequest, http_request: HttpReque
         if scope == "season":
             seasons = [s for s in seasons if s["number"] == number]
         if not seasons:
-            raise HTTPException(409, "Nessuna stagione disponibile nel catalogo RaiPlay")
+            raise _raiplay_refusal(body.url, "Nessuna stagione disponibile nel catalogo RaiPlay")
         items, unavailable, seen = [], [], set()
         for season in seasons:
             try:
@@ -690,7 +697,15 @@ async def download_raiplay(body: RaiPlayDownloadRequest, http_request: HttpReque
                 if ep["page_url"] not in seen:
                     seen.add(ep["page_url"])
                     items.append(ep)
+        if not items:
+            raise _raiplay_refusal(body.url, "Nessun episodio disponibile sulla fonte")
         _check_size(len(items))
+        if details.extra.get("programme_drm"):
+            # Asked of one episode, so a protected series is refused here
+            # instead of failing one job at a time.
+            downloadable, reason = provider.video_downloadable(items[0]["page_url"])
+            if not downloadable:
+                raise _raiplay_refusal(body.url, reason)
         return details, scope, items, unavailable
 
     details, scope, items, unavailable = await call_provider(enumerate_items)

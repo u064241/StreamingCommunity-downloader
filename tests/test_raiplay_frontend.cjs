@@ -124,3 +124,12 @@ test('DRM or missing download permission disables the action', async () => {
   await app.actions['tp:primary']();
   assert.equal(app.calls.length, 0);
 });
+
+test('a programme made of one video is asked for as one, with no series confirm', async () => {
+  const app = create();
+  app.context.api.get = async () => ({type:'tv', download_scope:'single', name:'Special', downloadable:true,
+    page_url:'https://www.raiplay.it/programmi/special', seasons:[]});
+  await app.run("_tpLoadMetadataOnly(_tpToken)");
+  await app.actions['tp:primary']();
+  assert.deepEqual(app.calls.map(c => c.body.scope), ['film']);
+});

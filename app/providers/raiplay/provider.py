@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import replace
 
 from ..contracts import (
     NOT_DOWNLOADABLE_REASON, HomeResult, ProviderCapabilities, ProviderError, ProviderErrorCode, TitleDetails, search_results,
@@ -83,11 +84,22 @@ class RaiPlayProvider:
         if path is None:
             raise self._error(ProviderErrorCode.INVALID_REQUEST, "Identificativo RaiPlay non valido")
         try:
-            return parser.title_details(external_id, self.client.title(path))
+            details = parser.title_details(external_id, self.client.title(path))
         except RaiPlayUnavailable as exc:
             raise self._error(ProviderErrorCode.UPSTREAM, "RaiPlay non raggiungibile", exc) from exc
         except Exception as exc:
             raise self._error(ProviderErrorCode.UPSTREAM, "Risposta RaiPlay non valida", exc) from exc
+
+        page = details.extra.get("video_page_url")
+        if details.downloadable and details.extra.get("programme_drm") and page:
+            # One video: it says itself whether it is protected. Fail closed.
+            try:
+                downloadable, reason = self.video_downloadable(page)
+            except ProviderError:
+                downloadable, reason = False, "Impossibile verificare il DRM del video RaiPlay"
+            if not downloadable:
+                return replace(details, downloadable=False, download_disabled_reason=reason)
+        return details
 
     def video_downloadable(self, page_url: str) -> tuple[bool, str | None]:
         """Fail closed: a video page is queued only when its own data declares no DRM."""

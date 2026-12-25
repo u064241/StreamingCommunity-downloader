@@ -130,11 +130,15 @@ def _media_type(typology: Any, layout: Any, section: str) -> str:
     return "tv"
 
 
-def _explicit_drm(value: Any) -> bool:
-    """True only when RaiPlay explicitly declares a DRM/license requirement."""
+def _explicit_drm(value: Any, *, rights_block: bool = True) -> bool:
+    """True only when RaiPlay explicitly declares a DRM/license requirement.
+
+    ``rights_block=False`` skips ``rights_management``: on a *programme* it is
+    not reliable, clear videos sit under programmes that declare it.
+    """
     if not isinstance(value, dict):
         return False
-    rights = value.get("rights_management")
+    rights = value.get("rights_management") if rights_block else None
     declared = rights.get("rights", rights) if isinstance(rights, dict) else {}
     drm = declared.get("drm") if isinstance(declared, dict) else None
     if drm not in (None, {}, [], "", False):
@@ -144,10 +148,17 @@ def _explicit_drm(value: Any) -> bool:
 
 
 def video_drm(payload: Any) -> bool:
-    """DRM declared by a video's own data, at the top level or one dict down."""
+    """DRM declared by a video's own data, at the top level or one dict down.
+
+    ``program_info`` describes the programme, not this video: its
+    ``rights_management`` is a false positive (yt-dlp's RaiPlay extractor
+    stopped reading it for the same reason) and refused videos free of DRM.
+    """
     if not isinstance(payload, dict):
         return False
-    return _explicit_drm(payload) or any(_explicit_drm(v) for v in payload.values() if isinstance(v, dict))
+    return _explicit_drm(payload) or any(
+        _explicit_drm(v, rights_block=k != "program_info")
+        for k, v in payload.items() if isinstance(v, dict))
 
 
 def _card_extra(media_type_known: bool) -> dict:
@@ -335,6 +346,24 @@ def _seasons(blocks: Any) -> tuple[dict, ...]:
                  for row in season_entries(blocks))
 
 
+def _single_video(blocks: Any) -> bool:
+    """A programme made of one video (a special, a concert): no season to list.
+
+    Its only block carries the programme's own name, so season_entries() finds
+    nothing. Any doubt about the count, or more than one video: False.
+    """
+    counts = []
+    for block in blocks if isinstance(blocks, list) else []:
+        if not isinstance(block, dict) or block.get("type") != "RaiPlay Multimedia Block":
+            continue
+        for row in block.get("sets") if isinstance(block.get("sets"), list) else []:
+            if not isinstance(row, dict) or _EXTRA.search(f"{block.get('name') or ''} {row.get('name') or ''}"):
+                continue
+            size = row.get("episode_size")
+            counts.append(size.get("number") if isinstance(size, dict) else None)
+    return counts == [1]
+
+
 def title_details(external_id: str, payload: Any) -> TitleDetails:
     if not isinstance(payload, dict):
         raise ValueError("Unexpected title payload")
@@ -345,7 +374,7 @@ def title_details(external_id: str, payload: Any) -> TitleDetails:
         raise ValueError("Title payload without a name")
     typology = _text(info.get("typology"), 60)
     media_type = _media_type(typology, info.get("layout"), section)
-    drm = _explicit_drm(payload) or _explicit_drm(info)
+    drm = _explicit_drm(payload) or _explicit_drm(info, rights_block=False)
     season_paths = []
     for row in season_entries(payload.get("blocks")):
         if isinstance(row["path"], str):
@@ -354,6 +383,8 @@ def title_details(external_id: str, payload: Any) -> TitleDetails:
                     if row["block_id"] and row["set_id"] else row["path"])
             season_paths.append({"name": row["name"], "number": row["number"],
                                  "path": row["path"], "episodes_path": feed})
+    first_video = video_page(payload.get("first_item_path"))
+    single = media_type == "tv" and not season_paths and bool(first_video) and _single_video(payload.get("blocks"))
     extra = {
         "typology": typology,
         "plot": _text(info.get("vanity"), 600),
@@ -364,7 +395,10 @@ def title_details(external_id: str, payload: Any) -> TitleDetails:
         "subgenres": list(_names(info.get("subgenres"))),
         "metadata_only": False,
         "season_paths": season_paths,
-        "video_page_url": video_page(payload.get("first_item_path")) if media_type == "movie" else None,
+        "video_page_url": first_video if media_type == "movie" or single else None,
+        "download_scope": "single" if single else None,
+        # Declared by the programme only: its videos decide (see video_drm).
+        "programme_drm": _explicit_drm(info) or None,
     }
     details = TitleDetails(
         ref=ContentRef(SOURCE, external_id, media_type),
