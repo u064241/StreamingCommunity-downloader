@@ -158,10 +158,17 @@ function setupFileManager() {
     if (dest === null) return;
     batchMoveToPath([..._selectedPaths], dest);
   });
+  const permanentBox = document.getElementById('fm-permanent-delete');
+  if (permanentBox) {
+    permanentBox.checked = _permanentDelete();
+    permanentBox.addEventListener('change', () => _setPermanentDelete(permanentBox.checked));
+  }
   const batchDeleteBtn = document.getElementById('fm-batch-delete-btn');
   if (batchDeleteBtn) batchDeleteBtn.addEventListener('click', async () => {
     if (!_selectedPaths.size) return;
-    if (!await scConfirm(window.t('dynamic.deleteSelected', {count: _selectedPaths.size}))) return;
+    const permanent = _permanentDelete();
+    const question = window.t('dynamic.deleteSelected', {count: _selectedPaths.size});
+    if (!await scConfirm(permanent ? `${question} ${window.t('files.permanentWarning')}` : question)) return;
     batchDeletePaths([..._selectedPaths]);
   });
   const deselectBtn = document.getElementById('fm-deselect-btn');
@@ -486,12 +493,22 @@ async function batchMoveToPath(paths, destDirPath) {
   } catch(e) { showToast(window.t("dynamic.ui61"),'danger'); }
 }
 
+// Default: Recycle Bin. Permanent only when the user ticks the box, kept per browser.
+const PERMANENT_DELETE_KEY = 'sc.files.permanentDelete';
+function _permanentDelete() {
+  try { return localStorage.getItem(PERMANENT_DELETE_KEY) === '1'; } catch (e) { return false; }
+}
+function _setPermanentDelete(on) {
+  try { localStorage.setItem(PERMANENT_DELETE_KEY, on ? '1' : '0'); } catch (e) { /* private mode */ }
+}
+
 async function batchDeletePaths(paths) {
+  const permanent = _permanentDelete();
   try {
-    const data = await api.post('/api/files/delete-batch', {paths});
+    const data = await api.post('/api/files/delete-batch', {paths, permanent});
     const ok = data.results.filter(r=>r.ok).length;
     const fail = data.results.filter(r=>!r.ok).length;
-    if (ok) showToast(window.t("files.deletedCount", {count: ok}),'success');
+    if (ok) showToast(window.t(permanent ? "files.deletedCount" : "files.trashedCount", {count: ok}),'success');
     if (fail) showToast(window.t("files.deleteFailedCount", {count: fail}),'danger');
     _selectedPaths.clear();
     loadFiles();
@@ -576,11 +593,15 @@ async function renamePath(path, name) {
 }
 
 async function deletePath(path, name, isDir) {
-  const msg = isDir ? window.t("files.deleteFolder", {name}) : window.t("files.deleteFile", {name});
-  if (!await scConfirm(msg)) return;
+  const permanent = _permanentDelete();
+  const msg = permanent
+    ? (isDir ? window.t("files.deleteFolder", {name}) : window.t("files.deleteFile", {name}))
+    : (isDir ? window.t("files.trashFolder", {name}) : window.t("files.trashFile", {name}));
+  const warning = permanent ? ` ${window.t('files.permanentWarning')}` : '';
+  if (!await scConfirm(msg + warning)) return;
   try {
-    await api.del(`/api/files/delete/${encodeURI(path)}`);
-    showToast(window.t("files.deleted", {name}),'success');
+    await api.del(`/api/files/delete/${encodeURI(path)}?permanent=${permanent ? 'true' : 'false'}`);
+    showToast(window.t(permanent ? "files.deleted" : "files.trashed", {name}),'success');
     loadFiles();
   } catch(e) { showToast(errText(e, window.t('ui.files.deleteError')),'danger'); }
 }

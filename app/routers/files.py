@@ -20,6 +20,7 @@ from app.auth.permissions import Permission
 from app.config import download_dir, VIDEOS_DIR, DATA_FILE
 from app.core import container
 from app.core import probe
+from app.core.recycle import send_to_trash
 from app.core.ffmpeg_path import get_ffmpeg_exe, ffmpeg_file_arg, hidden_process_options
 
 logger = logging.getLogger(__name__)
@@ -474,6 +475,7 @@ class BatchMoveRequest(BaseModel):
 
 class BatchDeleteRequest(BaseModel):
     paths: list[str]
+    permanent: bool = False
 
 
 class RenameRequest(BaseModel):
@@ -533,18 +535,24 @@ async def move_to_library(body: MoveRequest, request: Request):
     return {"moved_to": _public_path(dest, request)}
 
 
-def _delete_sync(target: Path):
-    """Synchronous delete helper (runs in thread)."""
-    if target.is_dir():
+def _delete_sync(target: Path, permanent: bool = False):
+    """Synchronous delete helper (runs in thread).
+
+    Default: the Recycle Bin, so a click by mistake is undone from Windows.
+    *permanent* removes it at once, for whoever asks for it knowingly.
+    """
+    if not permanent:
+        send_to_trash(target)
+    elif target.is_dir():
         shutil.rmtree(target)
     else:
         target.unlink()
 
 
 @router.delete("/delete/{file_path:path}", status_code=204, dependencies=CAN_MANAGE)
-async def delete_path(file_path: str):
+async def delete_path(file_path: str, permanent: bool = False):
     target = _safe_path(file_path)
-    await asyncio.to_thread(_delete_sync, target)
+    await asyncio.to_thread(_delete_sync, target, permanent)
 
 
 def _batch_move_sync(paths: list[str], dest_dir_path: str) -> list[dict]:
@@ -588,13 +596,13 @@ async def batch_move(body: BatchMoveRequest):
     return {"results": results}
 
 
-def _batch_delete_sync(paths: list[str]) -> list[dict]:
+def _batch_delete_sync(paths: list[str], permanent: bool = False) -> list[dict]:
     """Delete multiple paths within VIDEOS_DIR (blocking, runs in thread)."""
     results = []
     for p in paths:
         try:
             target = _safe_path_strict(p)
-            _delete_sync(target)
+            _delete_sync(target, permanent)
             results.append({"path": p, "ok": True})
         except (ValueError, FileNotFoundError) as e:
             # Our own two messages ("Invalid path", "Not found"), never the OS's.
@@ -625,5 +633,5 @@ async def rename_path(body: RenameRequest):
 async def batch_delete(body: BatchDeleteRequest):
     if not body.paths:
         raise HTTPException(status_code=400, detail="Nessun file selezionato")
-    results = await asyncio.to_thread(_batch_delete_sync, body.paths)
+    results = await asyncio.to_thread(_batch_delete_sync, body.paths, body.permanent)
     return {"results": results}
