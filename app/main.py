@@ -170,6 +170,9 @@ async def lifespan(app: FastAPI):
         # replace or remove its folder (build.ps1, [Code]).
         from app import app_exit
         app_exit.start_shutdown_listener(app)
+        # Folders a hard exit left in %TEMP% by earlier runs (see app/core/temp_bundles.py).
+        from app.core import temp_bundles
+        temp_bundles.start_background_purge()
     try:
         # Always running, whatever the switch says: the endpoint reads the
         # switch per request, so turning MCP on or off needs no restart.
