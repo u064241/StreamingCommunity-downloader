@@ -346,26 +346,79 @@ def _seasons(blocks: Any) -> tuple[dict, ...]:
                  for row in season_entries(blocks))
 
 
-def single_set(blocks: Any) -> dict | None:
-    """The one main set of a programme made of one video (a special, a concert).
+# What is certainly not a whole programme. Narrower than _EXTRA: a one-off show
+# or a film may well be titled "Speciale ..." or "Intervista ...".
+_CLIP = re.compile(r"\b(?:clip|trailer|promo|highlights?|backstage|extras?|anticipazion\w*)\b", re.I)
 
-    Returns its catalogue IDs ``{"block_id", "set_id"}``, or None. Extra sets
-    (clips, backstage...) are ignored: a programme with a single puntata and
-    many clips is still one video. Any doubt about the count: None.
-    """
-    found = []
+
+def _labelled_sets(blocks: Any, title: str | None) -> list[tuple[dict, dict, str]]:
+    """``(block, set, label)`` of every set; the label omits the programme's own title."""
+    out = []
     for block in blocks if isinstance(blocks, list) else []:
         if not isinstance(block, dict) or block.get("type") != "RaiPlay Multimedia Block":
             continue
         for row in block.get("sets") if isinstance(block.get("sets"), list) else []:
-            if not isinstance(row, dict) or _EXTRA.search(f"{block.get('name') or ''} {row.get('name') or ''}"):
-                continue
-            size = row.get("episode_size")
-            count = size.get("number") if isinstance(size, dict) else None
-            found.append((count, block.get("id"), row.get("id")))
-    if len(found) != 1 or found[0][0] != 1 or not found[0][1] or not found[0][2]:
+            if isinstance(row, dict):
+                names = (str(part.get("name") or "").strip() for part in (block, row))
+                out.append((block, row, " | ".join(
+                    n for n in names if not title or n.casefold() != title.casefold())))
+    return out
+
+
+def single_set(blocks: Any, title: str | None = None) -> dict | None:
+    """The one main set of a programme made of one video (a special, a concert).
+
+    Returns ``{"block_id", "set_id", "path"}``, or None. Extra sets (clips,
+    backstage...) are ignored wherever they are listed. If several others
+    remain, the only one labelled "Puntata" wins, then the only "RaiPlay
+    Multimedia Set" (clip collections are a "RaiPlay Content Set"). Any doubt
+    about which set, or about its count: None.
+    """
+    found = [entry for entry in _labelled_sets(blocks, title) if not _EXTRA.search(entry[2])]
+    if len(found) > 1:
+        found = ([e for e in found if "puntata" in e[2].casefold().split(" | ")]
+                 or [e for e in found if e[1].get("type") == "RaiPlay Multimedia Set"])
+    if len(found) != 1:
         return None
-    return {"block_id": found[0][1], "set_id": found[0][2]}
+    block, row, _ = found[0]
+    size = row.get("episode_size")
+    if not isinstance(size, dict) or size.get("number") != 1:
+        return None
+    return {"block_id": block.get("id"), "set_id": row.get("id"), "path": row.get("path_id")}
+
+
+def single_pages(payload: Any, set_id: str | None = None) -> set[str]:
+    """Video pages of a main set, from its ContentSet or its episodes.json.
+
+    The first lists ``items``; the second nests ``seasons[].episodes[].cards``
+    and names the programme's other sets too, clips included.
+    """
+    if not isinstance(payload, dict):
+        return set()
+    cards = list(payload["items"]) if isinstance(payload.get("items"), list) else []
+    groups = []
+    for block in payload.get("seasons") if isinstance(payload.get("seasons"), list) else []:
+        for group in (block.get("episodes") or []) if isinstance(block, dict) else []:
+            if isinstance(group, dict):
+                groups.append((group, f"{block.get('label') or ''} {group.get('label') or ''}"))
+    own = [group for group, _ in groups if set_id and group.get("id") == set_id]
+    for group in own or [group for group, label in groups if not _EXTRA.search(label)]:
+        if isinstance(group.get("cards"), list):
+            cards.extend(group["cards"])
+    pages = set()
+    for card in cards:
+        if not isinstance(card, dict) or _explicit_drm(card):
+            continue
+        # RaiPlay says itself what is whole; the titles are only a fallback.
+        if card.get("forma"):
+            if str(card["forma"]).casefold() != "integrale":
+                continue
+        elif any(_CLIP.search(str(card.get(key) or "")) for key in ("name", "episode_title", "toptitle")):
+            continue
+        page = video_page(card.get("weblink")) or video_page(card.get("path_id"))
+        if page:
+            pages.add(page)
+    return pages
 
 
 def title_details(external_id: str, payload: Any) -> TitleDetails:
@@ -387,13 +440,24 @@ def title_details(external_id: str, payload: Any) -> TitleDetails:
                     if row["block_id"] and row["set_id"] else row["path"])
             season_paths.append({"name": row["name"], "number": row["number"],
                                  "path": row["path"], "episodes_path": feed})
-    # The programme's first item can be a clip: a single-video programme takes
-    # its video from its main set instead (provider.details resolves it).
+    # The programme's first item can be a clip. A single-video programme, or a
+    # film listed beside other sets, takes its video from its main set instead
+    # (provider.details resolves it). The ContentSet holds that set only, so it
+    # comes before episodes.json.
     first_video = video_page(payload.get("first_item_path"))
-    main = single_set(payload.get("blocks")) if media_type == "tv" and not season_paths else None
-    single = main is not None
+    sets = _labelled_sets(payload.get("blocks"), name)
+    main = None
+    if (media_type == "tv" and not season_paths) or (media_type == "movie" and len(sets) > 1):
+        main = single_set(payload.get("blocks"), name)
+    single = media_type == "tv" and main is not None
+    only_clips = bool(sets) and all(_CLIP.search(label) for _, _, label in sets)
     root = "/" + external_id.replace(":", "/")
-    single_feed = (f"{root}/{main['block_id']}/{main['set_id']}/episodes.json" if main else None)
+    single_feeds = []
+    if main:
+        if isinstance(main["path"], str) and main["path"].startswith(root + "/"):
+            single_feeds.append(main["path"])
+        if main["block_id"] and main["set_id"]:
+            single_feeds.append(f"{root}/{main['block_id']}/{main['set_id']}/episodes.json")
     extra = {
         "typology": typology,
         "plot": _text(info.get("vanity"), 600),
@@ -404,10 +468,12 @@ def title_details(external_id: str, payload: Any) -> TitleDetails:
         "subgenres": list(_names(info.get("subgenres"))),
         "metadata_only": False,
         "season_paths": season_paths,
-        # A single-video tv programme gets its page from single_feed (see provider).
-        "video_page_url": first_video if media_type == "movie" else None,
+        # With single_feeds the page is resolved from them (see provider).
+        "video_page_url": (first_video if media_type == "movie" and not single_feeds
+                           and not only_clips else None),
         "download_scope": "single" if single else None,
-        "single_feed": single_feed,
+        "single_feeds": single_feeds,
+        "single_set_id": main["set_id"] if main else None,
         # Declared by the programme only: its videos decide (see video_drm).
         "programme_drm": _explicit_drm(info) or None,
     }
@@ -418,13 +484,15 @@ def title_details(external_id: str, payload: Any) -> TitleDetails:
         year=_year(info.get("year")) or _details_year(info.get("details")),
         genres=_names(info.get("genres")) or ((typology,) if typology else ()),
         # Only a single-item programme (a film) has one meaningful running time.
-        duration=_duration(payload.get("first_item_duration")) if media_type == "movie" else None,
+        duration=(_duration(payload.get("first_item_duration"))
+                  if media_type == "movie" and extra["video_page_url"] else None),
         poster=_poster(info.get("images")),
         backdrop=_backdrop(info.get("images")),
         page_url=BASE_URL + "/" + external_id.replace(":", "/"),
         seasons=_seasons(payload.get("blocks")) if media_type == "tv" else (),
-        downloadable=not drm,
-        download_disabled_reason="Il contenuto RaiPlay è protetto da DRM" if drm else None,
+        downloadable=not drm and not only_clips,
+        download_disabled_reason=("Il contenuto RaiPlay è protetto da DRM" if drm
+                                  else "RaiPlay offre solo clip per questo titolo" if only_clips else None),
         extra={k: v for k, v in extra.items() if v not in (None, [], "")},
     )
     sanitize(details.to_legacy())

@@ -1,0 +1,150 @@
+{
+  "programme": {
+    "name": "Doc Celebration Show",
+    "id": "Page-ad7e5c95-49c2-43c6-9bf6-abb825090ce2",
+    "path_id": "/programmi/doccelebrationshow.json",
+    "first_item_path": "/video/2026/12/Luca-Argentero-il-ringraziamento-alla-sanita-italiana---Doc-Celebration-Show-21122026-a3ab9623-43c7-41f8-9493-8e5733a76225.json",
+    "first_item_duration": "00:02:58",
+    "program_info": {
+      "name": "Doc Celebration Show",
+      "typology": "Programmi Tv",
+      "layout": "multi",
+      "rights_management": {
+        "rights": {
+          "offline": {},
+          "geoprotection": {}
+        }
+      },
+      "year": "2026"
+    },
+    "blocks": [
+      {
+        "type": "RaiPlay Multimedia Block",
+        "name": "Clip",
+        "id": "PublishingBlock-2480c450-96ce-4925-8996-9dd4804ed204",
+        "sets": [
+          {
+            "name": "Clip",
+            "id": "ContentSet-1fe18358-e6df-4ea7-83f8-168b76b6260b",
+            "type": "RaiPlay Content Set",
+            "episode_size": {
+              "label": "15 video",
+              "number": 15
+            },
+            "path_id": "/programmi/doccelebrationshow/ContentSet-1fe18358-e6df-4ea7-83f8-168b76b6260b.json"
+          }
+        ]
+      },
+      {
+        "type": "RaiPlay Multimedia Block",
+        "name": "Puntata",
+        "id": "PublishingBlock-2d555952-6d9b-40a5-994e-a09541bf788f",
+        "sets": [
+          {
+            "name": "Puntata",
+            "id": "ContentSet-77956cea-885a-4c7f-bcf6-d3517b5a9528",
+            "type": "RaiPlay Multimedia Set",
+            "episode_size": {
+              "label": "1 puntata",
+              "number": 1
+            },
+            "path_id": "/programmi/doccelebrationshow/ContentSet-77956cea-885a-4c7f-bcf6-d3517b5a9528.json"
+          }
+        ]
+      }
+    ]
+  },
+  "content_set": {
+    "name": "Puntata",
+    "ID": "ContentSet-77956cea-885a-4c7f-bcf6-d3517b5a9528",
+    "items": [
+      {
+        "id": "ContentItem-7ca61203-4365-40c8-a2d8-6bf2496b4b44",
+        "path_id": "/video/2026/12/Doc-Celebration-Show---Puntata-del-21122026-7ca61203-4365-40c8-a2d8-6bf2496b4b44.json",
+        "rights_management": {
+          "rights": {
+            "offline": {},
+            "drm": {},
+            "geoprotection": {}
+          }
+        },
+        "type": "RaiPlay Video Item",
+        "forma": "Integrale",
+        "weblink": "/video/2026/12/Doc-Celebration-Show---Puntata-del-21122026-7ca61203-4365-40c8-a2d8-6bf2496b4b44.html",
+        "toptitle": "Puntata del 21/12/2026",
+        "subtitle": "St 2026 - Doc Celebration Show",
+        "name": "Doc Celebration Show - Puntata del 21/12/2026",
+        "login_required": true,
+        "duration": "02:21:23",
+        "season": "2026",
+        "episode": "",
+        "episode_title": "Puntata del 21/12/2026",
+        "label": ""
+      }
+    ]
+  },
+  "episodes": {
+    "name": "Doc Celebration Show",
+    "id": "Page-ad7e5c95-49c2-43c6-9bf6-abb825090ce2",
+    "seasons": [
+      {
+        "id": "PublishingBlock-2480c450-96ce-4925-8996-9dd4804ed204",
+        "label": "Clip",
+        "type": "RaiPlay Multimedia Block",
+        "path": "/programmi/doccelebrationshow/clip/clip",
+        "episodes": [
+          {
+            "id": "ContentSet-1fe18358-e6df-4ea7-83f8-168b76b6260b",
+            "label": "Clip",
+            "type": "RaiPlay Content Set",
+            "path": "/programmi/doccelebrationshow/clip/clip",
+            "section": "sezione programma Clip",
+            "sub_section": "sottosezione programma Clip",
+            "cards": []
+          }
+        ]
+      },
+      {
+        "id": "PublishingBlock-2d555952-6d9b-40a5-994e-a09541bf788f",
+        "label": "Puntata",
+        "type": "RaiPlay Multimedia Block",
+        "path": "/programmi/doccelebrationshow/puntata/puntata",
+        "episodes": [
+          {
+            "id": "ContentSet-77956cea-885a-4c7f-bcf6-d3517b5a9528",
+            "label": "Puntata",
+            "type": "RaiPlay Multimedia Set",
+            "path": "/programmi/doccelebrationshow/puntata/puntata",
+            "section": "sezione programma Puntata",
+            "sub_section": "sottosezione programma Puntata",
+            "cards": [
+              {
+                "id": "ContentItem-7ca61203-4365-40c8-a2d8-6bf2496b4b44",
+                "path_id": "/video/2026/12/Doc-Celebration-Show---Puntata-del-21122026-7ca61203-4365-40c8-a2d8-6bf2496b4b44.json",
+                "rights_management": {
+                  "rights": {
+                    "offline": {},
+                    "drm": {},
+                    "geoprotection": {}
+                  }
+                },
+                "type": "RaiPlay Video Item",
+                "forma": "Integrale",
+                "weblink": "/video/2026/12/Doc-Celebration-Show---Puntata-del-21122026-7ca61203-4365-40c8-a2d8-6bf2496b4b44.html",
+                "toptitle": "Puntata del 21/12/2026",
+                "subtitle": "St 2026 - Doc Celebration Show",
+                "name": "Doc Celebration Show - Puntata del 21/12/2026",
+                "login_required": true,
+                "duration": "02:21:23",
+                "season": "2026",
+                "episode": "",
+                "episode_title": "Puntata del 21/12/2026",
+                "label": "Puntata"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
