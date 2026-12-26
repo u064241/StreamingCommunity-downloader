@@ -60,6 +60,9 @@ function rememberRecentTitle(tp) {
     }
   }
   _saveRecentTitles(tp.source, [record, ...list.filter(i => i !== known)].slice(0, RECENT_MAX));
+  // Metadata can land after the user already went back: the row was drawn
+  // without this title, and nothing else would redraw it until the next visit.
+  if (tp.source === currentSource) renderRecentTitles();
 }
 
 // On the source's own landing view: not over a search, a catalogue section or
