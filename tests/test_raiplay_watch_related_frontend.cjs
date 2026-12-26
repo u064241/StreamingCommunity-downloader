@@ -63,13 +63,13 @@ test('a RaiPlay card with its public page shows "Guarda" like StreamingCommunity
   assert.doesNotMatch(html, /search:watch"/, 'RaiPlay must not ask StreamingCommunity for a watch URL');
 });
 
-test('a RaiPlay film card has Riproduci and a download button that opens its title page', () => {
+test('a RaiPlay film card has Riproduci and a download button that starts the download', () => {
   const app = create();
   const [html] = cardsFor(app, [
     {id: 'programmi:filmesempio', source: 'raiplay', type: 'movie', name: 'Film', page_url: 'https://www.raiplay.it/programmi/filmesempio'}]);
   assert.match(html, /class="card-watch"/);
   assert.match(html, /class="card-download"/);
-  assert.match(html, /data-action="search:open"/);
+  assert.match(html, /data-action="search:download"/);
 });
 
 test('video_page_url is the fallback when the card has no page_url', () => {

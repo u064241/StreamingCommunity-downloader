@@ -239,11 +239,12 @@ function _cardWatchAttrs(item, source) {
 // action: the handler that reads the index. A page with its own card list
 // (the archive) names its own, so the index never reaches _searchResults.
 function _cardDownloadAttrs(item, idx, source, action = 'search:download') {
-  // RaiPlay: whether a title is downloadable (and which part - a single video,
-  // a season, the programme's main video) is only known on its title page, so
-  // the card opens that page, as an upcoming series does.
+  // RaiPlay: a film downloads from the card, as on StreamingCommunity. A series
+  // opens its title page, where the season or episodes are chosen: which part
+  // is downloadable is only known there.
   if (source === 'raiplay') {
     if (item.coming_soon) return null;
+    if (item.type === 'movie') return raiPlayPageUrl(item) ? {action, idx: String(idx)} : null;
     return action === 'search:download' ? {action: 'search:open', idx: String(idx)} : null;
   }
   if (item.coming_soon || source !== 'streamingcommunity' || item.id == null) return null;
@@ -1417,6 +1418,11 @@ async function downloadSeriesItem(item) {
 
 function downloadFilmItem(item) {
   if (!item || item.type !== 'movie' || item.coming_soon) return;
+  if ((item.source || currentSource) === 'raiplay') {
+    const url = raiPlayPageUrl(item);
+    if (url) startFilmDownload(item.id, item.name, itemYear(item), null, null, null, item.poster || null, 'raiplay', url);
+    return;
+  }
   // year is a string on the server (FilmDownloadRequest), as on the title page.
   startFilmDownload(item.id, item.name, itemYear(item), null, null, null, item.poster || null);
 }

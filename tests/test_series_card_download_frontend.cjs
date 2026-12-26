@@ -92,4 +92,9 @@ test('a RaiPlay card has a download button that opens its title page; In arrivo 
   assert.deepEqual(JSON.parse(JSON.stringify(app.run(`_cardDownloadAttrs(${JSON.stringify(title)}, 2, 'raiplay')`))),
     {action: 'search:open', idx: '2'});
   assert.equal(app.run(`_cardDownloadAttrs({id: 'x', type: 'movie', coming_soon: true}, 0, 'raiplay')`), null);
+  // A film downloads from the card, as on StreamingCommunity.
+  const film = {id: 'programmi:film', type: 'movie', page_url: 'https://www.raiplay.it/programmi/film'};
+  assert.deepEqual(JSON.parse(JSON.stringify(app.run(`_cardDownloadAttrs(${JSON.stringify(film)}, 3, 'raiplay')`))),
+    {action: 'search:download', idx: '3'});
+  assert.equal(app.run(`_cardDownloadAttrs({id: 'x', type: 'movie'}, 0, 'raiplay')`), null, 'no page, no button');
 });
