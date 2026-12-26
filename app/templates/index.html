@@ -246,6 +246,12 @@
               </button>
             </div>
             <div class="pg-bar-end">
+              <!-- Always visible: where a delete goes is a choice the user should see
+                   before selecting anything. Unchecked = Recycle Bin (the default). -->
+              <label class="form-check form-check-inline m-0 small" title="Spuntato: il file non si recupera dal cestino">
+                <input class="form-check-input" type="checkbox" id="fm-permanent-delete">
+                <span data-i18n="files.permanentToggle">Elimina definitivamente (senza cestino)</span>
+              </label>
               <span class="text-muted d-none d-md-inline" style="font-size:11px">
                 <i class="ti ti-drag-drop me-1"></i><span data-i18n="ui.files.dragToMove">Trascina per spostare</span>
               </span>
@@ -261,10 +267,6 @@
             <button class="btn btn-sm btn-outline-danger" id="fm-batch-delete-btn">
               <i class="ti ti-trash me-1"></i><span data-i18n="dynamic.hint3">Elimina</span>
             </button>
-            <label class="form-check form-check-inline m-0 small" title="Senza cestino: il file non si recupera">
-              <input class="form-check-input" type="checkbox" id="fm-permanent-delete">
-              <span data-i18n="files.permanentToggle">Elimina definitivamente (senza cestino)</span>
-            </label>
             <button class="btn btn-sm btn-ghost-secondary" id="fm-deselect-btn">
               <i class="ti ti-x me-1"></i><span data-i18n="ui.deselect">Deseleziona</span>
             </button>
