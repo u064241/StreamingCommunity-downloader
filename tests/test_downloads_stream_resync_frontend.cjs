@@ -106,11 +106,11 @@ function pauseApp(jobs) {
     card: id => app.run(`_buildJobCard(_jobs.get('${id}'))`)};
 }
 
-test('a film group, running alone, offers Pausa; paused, Riprendi and Annulla', () => {
+test('a film group, running alone, offers Pausa on the heading and on its card', () => {
   const app = pauseApp([{job_id:'a', type:'film', title:'Film', status:'running', batch_id:'b'}]);
   assert.match(app.group(), /jobs:pauseGroup/);
   assert.doesNotMatch(app.group(), /jobs:resumeGroup/);
-  assert.doesNotMatch(app.card('a'), /jobs:pause"/, 'one Pausa, on the heading');
+  assert.match(app.card('a'), /jobs:pause"/, 'a film pauses on its own card too');
   app.send({type:'job_status', job_id:'a', status:'paused'});
   assert.match(app.group(), /jobs:resumeGroup/);
   assert.match(app.group(), /jobs:cancelGroup/);

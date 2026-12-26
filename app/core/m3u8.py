@@ -1559,7 +1559,8 @@ class M3U8_Downloader:
         if self.audio_track_urls:
             for i, track in enumerate(self.audio_track_urls):
                 lang = track.get("language", "und")
-                phase_label = f"audio_{lang}"
+                # One phase for every track; the card shows a single "Audio" step.
+                phase_label = "audio"
                 if bar and hasattr(bar, "emit_status"):
                     bar.emit_status(phase_label)
                 audio_path = os.path.join(self.temp_dir, f"_audio_{i}.mp4")

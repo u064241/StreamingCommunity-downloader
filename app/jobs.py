@@ -550,8 +550,12 @@ class JobManager:
 
     @staticmethod
     def _compute_phases(audio_languages: list) -> list:
-        """Return the ordered list of phase names that will be emitted for this job."""
-        steps = ["video", "joining"] + [f"audio_{l}" for l in (audio_languages or ["ita"])] + ["merging", "done"]
+        """Return the ordered list of phase names that will be emitted for this job.
+
+        All the audio tracks are one "audio" phase, however many languages: the
+        card shows one step for them. The languages are logged per track instead.
+        """
+        steps = ["video", "joining", "audio", "merging", "done"]
         if get_settings().get("video_conversion", "copy") != "copy":
             steps.insert(-1, "converting")
         return steps

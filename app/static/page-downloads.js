@@ -188,13 +188,11 @@ const PHASE_BORDER_MAP = {
   error:'var(--danger)', cancelled:'var(--text-dim)',
 };
 
-// Short by design: these are cells on a rail, not sentences. An audio phase
-// is named by its language alone - "ITA" reads faster than "Audio ITA" when
-// there are three of them in a row.
+// Short by design: these are cells on a rail, not sentences. All audio tracks
+// are one phase, "audio", whatever languages they are in.
 function _stepLabel(phase) {
   const map = { get converting() { return window.t("dynamic.ui6"); }, video:'Video', joining:'Join', merging:'Merge', get done() { return window.t("dynamic.ui11"); }, audio:'Audio' };
   if (map[phase]) return map[phase];
-  if (phase && phase.startsWith('audio_')) return 'Audio ' + phase.slice(6).toUpperCase();
   return phase;
 }
 
@@ -524,16 +522,18 @@ function _buildJobGroup(batchId, label, jobs) {
 // (#43). With nothing in line - a film, the last episodes of a season - it
 // stops the downloads in progress instead, which start again on resume. The
 // server decides the same way (app/jobs.py, _hold).
-const _pausedText = j => window.t(j.batch_id ? 'dynamic.hint1' : 'ui.dl.pausedSingle');
+// A film is a batch of one, but it is paused on its own card as well.
+const _pausedText = j => window.t(j.batch_id && j.type !== 'film' ? 'dynamic.hint1' : 'ui.dl.pausedSingle');
 
 // Not while it converts: the file is already in the library by then.
 function _canPauseRunning(j) {
   return j.status === 'running' && (_jobPhases[j.job_id] || j.progress?.phase) !== 'converting';
 }
 
-// A download in a group is paused from the group's heading.
+// A download in a group is paused from the group's heading; a film, a group of
+// one, also from its own card.
 function _jobPauseBtnHtml(j) {
-  if (j.batch_id) return '';
+  if (j.batch_id && j.type !== 'film') return '';
   if (j.status === 'paused') return `<button class="btn btn-sm btn-outline-primary ms-1" data-action="jobs:resume"
       data-job="${j.job_id}" title="${window.t('dynamic.extra53')}"><i class="ti ti-player-play"></i></button>`;
   if (j.status !== 'queued' && !_canPauseRunning(j)) return '';
@@ -757,7 +757,7 @@ function handlePhaseEvent(jobId, phase) {
   const bar = document.getElementById(`job-bar-${jobId}`);
   if (bar) {
     bar.className = `progress-bar ${_phaseBar(phase)} progress-bar-striped progress-bar-animated job-progress-bar`;
-    const isIndeterminate = phase === 'joining' || phase === 'merging' || phase.startsWith('audio_');
+    const isIndeterminate = phase === 'joining' || phase === 'merging' || phase === 'audio';
     if (isIndeterminate) bar.style.width = '100%';
     if (phase === 'converting') bar.style.width = '0%';
   }
