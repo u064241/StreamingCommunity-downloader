@@ -121,7 +121,8 @@ def test_pause_is_saved_lets_the_app_close_and_comes_back(panel, request_):
 
     panel.start()
     new = panel.job()
-    assert new.status == "paused" and new.job_id != old.job_id
+    # Same id as before the restart: its staging folder is the resume's.
+    assert new.status == "paused" and new.job_id == old.job_id
     assert (new.title, new.type, new.source, new.external_id, new.season, new.episode_number) == (
         old.title, old.type, old.source, old.external_id, old.season, old.episode_number)
     assert len(panel.runs) == 1

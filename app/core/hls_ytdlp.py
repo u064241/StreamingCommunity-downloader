@@ -70,10 +70,12 @@ def download_playlist(url: str, out_path: str, *, work_dir: str, ext: str, refer
         raise HlsEngineError(f"sorgente in pausa ({reason}): downloader interno")
 
     work = Path(work_dir)
-    shutil.rmtree(work, ignore_errors=True)
+    # Not wiped here: after a pause the fragments yt-dlp left are what it resumes.
+    # The job's temp dir is private to it, and the job removes it when it ends.
     work.mkdir(parents=True, exist_ok=True)
     ext = ext.lstrip(".")  # container.extension() returns ".mp4"; yt-dlp wants "mp4"
     count = connections_for(connections)
+    keep_work = False
     try:
         outputs, returncode, stderr = _run(url, work, ext, count, referer, cancel_event,
                                            progress_factory, phase)
@@ -91,14 +93,21 @@ def download_playlist(url: str, out_path: str, *, work_dir: str, ext: str, refer
             shutil.move(str(produced[-1]), out_path)
         except OSError as exc:
             raise HlsEngineError(f"yt-dlp HLS: spostamento del file non riuscito ({exc})") from exc
+    except DownloadCancelledError:
+        # A pause stops here too, and the fragments are its resume. A cancel
+        # leaves them to the job's temp cleanup.
+        keep_work = True
+        raise
     except (ytdlp_update.YtdlpMissingError, ytdlp_update.YtdlpBusyError) as exc:
         raise HlsEngineError(str(exc)) from exc
-    except (HlsEngineError, DownloadCancelledError):
+    except HlsEngineError:
         raise
     except Exception as exc:  # noqa: BLE001 - any engine failure means fallback
         raise HlsEngineError(f"yt-dlp HLS: {exc}") from exc
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        # A failed run leaves nothing to resume: the fallback starts clean.
+        if not keep_work:
+            shutil.rmtree(work, ignore_errors=True)
 
 
 def _run(url, work, ext, count, referer, cancel_event, progress_factory, phase):

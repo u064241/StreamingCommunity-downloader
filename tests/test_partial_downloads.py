@@ -26,7 +26,8 @@ def test_discard_removes_only_partials_of_the_stem(tmp_path):
     stem = "Titolo S01E02"
     partials = [_touch(tmp_path / n) for n in (
         f"{stem}.mp4.part", f"{stem}.mp4.ytdl", f"{stem}.temp.mp4",
-        f"{stem}.f137.mp4", f"{stem}.f251.webm.part")]
+        f"{stem}.f137.mp4", f"{stem}.f251.webm.part", f"{stem}.f137.mp4.part-Frag3",
+        f"{stem}.f137.mp4-Frag0")]
     keep = [_touch(tmp_path / n) for n in (
         f"{stem}.mp4", "Altro titolo.mp4.part", f"{stem}.f.mp4")]
 

@@ -87,3 +87,17 @@ class PausedBatchStore:
     def list_all(self) -> list[dict]:
         with self._lock:
             return [dict(e) for e in self._entries]
+
+def paused_job_ids(store: "PausedBatchStore") -> frozenset:
+    """Job ids of the paused downloads saved in *store*.
+
+    A restart rebuilds each one under the id it had, so its staging folder
+    (TMP_DIR/<id>) is what the resume continues from and must survive the
+    startup purge.
+    """
+    ids = set()
+    for entry in store.list_all():
+        for item in ((entry.get("recipe") or {}).get("items") or []):
+            if item.get("job_id"):
+                ids.add(item["job_id"])
+    return frozenset(ids)

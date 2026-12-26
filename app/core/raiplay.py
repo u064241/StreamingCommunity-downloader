@@ -323,7 +323,8 @@ def download(url: str, title: str, output_dir: str, *, temp_dir=None,
         raise
 
 
-_PARTIAL_NAME = re.compile(r"\.(part|ytdl)$|\.temp\.[^.]+$|\.f\d+\.[^.]+(\.part)?$", re.IGNORECASE)
+# "-FragN" (or ".part-FragN"): the fragments of a DASH/HLS stream, left by a pause or a cancel.
+_PARTIAL_NAME = re.compile(r"\.(part|ytdl)$|\.temp\.[^.]+$|\.f\d+\.[^.]+(\.part)?$|-Frag\d+$", re.IGNORECASE)
 
 
 def discard_partials(target_dir: Path, stem: str) -> list[str]:

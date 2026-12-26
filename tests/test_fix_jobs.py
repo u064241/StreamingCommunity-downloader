@@ -656,7 +656,7 @@ def test_the_lifespan_clears_staging_first_and_stops_the_downloads_last(monkeypa
     # offline: the test must never reach t.me or telegra.ph.
     monkeypatch.setattr(domain_recovery, "run_check", lambda *a, **k: {})
     monkeypatch.setattr(main_module, "check_writable_paths", lambda: order.append("check"))
-    monkeypatch.setattr(manager, "purge_stale_temp", lambda: order.append("purge") or 0)
+    monkeypatch.setattr(manager, "purge_stale_temp", lambda *a, **k: order.append("purge") or 0)
     monkeypatch.setattr(main_module.db, "run_migrations", lambda: order.append("migrate"))
     monkeypatch.setattr(main_module.requests_service, "register_job_listener", lambda: None)
     monkeypatch.setattr(main_module.requests_service, "reconcile_orphaned_requests", lambda: None)

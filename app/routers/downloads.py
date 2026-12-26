@@ -409,7 +409,7 @@ def _item_submits(recipe: dict) -> list:
         def submit(batch_id):
             common = dict(user_id=recipe["user_id"], batch_id=batch_id,
                           batch_kind=recipe["batch_kind"], batch_label=recipe["label"],
-                          year=item["year"])
+                          year=item["year"], job_id=item.get("job_id"))
             if item["type"] == "raiplay":
                 return job_manager.submit_raiplay(
                     item["url"], item["title"], season=item["season"],

@@ -1166,10 +1166,14 @@ class JobManager:
             logger.info("Shutdown: %d job(s) cancelled, all download workers stopped", cancelled)
         return not still_running
 
-    def purge_stale_temp(self) -> int:
-        """Clear what earlier runs left in TMP_DIR (see purge_stale_temp_dirs)."""
+    def purge_stale_temp(self, keep_extra=frozenset()) -> int:
+        """Clear what earlier runs left in TMP_DIR (see purge_stale_temp_dirs).
+
+        *keep_extra*: job ids of paused downloads saved for a resume (see
+        app.paused_batches.paused_job_ids); their staging folders stay.
+        """
         with self._lock:
-            keep = frozenset(self._jobs)
+            keep = frozenset(self._jobs) | frozenset(keep_extra)
         return purge_stale_temp_dirs(keep)
 
     def _park(self, job: DownloadJob, fn, args, kwargs) -> bool:
@@ -1448,12 +1452,15 @@ class JobManager:
         """Build a job. ``meta`` carries the notification fields declared on
         DownloadJob (batch_id, user_id, season, …); unknown keys raise, which is
         the point — a typo must not silently vanish."""
+        # A job restored after a restart keeps the id it had: its staging folder
+        # (TMP_DIR/<id>) is what the resume continues from.
+        job_id = meta.pop("job_id", None) or str(uuid.uuid4())
         meta["source"] = download_source(type_, meta.get("source"))
         now = datetime.now(timezone.utc)
         sa = scheduled_at.replace(tzinfo=timezone.utc) if scheduled_at and scheduled_at.tzinfo is None else scheduled_at
         status = "scheduled" if sa and sa > now else "queued"
         return DownloadJob(
-            job_id=str(uuid.uuid4()),
+            job_id=job_id,
             title=title,
             type=type_,
             status=status,
@@ -1476,7 +1483,7 @@ class JobManager:
                     user_id: int = None,
                     tmdb_id: int = None, *, source: str = "streamingcommunity",
                     batch_id: str = None, batch_kind: str = None,
-                    batch_label: str = None) -> str:
+                    batch_label: str = None, job_id: str = None) -> str:
         from app.core.film import download_film
 
         # A film is a batch of one: the group heading carries Pausa/Annulla,
@@ -1485,7 +1492,7 @@ class JobManager:
                              phases=self._compute_phases(audio_languages or ["ita"]),
                              user_id=user_id, media_label=title, year=year,
                              external_id=str(id_film), source=source,
-                             batch_id=batch_id, batch_kind=batch_kind, batch_label=batch_label)
+                             batch_id=batch_id, batch_kind=batch_kind, batch_label=batch_label, job_id=job_id)
         return self._submit_job(
             job, download_film,
             id_film, title, domain,
@@ -1505,7 +1512,7 @@ class JobManager:
                        user_id: int = None, *, season: int = None,
                        episode_number: str = None, episode_title: str = None,
                        external_id: str = None, batch_id: str = None,
-                       batch_kind: str = None, batch_label: str = None) -> str:
+                       batch_kind: str = None, batch_label: str = None, job_id: str = None) -> str:
         from app.core.raiplay import download
         is_episode = season is not None
         label = (f"{title} S{season:02d}E{int(episode_number):02d}" if is_episode and episode_number else title)
@@ -1515,7 +1522,7 @@ class JobManager:
                              phases=["downloading"], user_id=user_id,
                              media_label=title, year=year, external_id=external_id or url,
                              season=season, episode_number=episode_number, source="raiplay",
-                             batch_id=batch_id, batch_kind=batch_kind, batch_label=batch_label)
+                             batch_id=batch_id, batch_kind=batch_kind, batch_label=batch_label, job_id=job_id)
         return self._submit_job(
             job, download, url, title, _get_library_path("tv" if is_episode else "film"),
             temp_dir=str(TMP_DIR / job.job_id),
@@ -1533,7 +1540,7 @@ class JobManager:
                        strict_audio: bool = False,
                        user_id: int = None, batch_id: str = None,
                        batch_kind: str = None, batch_label: str = None,
-                       tmdb_id: int = None, *, source: str = "streamingcommunity") -> str:
+                       tmdb_id: int = None, *, source: str = "streamingcommunity", job_id: str = None) -> str:
         from app.core.tv import download_episode, fmt_ep
 
         ep = eps[ep_index]
@@ -1546,7 +1553,7 @@ class JobManager:
                              user_id=user_id, batch_id=batch_id, batch_kind=batch_kind,
                              batch_label=batch_label, media_label=tv_name, year=year,
                              season=season, episode_number=str(ep["n"]),
-                             external_id=str(tv_id), source=source)
+                             external_id=str(tv_id), source=source, job_id=job_id)
         return self._submit_job(
             job, download_episode,
             tv_id, eps, ep_index, domain, token, tv_name, season,
@@ -1573,7 +1580,7 @@ class JobManager:
                              strict_audio: bool = False,
                              user_id: int = None, batch_id: str = None,
                              batch_kind: str = None, batch_label: str = None,
-                             *, source: str = "animeunity") -> str:
+                             *, source: str = "animeunity", job_id: str = None) -> str:
         from app.core.animeunity import download_anime_episode
 
         ep_num = episode.get("number", "?")
@@ -1582,7 +1589,7 @@ class JobManager:
                              phases=self._compute_phases(audio_languages or ["ita"]),
                              user_id=user_id, batch_id=batch_id, batch_kind=batch_kind,
                              batch_label=batch_label, media_label=anime_name, year=year,
-                             episode_number=str(ep_num), external_id=str(anime_id), source=source)
+                             episode_number=str(ep_num), external_id=str(anime_id), source=source, job_id=job_id)
         return self._submit_job(
             job, download_anime_episode,
             anime_id, episode, anime_name, anime_type,

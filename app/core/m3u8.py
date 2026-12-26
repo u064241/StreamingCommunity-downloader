@@ -623,6 +623,16 @@ class M3U8_Parser:
         return None
 
 
+def _audio_phase(lang) -> str:
+    """Phase name of one audio track: ``audio_ita``, ``audio_eng``, ``audio_und``.
+
+    The job lists one "audio" step; the bar carries the language so the card
+    shows which track is downloading. Only letters and digits survive.
+    """
+    code = "".join(ch for ch in str(lang or "").lower() if ch.isalnum())[:8]
+    return f"audio_{code or 'und'}"
+
+
 class M3U8_Segments:
     def __init__(self, url, key=None, temp_dir=None, progress_factory=None, referer=None, cancel_event=None, phase=None, emit_join_phase=True):
         self.url = url
@@ -651,7 +661,8 @@ class M3U8_Segments:
         self.progress_timeout = PROGRESS_TIMEOUT
         self.max_retry = 3
         self._failed_segments = set()
-        self._prefetched = set()   # segment indices aria2c stored and counted
+        self._prefetched = set()   # segment indices aria2c stored (fetched this attempt)
+        self._counted = set()      # segment indices already on the bar: prefetched or resumed
         self._failure_streak = 0
         self._failed_lock = threading.Lock()
         self._abort = threading.Event()
@@ -1031,8 +1042,8 @@ class M3U8_Segments:
             return
         if self._abort.is_set():
             return
-        if index in self._prefetched:
-            return  # stored and counted by _aria2_prefetch
+        if index in self._counted:
+            return  # stored or resumed, and counted on the bar already
         ts_url = self.segments[index]
         ts_filename = os.path.join(self.temp_folder, f"{index}.ts")
 
@@ -1073,6 +1084,23 @@ class M3U8_Segments:
             self._bytes_fetched += downloaded_bytes
         progress_counter.update(1, bytes=downloaded_bytes)
 
+    def _count_resumed(self):
+        """Count on the bar the segments a paused attempt left on disk.
+
+        The prefetch counts only what it fetches, so a resumed download showed
+        the bar back at 0 while the earlier segments were already on disk, and
+        the loop caught them up only after aria2c had finished. They are counted
+        here, before the prefetch, and save_ts skips them (``_counted``).
+        """
+        for index in range(len(self.segments)):
+            if not self._have_segment(index):
+                continue
+            size = os.path.getsize(os.path.join(self.temp_folder, f"{index}.ts"))
+            self._counted.add(index)
+            with self._failed_lock:
+                self._bytes_fetched += size
+            self._bar.update(1, bytes=size)
+
     def _aria2_prefetch(self):
         """Fill the missing segments with aria2c when the setting asks for it. Never raises.
 
@@ -1112,6 +1140,7 @@ class M3U8_Segments:
             with self._failed_lock:
                 self._bytes_fetched += len(data)
                 self._prefetched.add(index)
+                self._counted.add(index)
             self._bar.update(1, bytes=len(data))
 
         try:
@@ -1129,12 +1158,16 @@ class M3U8_Segments:
             logger.warning("aria2c non ha completato il prefetch (%s): uso il downloader interno",
                            redact(str(exc)))
         finally:
-            hls_aria2.cleanup(work_dir)
+            # A pause keeps aria2c's files: the resume continues from them. A
+            # cancelled job's temp dir is removed with the job.
+            if not (self._cancel and self._cancel.is_set()):
+                hls_aria2.cleanup(work_dir)
         logger.info("aria2c: %d segmenti su %d pre-scaricati", stored, len(todo))
 
     def download_ts(self):
         self._failed_segments = set()
         self._prefetched = set()
+        self._counted = set()
         self._bytes_fetched = 0
         self._phase_started = time.monotonic()
         logger.info("Segment fetch %s: %d segments, connections cap %d, workers %d",
@@ -1146,6 +1179,7 @@ class M3U8_Segments:
         bar_factory = self.progress_factory or (lambda **kw: tqdm(**kw))
         progress_counter = bar_factory(total=len(self.segments), unit="seg", desc="Downloading", phase=self.phase)
         self._bar = progress_counter
+        self._count_resumed()
         self._aria2_prefetch()
         # aria2c when it delivered any segment, otherwise the built-in downloader.
         announce_engine(progress_counter, "aria2c" if self._prefetched else "interno")
@@ -1559,8 +1593,9 @@ class M3U8_Downloader:
         if self.audio_track_urls:
             for i, track in enumerate(self.audio_track_urls):
                 lang = track.get("language", "und")
-                # One phase for every track; the card shows a single "Audio" step.
-                phase_label = "audio"
+                # One step for every track ("audio" in the job's phase list); the
+                # language rides on the phase name, see _audio_phase.
+                phase_label = _audio_phase(lang)
                 if bar and hasattr(bar, "emit_status"):
                     bar.emit_status(phase_label)
                 audio_path = os.path.join(self.temp_dir, f"_audio_{i}.mp4")

@@ -42,8 +42,12 @@ def connections_for(cap: int) -> int:
 
 
 def _command(binary: str, listing: str, work_dir: str, connections: int, headers: dict) -> list[str]:
+    # --continue: a segment cut short by a pause resumes from its .aria2 control
+    # file instead of starting over. The control file is saved every second, so
+    # a killed aria2c loses at most that much.
     cmd = [binary, "-i", listing, "-d", work_dir, "-j", str(connections), "-x", "1", "-s", "1",
-           "--max-tries=3", "--retry-wait=2", "--allow-overwrite=true", "--auto-file-renaming=false",
+           "--max-tries=3", "--retry-wait=2", "--continue=true", "--auto-save-interval=1",
+           "--allow-overwrite=true", "--auto-file-renaming=false",
            "--console-log-level=notice", "--enable-color=false", "--show-console-readout=false",
            "--summary-interval=0", "--download-result=hide"]
     for name, value in headers.items():
@@ -90,6 +94,7 @@ def fetch_chunk(binary: str, items: list[tuple[int, str]], headers: dict, connec
                 pass
 
     pushed = False
+    killed = False
 
     def deliver_reported() -> None:
         """Hand over the files aria2c's log says are complete so far."""
@@ -130,6 +135,7 @@ def fetch_chunk(binary: str, items: list[tuple[int, str]], headers: dict, connec
                 if pushed:
                     proc.kill()
                     proc.wait()
+                    killed = True
                     break
         finally:
             if proc.poll() is None:
@@ -139,9 +145,12 @@ def fetch_chunk(binary: str, items: list[tuple[int, str]], headers: dict, connec
         output = b"\n".join(line for line in log.read().split(b"\n") if not _COMPLETE.search(line))
     pushback = pushed or bool(_PUSHBACK.search(output))
     for index, _url in items:
-        deliver(index)
         path = os.path.join(work_dir, f"seg{index}.bin")
-        if os.path.exists(path):
+        # A file aria2c was killed in the middle of is not a segment: it is left
+        # for the next run to continue. Only a clean exit makes the rest whole.
+        if not killed:
+            deliver(index)
+        if os.path.exists(path) and not killed:
             try:
                 os.remove(path)
             except OSError:

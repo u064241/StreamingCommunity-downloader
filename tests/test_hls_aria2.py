@@ -180,3 +180,96 @@ def test_pushback_stops_aria2c_while_it_runs(monkeypatch, tmp_path):
     pushback = hls_aria2.fetch_chunk("aria2c", items, {}, 2, str(tmp_path / "w"), lambda i, p: None)
     assert pushback is True
     assert len(procs) == 1 and procs[0].killed is True
+
+
+def test_command_resumes_segments_cut_short():
+    # Without --continue aria2c starts a segment over, even with its files on disk.
+    cmd = hls_aria2._command("aria2c", "list.txt", "work", 4, {})
+    assert "--continue=true" in cmd
+    assert "--auto-save-interval=1" in cmd
+
+
+class _InterruptedProcess:
+    """aria2c caught mid-segment by a pause: a partial file, its control file, then it hangs."""
+
+    def __init__(self, cmd, stdout=None, stderr=None, **kwargs):
+        self.work_dir = cmd[cmd.index("-d") + 1]
+        self.cancel = None
+        self.killed = False
+
+    def poll(self):
+        if self.cancel is not None:
+            self.cancel.set()
+        if not os.path.exists(os.path.join(self.work_dir, "seg0.bin")):
+            with open(os.path.join(self.work_dir, "seg0.bin"), "wb") as out:
+                out.write(b"partial")
+            with open(os.path.join(self.work_dir, "seg0.bin.aria2"), "wb") as out:
+                out.write(b"control")
+        return None
+
+    def wait(self):
+        return 0
+
+    def kill(self):
+        self.killed = True
+
+
+def test_pause_keeps_the_partial_segment_for_the_resume(monkeypatch, tmp_path):
+    import threading
+    monkeypatch.setattr(hls_aria2.time, "sleep", lambda s: None)
+    proc_box = {}
+
+    def make(cmd, stdout=None, stderr=None, **kwargs):
+        proc = _InterruptedProcess(cmd, stdout=stdout, stderr=stderr, **kwargs)
+        proc.cancel = cancel
+        proc_box["proc"] = proc
+        return proc
+
+    cancel = threading.Event()
+    monkeypatch.setattr(hls_aria2.subprocess, "Popen", make)
+    stored = []
+    result = hls_aria2.fetch_chunk("aria2c", [(0, "https://h/0.ts")], {}, 1,
+                                   str(tmp_path / "w"), lambda i, p: stored.append(i), cancel)
+    assert result is False
+    assert stored == []
+    assert proc_box["proc"].killed
+    work = tmp_path / "w"
+    assert (work / "seg0.bin").read_bytes() == b"partial"
+    assert (work / "seg0.bin.aria2").exists()
+
+
+class _PushbackProcess:
+    """aria2c writes a partial segment and a 429 line, then never exits on its own."""
+
+    def __init__(self, cmd, stdout=None, stderr=None, **kwargs):
+        self.work_dir = cmd[cmd.index("-d") + 1]
+        self.log = stdout
+        self.said = False
+        self.killed = False
+
+    def poll(self):
+        if not self.said:
+            self.said = True
+            with open(os.path.join(self.work_dir, "seg0.bin"), "wb") as out:
+                out.write(b"partial")
+            self.log.write(b"[ERROR] HTTP 429 Too Many Requests\n")
+            self.log.flush()
+        return None
+
+    def wait(self):
+        return 0
+
+    def kill(self):
+        self.killed = True
+
+
+def test_pushback_kill_does_not_hand_over_a_partial_segment(monkeypatch, tmp_path):
+    # A kill on pushback leaves the segment in progress on disk. It is not a
+    # finished file and must never reach the store.
+    monkeypatch.setattr(hls_aria2.time, "sleep", lambda s: None)
+    monkeypatch.setattr(hls_aria2.subprocess, "Popen", _PushbackProcess)
+    stored = []
+    pushback = hls_aria2.fetch_chunk("aria2c", [(0, "https://h/0.ts")], {}, 1,
+                                     str(tmp_path / "w"), lambda i, p: stored.append(i))
+    assert pushback is True
+    assert stored == []

@@ -486,3 +486,42 @@ def test_aria2_engine_is_announced_before_the_prefetch_runs(
 
     assert seen_at_fetch and seen_at_fetch[0] == ["aria2c"]
     assert [e["engine"] for e in events if e.get("type") == "engine"][-1] == "aria2c"
+
+
+def test_a_resumed_attempt_shows_the_saved_segments_on_the_bar_before_the_prefetch(
+        tmp_path, segment_server, no_sleep, monkeypatch):
+    """A paused attempt left segments 0 and 1 on disk: the bar must already show
+    them when aria2c starts, not restart at 0 and catch up after it finishes."""
+    _, calls = segment_server
+    _aria2_on(monkeypatch, deliver={2, 3})
+    seg = _segments(tmp_path, count=4)
+    os.makedirs(seg.temp_folder, exist_ok=True)
+    for index in (0, 1):
+        with open(os.path.join(seg.temp_folder, f"{index}.ts"), "wb") as fh:
+            fh.write(b"r" * 5)
+    bars = []
+    seg.progress_factory = lambda **kw: bars.append(_Bar(**kw)) or bars[-1]
+    seen_at_fetch = []
+    real_fetch = m3u8.hls_aria2.fetch_chunk
+
+    def fetch_and_look(*args, **kwargs):
+        seen_at_fetch.append((bars[0].n, bars[0].bytes))
+        return real_fetch(*args, **kwargs)
+
+    monkeypatch.setattr(m3u8.hls_aria2, "fetch_chunk", fetch_and_look)
+
+    seg.download_ts()
+
+    assert seen_at_fetch == [(2, 2 * 5)]
+    assert calls == []                      # the loop has nothing left to fetch
+    assert bars[0].n == 4 and bars[0].bytes == 2 * 5 + 2 * 7
+    assert seg._bytes_fetched == 2 * 5 + 2 * 7
+    assert seg._missing_segments() == []
+
+
+def test_audio_phase_carries_the_track_language_and_stays_safe():
+    assert m3u8._audio_phase("ita") == "audio_ita"
+    assert m3u8._audio_phase("ENG") == "audio_eng"
+    assert m3u8._audio_phase("ita-forced") == "audio_itaforce"  # cut at 8 chars
+    assert m3u8._audio_phase(None) == "audio_und"
+    assert m3u8._audio_phase("../x y") == "audio_xy"

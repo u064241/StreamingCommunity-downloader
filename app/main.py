@@ -123,7 +123,11 @@ async def lifespan(app: FastAPI):
     check_writable_paths()
     # Jobs live in memory, so the staging directories of a previous run belong
     # to nobody now. After the check above, which is what vouches for TMP_DIR.
-    job_manager.purge_stale_temp()
+    from app.config import PAUSED_BATCHES_FILE
+    from app.paused_batches import PausedBatchStore, paused_job_ids
+    # Paused downloads come back after a restart with their staging folders.
+    paused_store = PausedBatchStore(PAUSED_BATCHES_FILE)
+    job_manager.purge_stale_temp(paused_job_ids(paused_store))
     # Staging folders of an earlier in-app update (the helper that ran from
     # one cannot delete it itself). Background thread, frozen builds only.
     from app import portable_updates
@@ -152,10 +156,8 @@ async def lifespan(app: FastAPI):
     job_manager.load_scheduled_from_store()
     job_manager.set_loop(asyncio.get_event_loop())
     # After the loop: restored batches broadcast their jobs to listeners.
-    from app.paused_batches import PausedBatchStore
     from app.routers.downloads import restore_paused_batches
-    from app.config import PAUSED_BATCHES_FILE
-    restore_paused_batches(PausedBatchStore(PAUSED_BATCHES_FILE))
+    restore_paused_batches(paused_store)
     # The task checks the source domain immediately in a worker, without
     # blocking startup, then follows its configured polling interval.
     domain_task = asyncio.create_task(domain_recovery.domain_watch_loop())

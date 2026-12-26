@@ -303,3 +303,43 @@ def test_non_403_error_does_not_retry(monkeypatch):
     monkeypatch.setattr(hls_ytdlp, "download_playlist", boom)
     assert _segments(monkeypatch, True)._ytdlp_fetch("https://cdn.example/p", "o", "video", ".mkv") is False
     assert seen == ["https://cdn.example/p"]
+
+
+def test_pause_keeps_fragments_and_resume_finds_them(tmp_path, monkeypatch):
+    # A pause stops yt-dlp mid-way: the fragments it left are what the next run
+    # resumes. Before, the work dir was wiped on the way out and every resume
+    # started from zero.
+    monkeypatch.setattr(ytdlp_update, "in_use", _no_busy_lock)
+    monkeypatch.setattr(ytdlp_update, "require_executable", lambda: "yt-dlp.exe")
+    monkeypatch.setattr(hls_ytdlp, "_ffmpeg_dir", lambda: "ffmpeg")
+    work = tmp_path / "w"
+    out = tmp_path / "v.mkv"
+    seen_on_resume = {}
+
+    def paused(argv, on_line, cancel_event=None, timeout=0):
+        folder = os.path.dirname(argv[argv.index("-o") + 1])
+        Path(folder, "hls_stream.mkv-Frag0").write_bytes(b"frag0")
+        Path(folder, "hls_stream.mkv.ytdl").write_text("{}")
+        raise hls_ytdlp.DownloadCancelledError()
+
+    def resumed(argv, on_line, cancel_event=None, timeout=0):
+        folder = os.path.dirname(argv[argv.index("-o") + 1])
+        seen_on_resume["frag0"] = Path(folder, "hls_stream.mkv-Frag0").read_bytes()
+        produced = os.path.join(folder, "hls_stream.mkv")
+        Path(produced).write_bytes(b"x" * 10)
+        on_line(f"{hls_ytdlp._FILE_TAG}\t{produced}\n")
+        return 0, b""
+
+    monkeypatch.setattr(hls_ytdlp, "_run_download", paused)
+    with pytest.raises(hls_ytdlp.DownloadCancelledError):
+        hls_ytdlp.download_playlist("https://cdn.example/a.m3u8", str(out), work_dir=str(work),
+                                    ext="mkv", referer=None, connections=2)
+    assert (work / "hls_stream.mkv-Frag0").exists()
+    assert (work / "hls_stream.mkv.ytdl").exists()
+
+    monkeypatch.setattr(hls_ytdlp, "_run_download", resumed)
+    hls_ytdlp.download_playlist("https://cdn.example/a.m3u8", str(out), work_dir=str(work),
+                                ext="mkv", referer=None, connections=2)
+    assert seen_on_resume["frag0"] == b"frag0"
+    assert out.read_bytes() == b"x" * 10
+    assert not work.exists()
