@@ -190,6 +190,11 @@ const PHASE_BORDER_MAP = {
 
 // Short by design: these are cells on a rail, not sentences. All audio tracks
 // are one phase, "audio", whatever languages they are in.
+// The step a phase belongs to: every audio_<lang> phase is the "audio" step.
+function _stepOf(phase) {
+  return phase && phase.startsWith('audio_') ? 'audio' : phase;
+}
+
 function _stepLabel(phase) {
   const map = { get converting() { return window.t("dynamic.ui6"); }, video:'Video', joining:'Join', merging:'Merge', get done() { return window.t("dynamic.ui11"); }, audio:'Audio' };
   if (map[phase]) return map[phase];
@@ -204,7 +209,7 @@ function _buildStepsHtml(jobId, phases, currentPhase, status) {
   } else if (status === 'queued' || status === 'paused' || status === 'scheduled') {
     activeIdx = -1;
   } else {
-    const lookup = currentPhase || 'video';
+    const lookup = _stepOf(currentPhase) || 'video';
     activeIdx = phases.indexOf(lookup);
     if (activeIdx < 0) activeIdx = phases.indexOf('video') >= 0 ? 0 : -1;
   }
@@ -225,7 +230,7 @@ function _updateSteps(jobId, phase) {
   if (!container) return;
   const phases = job.phases;
   const isDone = job.status === 'done';
-  const activeIdx = isDone ? phases.length : phases.indexOf(phase || 'video');
+  const activeIdx = isDone ? phases.length : phases.indexOf(_stepOf(phase) || 'video');
   if (activeIdx < 0) return;
   container.querySelectorAll('.jp').forEach((el, i) => {
     el.className = 'jp';
@@ -237,7 +242,7 @@ function _updateSteps(jobId, phase) {
 function _phaseLabel(phase) {
   if (!phase) return '';
   if (PHASE_LABELS[phase]) return window.t(PHASE_LABELS[phase]);
-  if (phase.startsWith('audio_')) return 'Audio ' + phase.slice(6).toUpperCase();
+  if (phase.startsWith('audio_')) return window.t(PHASE_LABELS.audio);
   return phase;
 }
 function _phaseBadge(phase) {
@@ -274,6 +279,9 @@ function _jobInfoText(progress, status) {
   }
   const done = progress.bytes_done || 0;
   const expected = progress.bytes_total;
+  // The bottom line names the audio track being fetched: "Audio ITA · …".
+  const track = active && progress.phase && progress.phase.startsWith('audio_')
+    ? `${window.t(PHASE_LABELS.audio)} ${progress.phase.slice(6).toUpperCase()}` : '';
 
   let size = '';
   if (done > 0) {
@@ -288,7 +296,7 @@ function _jobInfoText(progress, status) {
   const eta = active && progress.eta ? fmtEta(progress.eta) : '';
   const pct = active && progress.pct ? `${progress.pct}%` : '';
 
-  return [size, speed, eta, pct].filter(Boolean).join(' · ');
+  return [track, size, speed, eta, pct].filter(Boolean).join(' · ');
 }
 
 // Built in one place because the card renders them twice: once when it is
@@ -757,7 +765,7 @@ function handlePhaseEvent(jobId, phase) {
   const bar = document.getElementById(`job-bar-${jobId}`);
   if (bar) {
     bar.className = `progress-bar ${_phaseBar(phase)} progress-bar-striped progress-bar-animated job-progress-bar`;
-    const isIndeterminate = phase === 'joining' || phase === 'merging' || phase === 'audio';
+    const isIndeterminate = phase === 'joining' || phase === 'merging' || _stepOf(phase) === 'audio';
     if (isIndeterminate) bar.style.width = '100%';
     if (phase === 'converting') bar.style.width = '0%';
   }

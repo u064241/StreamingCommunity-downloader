@@ -85,10 +85,12 @@ test('the phase badge follows audio progress frames, with no status event', () =
   app.send({type:'snapshot', jobs:[{job_id:'a', status:'running'}]});
   app.send({type:'progress', job_id:'a', phase:'video', pct:40});
   app.send({type:'progress', job_id:'a', phase:'audio_eng', pct:10});
-  assert.equal(app.run('__badge.textContent'), 'Audio ENG');
+  // The top badge stays the generic audio step; the language is on the bottom line.
+  assert.equal(app.run('__badge.textContent'), 'ui.phase.audio');
   assert.match(app.run('__badge.className'), /bg-teal-lt/);
   app.send({type:'progress', job_id:'a', phase:'audio_eng', pct:20});
-  assert.equal(app.run('__badge.textContent'), 'Audio ENG');
+  // The top badge stays the generic audio step; the language is on the bottom line.
+  assert.equal(app.run('__badge.textContent'), 'ui.phase.audio');
 });
 
 // ── Pausa ────────────────────────────────────────────────────────────────────
