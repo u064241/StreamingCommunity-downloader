@@ -264,12 +264,38 @@ def _available(props: dict) -> bool | None:
     return False if props.get("seasons_count") == 0 else None
 
 
+def _season_pending(season: dict) -> bool:
+    """A season listed with no episodes yet and a day still ahead.
+
+    The source does not always fill ``upcoming_seasons``: a series can carry
+    its next season only here (The Pitt, Ahsoka), with zero episodes and a
+    future release date.
+    """
+    if "episodes_count" not in season:
+        return False  # the source did not say how many episodes: not a known empty season
+    try:
+        count = int(season.get("episodes_count") or 0)
+    except (TypeError, ValueError):
+        return False
+    day = _day(season.get("release_date"))
+    return count == 0 and bool(day) and day > _today()
+
+
 def _pending_seasons(props: dict) -> list:
-    """``upcoming_seasons`` without the ones whose episodes are already out."""
-    out = {s.get("number") for s in (props.get("seasons") or [])
-           if isinstance(s, dict) and _season_out(s)}
-    return [u for u in (props.get("upcoming_seasons") or [])
-            if not (isinstance(u, dict) and u.get("number") in out)]
+    """Seasons still to come: the source's ``upcoming_seasons`` plus any season
+    listed with a future date and no episodes, minus the ones already out."""
+    seasons = [s for s in (props.get("seasons") or []) if isinstance(s, dict)]
+    out = {s.get("number") for s in seasons if _season_out(s)}
+    pending = [u for u in (props.get("upcoming_seasons") or [])
+               if isinstance(u, dict) and u.get("number") not in out]
+    listed = {u.get("number") for u in pending}
+    for season in seasons:
+        number = season.get("number")
+        if number in out or number in listed or not _season_pending(season):
+            continue
+        pending.append({"number": number, "release_date": season.get("release_date")})
+        listed.add(number)
+    return pending
 
 
 def _release_day(props: dict) -> str | None:
@@ -423,4 +449,36 @@ def _resolve(title_id, slug: str, version: str) -> dict:
         logger.info("Cannot read title props for %s: %s", title_id, exc)
         raise _LookupFailed(str(exc)) from exc
 
+    if props:
+        _dump_date_fields(title_id, props)
     return _from_props(props) if props else dict(EMPTY)
+
+
+# Opt-in diagnostics: create the empty file DUMP_SWITCH next to data.json and
+# every title page read afterwards appends its date fields to DUMP_FILE. Only
+# what the date logic reads, no plot or images, and no extra requests.
+DUMP_SWITCH = "title_fields_dump.on"
+DUMP_FILE = "title_fields_dump.jsonl"
+_DUMP_KEYS = ("type", "name", "status", "release_date", "last_air_date", "coming_soon",
+              "scws_id", "seasons_count", "upcoming_seasons", "seasons")
+_DUMP_SEASON_KEYS = ("number", "episodes_count", "release_date", "name")
+
+
+def _dump_date_fields(title_id, props: dict) -> None:
+    import json
+    from pathlib import Path
+    from app.config import DATA_FILE
+    try:
+        folder = Path(DATA_FILE).parent
+        if not (folder / DUMP_SWITCH).exists():
+            return
+        picked = {k: props.get(k) for k in _DUMP_KEYS if k in props}
+        if isinstance(picked.get("seasons"), list):
+            picked["seasons"] = [{k: s.get(k) for k in _DUMP_SEASON_KEYS if k in s}
+                                 for s in picked["seasons"] if isinstance(s, dict)]
+        line = json.dumps({"title_id": str(title_id), "at": _today(), "props": picked},
+                          ensure_ascii=False)
+        with open(folder / DUMP_FILE, "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+    except Exception:
+        logger.debug("title field dump skipped", exc_info=True)
