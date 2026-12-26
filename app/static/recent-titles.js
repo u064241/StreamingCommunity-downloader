@@ -36,6 +36,18 @@ function _recentRecord(tp) {
   };
 }
 
+function _saveRecentTitles(source, list) {
+  try { localStorage.setItem(_recentKey(source), JSON.stringify(list)); } catch (_) { /* full or denied */ }
+}
+
+function forgetRecentTitle(source, id) {
+  _saveRecentTitles(source, recentTitles(source).filter(i => String(i.id) !== String(id)));
+}
+
+function clearRecentTitles(source) {
+  try { localStorage.removeItem(_recentKey(source)); } catch (_) { /* denied */ }
+}
+
 function rememberRecentTitle(tp) {
   if (!tp || tp.id == null || !tp.name || !PANEL_SOURCES.includes(tp.source)) return;
   const record = _recentRecord(tp);
@@ -47,8 +59,7 @@ function rememberRecentTitle(tp) {
       if (!record[key] || (Array.isArray(record[key]) && !record[key].length)) record[key] = value;
     }
   }
-  const next = [record, ...list.filter(i => i !== known)].slice(0, RECENT_MAX);
-  try { localStorage.setItem(_recentKey(tp.source), JSON.stringify(next)); } catch (_) { /* full or denied */ }
+  _saveRecentTitles(tp.source, [record, ...list.filter(i => i !== known)].slice(0, RECENT_MAX));
 }
 
 // On the source's own landing view: not over a search, a catalogue section or
@@ -64,7 +75,8 @@ function renderRecentTitles() {
   host.innerHTML = '';
   if (!_recentShown.length) return;
   host.innerHTML =
-    `<div class="shelf-head"><div class="shelf-title">${searchLabel('catalog.recentlyViewed')}</div></div>` +
+    `<div class="shelf-head"><div class="shelf-title">${searchLabel('catalog.recentlyViewed')}</div>` +
+      `<button type="button" class="shelf-browse recent-clear" data-action="recent:clear">${searchLabel('catalog.recentClear')}</button></div>` +
     '<div class="shelf-rail-wrap">' +
       `<button class="shelf-arrow shelf-arrow-prev" hidden data-i18n-aria-label="catalog.previous" aria-label="${t('catalog.previous')}">` +
         '<i class="ti ti-chevron-left"></i></button>' +
@@ -73,8 +85,19 @@ function renderRecentTitles() {
         '<i class="ti ti-chevron-right"></i></button>' +
     '</div>';
   renderResultCards(_recentShown, host.querySelector('.shelf-rail'), 0, 'shelf-item',
-    {action: 'recent:open', noButtons: true, bare: true, source: currentSource});
+    {action: 'recent:open', removeAction: 'recent:forget', noButtons: true, bare: true, source: currentSource});
   _wireShelfArrows(host);
 }
 
-registerActions({'recent:open': d => openTitleItem(_recentShown[Number(d.idx)])});
+registerActions({
+  'recent:open': d => openTitleItem(_recentShown[Number(d.idx)]),
+  'recent:forget': d => {
+    const item = _recentShown[Number(d.idx)];
+    if (item) forgetRecentTitle(currentSource, item.id);
+    renderRecentTitles();
+  },
+  'recent:clear': () => {
+    clearRecentTitles(currentSource);
+    renderRecentTitles();
+  },
+});

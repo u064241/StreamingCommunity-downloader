@@ -270,6 +270,17 @@
     @media (min-width: 992px) {
       .shelf-item { --shelf-poster-w: 160px; flex-basis: 240px; width: 240px; }
     }
+    /* "Visti di recente": per-title remove X, top-right of the artwork. It is a
+       child of the card, so the hover zoom moves it with the artwork. Always shown. */
+    .poster-wrap .recent-remove {
+      position: absolute; top: 8px; right: 8px; z-index: 3;
+      width: 32px; height: 32px; display: grid; place-items: center;
+      padding: 0; border: 0; border-radius: 50%;
+      color: #fff; background: rgba(0, 0, 0, 0.7); cursor: pointer;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+    }
+    .poster-wrap .recent-remove:hover, .poster-wrap .recent-remove:focus-visible { background: #d63939; }
+    .poster-wrap .recent-remove i { font-size: 17px; }
     .shelf-item.shelf-item-portrait {
       flex-basis: var(--shelf-poster-w);
       width: var(--shelf-poster-w);

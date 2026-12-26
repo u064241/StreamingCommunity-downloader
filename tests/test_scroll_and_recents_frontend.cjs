@@ -211,6 +211,22 @@ test('the recents row is hidden when empty or over a search, and its cards open 
   assert.equal(row.hidden, true, 'another source has its own row');
 });
 
+test('a recent title can be taken off the row, and the row can be cleared', () => {
+  const app = create();
+  const row = app.element('recent-titles');
+  for (const id of [7, 8]) {
+    app.context.tp = {id, source: 'streamingcommunity', name: `T${id}`, slug: `t${id}`, type: 'tv'};
+    app.run('rememberRecentTitle(tp); renderRecentTitles()');
+  }
+  assert.match(row.rail.children[0].innerHTML, /data-action="recent:forget" data-idx="0"/);
+  assert.match(row.innerHTML, /data-action="recent:clear"/);
+  app.actions['recent:forget']({idx: '0'});
+  assert.equal(app.run("recentTitles('streamingcommunity').map(i => i.id).join()"), '7');
+  app.actions['recent:clear']({});
+  assert.equal(app.context.localStorage.getItem('sc.recent.streamingcommunity'), null);
+  assert.equal(row.hidden, true);
+});
+
 test('a title is remembered once its data arrived, not when it failed', async () => {
   for (const [meta, expected] of [[{source: 'site', name: 'Film', year: '2020'}, 1], [{source: 'none'}, 0]]) {
     const app = create();

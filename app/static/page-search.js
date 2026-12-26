@@ -278,6 +278,8 @@ function _cardButtonHtml(attrs, cls, icon, label, extra = '') {
 // banner sit on the artwork instead (the same facts as a grid card).
 // options.label: an i18n key shown as a strip at the foot of the artwork.
 // options.noButtons: the card only opens its title, no Riproduci or Scarica.
+// options.removeAction: a corner X on the artwork (recents), data-idx = card n;
+// it lives inside the card, so it zooms and clips with the artwork.
 function renderResultCards(items, container, baseIndex,
                            wrapperClass = 'col-6 col-sm-4 col-md-3 col-lg-2',
                            options = {}) {
@@ -348,6 +350,7 @@ function renderResultCards(items, container, baseIndex,
           ${ribbonHtml}
           <div class="poster-play"><i class="ti ti-player-play-filled" style="font-size:16px"></i></div>
           ${watchHtml}${downloadHtml}
+          ${options?.removeAction ? _cardButtonHtml({action: options.removeAction, idx: String(i)}, 'recent-remove', 'ti-x', t('catalog.recentRemove')) : ''}
         </div>
         ${bare ? '' : `<div class="card-meta">
           <div class="card-title-text" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>

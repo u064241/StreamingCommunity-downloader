@@ -290,6 +290,8 @@
     "search.networkError": {it: "Errore di rete", en: "Network error"},
     "catalog.title": {it: "Catalogo", en: "Catalog"},
     "catalog.recentlyViewed": {it: "Visti di recente", en: "Recently viewed"},
+    "catalog.recentClear": {it: "Svuota", en: "Clear"},
+    "catalog.recentRemove": {it: "Togli dalla lista", en: "Remove from list"},
     "catalog.home": {it: "Torna alla home", en: "Back to home"},
     "catalog.more": {it: "Carica altri", en: "Load more"},
     "catalog.browse": {it: "Sfoglia tutti", en: "Browse all"},

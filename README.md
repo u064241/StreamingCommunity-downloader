@@ -124,6 +124,8 @@
 - Prominent panel version badges and highlighted **Browse all** buttons on catalogue shelves
 - Higher-contrast secondary text and placeholders throughout the dark interface
 - Floating up/down arrows for quick navigation through long card lists
+- Going back from a title returns to the same place in the list, on every source
+- **Recently viewed** row per source on the search page, with a remove button on each title and a Clear button
 - Update badge, release notes and manual update check from the panel
 - Portable in-place updates are closed in this version: install the latest setup to update (see [docs/portable-updates.md](docs/portable-updates.md))
 - Release artifacts for this fork are published independently from the upstream project
