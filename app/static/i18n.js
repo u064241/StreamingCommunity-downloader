@@ -113,6 +113,7 @@
 "files.deleteFailedCount": {it:"{count} file non eliminati",en:"{count} files could not be deleted"},
 "files.renamed": {it:"Rinominato in: {name}",en:"Renamed to: {name}"},
 "files.deleted": {it:"Eliminato: {name}",en:"Deleted: {name}"},
+"files.moveUp": {it:"Sposta nella cartella superiore",en:"Move to the parent folder"},
 "files.trashed": {it:"Spostato nel cestino: {name}",en:"Moved to Recycle Bin: {name}"},
 "files.trashedCount": {it:"{count} file spostati nel cestino",en:"{count} files moved to Recycle Bin"},
 "files.deleteFolder": {it:"Eliminare la cartella \"{name}\" e tutto il suo contenuto?",en:"Delete folder \"{name}\" and all its contents?"},

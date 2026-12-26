@@ -48,6 +48,7 @@ function setupFileManager() {
     }
     e.dataTransfer.effectAllowed='move';
     e.dataTransfer.setData('text/plain', _draggedPaths.join('\n'));
+    document.body.classList.add('fm-dragging');
     // Visual: mark all dragged rows
     _draggedPaths.forEach(p => {
       const el = document.querySelector(`[data-drag-path="${CSS.escape(p)}"]`);
@@ -57,6 +58,7 @@ function setupFileManager() {
   document.addEventListener('dragend', () => {
     document.querySelectorAll('.dragging').forEach(el=>el.classList.remove('dragging'));
     document.querySelectorAll('.drag-over').forEach(el=>el.classList.remove('drag-over'));
+    document.body.classList.remove('fm-dragging');
     _draggedPaths=[];
   });
   document.addEventListener('dragover', (e) => {
@@ -137,6 +139,10 @@ function setupFileManager() {
       else _expandedFolders.add(path);
       if (_cachedTree) renderFileTree(_cachedTree);
       return;
+    }
+    const upBtn = e.target.closest('[data-up-path]');
+    if (upBtn && upBtn.closest('#files-left-pane')) {
+      moveOutOfFolder(upBtn.dataset.upPath, upBtn.dataset.upName); return;
     }
     const renameBtn = e.target.closest('[data-rename-path]');
     if (renameBtn && renameBtn.closest('#files-left-pane')) {
@@ -286,6 +292,7 @@ function renderSearchResults(results, query) {
         <div class="fm-actions">
           ${playable ? `<button class="btn btn-sm btn-primary file-play-button" data-play-path="${escapeHtml(item.path)}" data-play-name="${escapeHtml(item.name)}" title="${window.t('ui.files.play')}" aria-label="${window.t('ui.files.play')}"><i class="ti ti-player-play-filled"></i><span>Play</span></button>` : ''}
           <button class="btn btn-sm btn-outline-secondary" data-rename-path="${escapeHtml(item.path)}" data-rename-name="${escapeHtml(item.name)}"><i class="ti ti-pencil"></i></button>
+          ${upButtonHtml(item.path, item.name)}
           <button class="btn btn-sm btn-outline-danger" data-delete-path="${escapeHtml(item.path)}" data-delete-name="${escapeHtml(item.name)}"><i class="ti ti-trash"></i></button>
         </div>`;
     }
@@ -452,7 +459,10 @@ function renderTreeItems(items, container, depth) {
           <span class="fm-name">${escapeHtml(item.name)}</span>
           ${actions}`;
         container.appendChild(row);
-        if (expanded && item.children) renderTreeItems(item.children, container, depth+1);
+        if (expanded && item.children) {
+          container.appendChild(upZoneRow(item.path, depth+1));
+          renderTreeItems(item.children, container, depth+1);
+        }
       }
     } else {
       const size = formatSize(item.size);
@@ -466,11 +476,38 @@ function renderTreeItems(items, container, depth) {
         <div class="fm-actions">
           ${playable?`<button class="btn btn-sm btn-primary file-play-button" data-play-path="${escapeHtml(item.path)}" data-play-name="${escapeHtml(item.name)}" title="${window.t('ui.files.play')}" aria-label="${window.t('ui.files.play')}"><i class="ti ti-player-play-filled"></i><span>Play</span></button>`:''}
           <button class="btn btn-sm btn-outline-secondary" data-rename-path="${escapeHtml(item.path)}" data-rename-name="${escapeHtml(item.name)}"><i class="ti ti-pencil"></i></button>
+          ${upButtonHtml(item.path, item.name)}
           <button class="btn btn-sm btn-outline-danger" data-delete-path="${escapeHtml(item.path)}" data-delete-name="${escapeHtml(item.name)}"><i class="ti ti-trash"></i></button>
         </div>`;
       container.appendChild(row);
     }
   });
+}
+
+// The first row of an open folder, visible only while something is dragged:
+// dropping there moves the dragged items one level up, into the folder's parent.
+function upZoneRow(folderPath, depth) {
+  const parent = folderPath.includes('/') ? folderPath.substring(0, folderPath.lastIndexOf('/')) : '';
+  const row = document.createElement('div');
+  row.className = 'fm-row fm-drop-zone fm-up-zone';
+  row.style.paddingLeft = `${8+depth*16}px`;
+  row.dataset.dropPath = parent;
+  row.innerHTML = `<i class="ti ti-arrow-up text-muted" style="flex-shrink:0"></i>
+    <span class="fm-meta ms-1">${escapeHtml(window.t('files.moveUp'))}</span>`;
+  return row;
+}
+
+// One level up from the folder that holds *path*: "A/B/x" goes to "A".
+// Top-level items have no such button, they already sit at the root.
+function upButtonHtml(path, name) {
+  if (!path.includes('/')) return '';
+  return `<button class="btn btn-sm btn-outline-secondary" data-up-path="${escapeHtml(path)}" data-up-name="${escapeHtml(name)}" title="${escapeHtml(window.t('files.moveUp'))}" aria-label="${escapeHtml(window.t('files.moveUp'))}"><i class="ti ti-arrow-up"></i></button>`;
+}
+
+function moveOutOfFolder(path, name) {
+  const parent = path.substring(0, path.lastIndexOf('/'));
+  const grand = parent.includes('/') ? parent.substring(0, parent.lastIndexOf('/')) : '';
+  moveToPath(path, name, grand);
 }
 
 async function moveToPath(sourcePath, name, destDirPath) {
