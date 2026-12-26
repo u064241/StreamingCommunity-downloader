@@ -20,8 +20,9 @@ function titleHash(item) {
 }
 
 // From a result card or a shelf.
-function openTitle(idx) {
-  const item = _searchResults[idx];
+function openTitle(idx) { openTitleItem(_searchResults[idx]); }
+
+function openTitleItem(item) {
   if (!item) return;
   // A "Correlati" card opens a title from a title page: the way back is still
   // the search saved when the first title was opened. Saving the title page's
@@ -122,6 +123,7 @@ async function loadTitlePage(route) {
     showPage('detail');
     _tpRender();
     await _tpLoadMetadataOnly(token);
+    if (token === _tpToken && _tp.meta && !_tp.metadataError) _tpRemember();
     return;
   }
 
@@ -137,6 +139,9 @@ async function loadTitlePage(route) {
     // Metadata and the track list are independent: one reads the title page,
     // the other reaches the stream host. Neither waits on the other.
     metaReady = _tpFetchMeta(route, q, token, 0);
+    metaReady.then(() => {
+      if (token === _tpToken && _tp.meta && _tp.meta.source !== 'none') _tpRemember();
+    });
 
     metaReady.then(() => {
       if (token !== _tpToken || _tp.comingSoon) return {audio: [], subtitles: []};
@@ -177,7 +182,15 @@ async function loadTitlePage(route) {
     const seasons = _tpSeasons();
     await tpLoadSeason(seasons.includes(route.season) ? route.season : (seasons[0] || 1), token);
   }
-  else if (route.type === 'anime') await _tpLoadAnime(token);
+  else if (route.type === 'anime') {
+    await _tpLoadAnime(token);
+    if (token === _tpToken && !_tp.episodesError) _tpRemember();
+  }
+}
+
+// "Visti di recente" (recent-titles.js): only a title whose data arrived.
+function _tpRemember() {
+  if (typeof rememberRecentTitle === 'function') rememberRecentTitle(_tp);
 }
 
 // Only these sources have a download engine. Anything else - RaiPlay, an
@@ -930,7 +943,23 @@ function tpBack() {
   // Back where possible, because it returns to the exact search that was
   // there — query, filters and all — rather than to an empty one.
   if (history.length > 1 && document.referrer !== '') { history.back(); return; }
+  const back = _tpReturnHash(_tp?.source || currentSource);
+  if (back) { location.hash = back; return; }
   navigate('search', [], {src: _tp?.source || currentSource});
+}
+
+// The list this title was opened from, when it is a list of the same source:
+// its address, so its query, filters and position come back with it.
+function _tpReturnHash(source) {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem('sc.search.return') || 'null')?.hash; }
+  catch (_) { /* Direct title links have no previous catalogue. */ }
+  const known = typeof listReturnHash === 'function' ? listReturnHash() : null;
+  return [known, saved].find(hash => {
+    if (typeof hash !== 'string') return false;
+    if (/^#\/archive(\?|$)/.test(hash)) return source === 'streamingcommunity';
+    return hash.startsWith('#/search?') && new URLSearchParams(hash.split('?')[1]).get('src') === source;
+  }) || null;
 }
 
 // Every episode of the season, as requests. The server enumerates and creates
@@ -1230,15 +1259,8 @@ registerActions({
   'tp:back':          () => tpBack(),
   'tp:crumb-search':  () => {
     const source = _tp?.source || currentSource;
-    if (source === 'animeunity') {
-      try {
-        const saved = JSON.parse(sessionStorage.getItem('sc.search.return') || 'null');
-        if (saved?.hash?.startsWith('#/search?') && new URLSearchParams(saved.hash.split('?')[1]).get('src') === source) {
-          location.hash = saved.hash;
-          return;
-        }
-      } catch (_) { /* Direct title links have no previous catalogue. */ }
-    }
+    const back = _tpReturnHash(source);
+    if (back) { location.hash = back; return; }
     navigate('search', [], {src: source});
   },
   'tp:crumb-kind':    d => {

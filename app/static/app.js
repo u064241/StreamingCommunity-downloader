@@ -50,6 +50,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // administrator that was three more round trips, spent staring at whatever
   // page the markup happened to have left visible.
   routeFromHash();
+  if (typeof settleScroll === 'function') settleScroll();
   // First-run wizard: only for a manager whose settings say it is not done.
   if (typeof window.startSetupWizard === 'function') window.startSetupWizard();
 

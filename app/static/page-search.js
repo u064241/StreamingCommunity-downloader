@@ -277,6 +277,7 @@ function _cardButtonHtml(attrs, cls, icon, label, extra = '') {
 // card, as on the source's rows; title, kind, year, score and the "In arrivo"
 // banner sit on the artwork instead (the same facts as a grid card).
 // options.label: an i18n key shown as a strip at the foot of the artwork.
+// options.noButtons: the card only opens its title, no Riproduci or Scarica.
 function renderResultCards(items, container, baseIndex,
                            wrapperClass = 'col-6 col-sm-4 col-md-3 col-lg-2',
                            options = {}) {
@@ -333,8 +334,8 @@ function renderResultCards(items, container, baseIndex,
     // result), otherwise the page's.
     const cardSource = options?.source || item.source || currentSource;
     card.dataset.source = String(cardSource || '');
-    const watchHtml = _cardButtonHtml(_cardWatchAttrs(item, cardSource), 'card-watch', 'ti-player-play', t('ui.card.watch'));
-    const downloadHtml = _cardButtonHtml(_cardDownloadAttrs(item, idx, cardSource, options?.downloadAction || 'search:download'), 'card-download', 'ti-download', t('title.download'));
+    const watchHtml = _cardButtonHtml(options?.noButtons ? null : _cardWatchAttrs(item, cardSource), 'card-watch', 'ti-player-play', t('ui.card.watch'));
+    const downloadHtml = _cardButtonHtml(options?.noButtons ? null : _cardDownloadAttrs(item, idx, cardSource, options?.downloadAction || 'search:download'), 'card-download', 'ti-download', t('title.download'));
     card.innerHTML = `${rankHtml}
       <div class="result-card" ${options?.action ? `data-action="${escapeHtml(options.action)}"` : 'data-action="search:open"'} data-idx="${idx}"
            role="button" tabindex="0" aria-label="${escapeHtml(t('ui.search.openItem', {name: item.name}))}">
@@ -787,6 +788,7 @@ function _setStartPageVisible(on) {
   if (shelves) shelves.style.display = on ? '' : 'none';
   if (results) results.style.display = on ? 'none' : '';
   if (on) _setMoreVisible(false);
+  if (typeof renderRecentTitles === 'function') renderRecentTitles();
 }
 
 // What happens on arriving at the search page, from the nav or from a link.
@@ -795,7 +797,18 @@ function _setStartPageVisible(on) {
 // results — but only when there are none on screen, so coming back to the tab
 // after a look at Download does not silently re-run the search you already
 // have.
+let _searchResuming = false;   // the page is being shown again as it was left
+
 function searchPageEnter() {
+  if (_searchResuming) {
+    _searchResuming = false;
+    if (typeof renderRecentTitles === 'function') renderRecentTitles();
+    _syncShelfArrows();
+    // What was requested or downloaded from the title page shows on its card.
+    const ids = [...new Set(_searchResults.filter(i => i.type !== 'movie').map(i => String(i.id)))];
+    for (let i = 0; i < ids.length; i += 100) loadRequestStatuses(ids.slice(i, i + 100));
+    return;
+  }
   renderSearchFilters();
   if (currentSource === 'animeunity' && typeof enterAnimeBrowse === 'function' && enterAnimeBrowse()) return;
   if (_catalogSection) { doSearch(); return; }
@@ -1515,14 +1528,22 @@ function renderRaiPlayGenres(entry) {
   host.prepend(extra);
 }
 
+// The genre an id and a name stand for, or null when the id is not one.
+function _raiPlayGenre(id, name) {
+  return /^[a-z0-9-]{1,80}$/.test(id || '') ? {id, name: String(name || id).slice(0, 80)} : null;
+}
+
 function openRaiPlayGenre(id, name) {
-  if (currentSource !== 'raiplay' || !/^[a-z0-9-]{1,80}$/.test(id || '')) return;
-  _rpGenre = {id, name: name || id};
+  const genre = _raiPlayGenre(id, name);
+  if (currentSource !== 'raiplay' || !genre) return;
+  _rpGenre = genre;
+  syncHash();
   showStartPage();
 }
 
 function closeRaiPlayGenre() {
   _rpGenre = null;
+  syncHash();
   showStartPage();
 }
 
@@ -1664,9 +1685,26 @@ registerPageHash('search', {
       dub: _dubOnly ? '1' : null,
       section: _catalogSection?.section || null,
       genre: _catalogSection?.genre_id || null,
+      // RaiPlay's genre page; its name comes along because only the front
+      // page's answer lists the names.
+      rg: (currentSource === 'raiplay' && _rpGenre?.id) || null,
+      rgn: (currentSource === 'raiplay' && _rpGenre?.name) || null,
       ...(typeof animeHashState === 'function' ? animeHashState() : {}),
     },
   }),
+  // The start page is as tall as its rows, a search as its cards.
+  anchor: () => {
+    const shelves = document.getElementById('home-shelves');
+    return shelves && shelves.style.display !== 'none' ? shelves : document.getElementById('search-results');
+  },
+  // Nothing else writes in this page while another is up, except a domain
+  // change, which empties the results: then it is loaded again.
+  resume: hash => {
+    if (!_searchResults.length || hashFor('search', [], PAGE_HASH.search.read().params) !== hash) return false;
+    sessionStorage.removeItem('sc.search.return');
+    _searchResuming = true;
+    return true;
+  },
   apply: params => {
     _cancelCatalogWork();
     _catalogSection = ['trending', 'latest', 'top10', 'upcoming', 'genre'].includes(params.section)
@@ -1684,6 +1722,7 @@ registerPageHash('search', {
     document.getElementById('src-rai')?.classList.toggle('active', currentSource === 'raiplay');
     if (input) input.dataset.i18nPlaceholder = currentSource === 'animeunity' ? 'search.animePlaceholder' : 'search.placeholder';
     if (input) input.placeholder = currentSource === 'animeunity' ? t('search.animePlaceholder') : t('search.placeholder');
+    _rpGenre = currentSource === 'raiplay' ? _raiPlayGenre(params.rg, params.rgn) : null;
     _kindFilter = params.type || '';
     _dubOnly = params.dub === '1';
     if (typeof restoreAnimeBrowse === 'function') restoreAnimeBrowse(params);
@@ -1697,7 +1736,6 @@ registerPageHash('search', {
       try {
         const state = JSON.parse(saved);
         if (state.hash === location.hash && Array.isArray(state.results)) {
-          if (currentSource === 'animeunity' && typeof setAnimeReturnPosition === 'function') setAnimeReturnPosition(state.y);
           _searchResults = state.results;
           _searchPage = Number(state.page) || 1;
           _searchExhausted = !!state.exhausted;
@@ -1707,7 +1745,6 @@ registerPageHash('search', {
           _setMoreVisible(!_searchExhausted);
           loadRequestStatuses(_searchResults.filter(i => i.type !== 'movie').map(i => String(i.id)));
         }
-        setTimeout(() => window.scrollTo(0, Number(state.y) || 0), 0);
       } catch (_) {}
     }
   },

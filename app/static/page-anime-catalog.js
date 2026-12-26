@@ -5,7 +5,6 @@ let _animeState = {view: 'latest', page: 1, size: 60, sort: 'title_az', day: ''}
 let _animeAbort = null;
 let _animeGeneration = 0;
 let _animeData = null;
-let _animeReturnY = null;
 
 function cancelAnimeBrowse() {
   _animeGeneration++;
@@ -15,7 +14,6 @@ function resetAnimeBrowse() {
   cancelAnimeBrowse();
   _animeState = {view: 'latest', page: 1, size: 60, sort: 'title_az', day: ''};
   _animeData = null;
-  _animeReturnY = null;
   document.getElementById('search-results')?.classList.remove('anime-grid');
   renderAnimeNavigation();
 }
@@ -36,9 +34,6 @@ function restoreAnimeBrowse(params) {
   };
   _animeData = null;
   document.getElementById('search-results')?.classList.toggle('anime-grid', currentSource === 'animeunity' && _animeState.view !== 'home');
-}
-function setAnimeReturnPosition(y) {
-  _animeReturnY = _animeState.view === 'home' ? null : Math.max(0, Number(y) || 0);
 }
 function animeShelfSection(key) {
   return ({latest_episodes: 'latest', latest_animes: 'latest_animes', upcoming_animes: 'upcoming',
@@ -215,11 +210,6 @@ async function loadAnimeBrowse() {
     _animeData = data;
     renderAnimeData();
     syncHash();
-    if (_animeReturnY != null) {
-      const y = _animeReturnY;
-      _animeReturnY = null;
-      requestAnimationFrame(() => { if (generation === _animeGeneration) window.scrollTo(0, y); });
-    }
   } catch (error) {
     if (generation !== _animeGeneration || currentSource !== 'animeunity' || error.name === 'AbortError') return;
     container.innerHTML = `<div class="col-12 alert alert-warning" role="alert">${escapeHtml(t('title.sourceUnavailable'))} ` +

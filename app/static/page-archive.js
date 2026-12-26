@@ -164,6 +164,7 @@ registerActions({
 // be four requests to the source before anything appeared).
 registerPageHash('archive', {
   read: () => ({params: {type: _arc.kind || null, genre: _arc.genre || null, country: _arc.country || null}}),
+  anchor: () => _arcEl('archive-results'),
   apply: params => {
     const pick = v => (/^\d+$/.test(String(v || '')) ? String(v) : '');
     _arc.kind = ['movie', 'tv'].includes(params.type) ? params.type : '';

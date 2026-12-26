@@ -101,6 +101,8 @@
           </div>
           <div id="anime-navigation" class="search-filters" hidden></div>
           <div id="search-filters" class="search-filters"></div>
+          <!-- The last titles opened in this source (recent-titles.js). -->
+          <div id="recent-titles" class="shelf" hidden></div>
           <div id="anime-toolbar" class="anime-toolbar" hidden></div>
           <div id="anime-calendar-days" class="search-filters" hidden></div>
           <div id="anime-pagination-top" class="anime-pagination" hidden></div>
@@ -368,6 +370,7 @@
      app.js — the entry point, which owns the boot listener — is last. -->
 <script src="{{ asset('router.js') }}"></script>
 <script src="{{ asset('page-search.js') }}"></script>
+<script src="{{ asset('recent-titles.js') }}"></script>
 <script src="{{ asset('page-anime-catalog.js') }}"></script>
 <script src="{{ asset('page-archive.js') }}"></script>
 <script src="{{ asset('page-help.js') }}"></script>
