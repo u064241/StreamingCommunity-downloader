@@ -68,3 +68,28 @@ test('a series with no season out queues nothing; without permission the title p
   assert.equal(requester.posts.length, 0);
   assert.match(requester.context.location.hash, /tv\/7/);
 });
+
+test('an In arrivo series with aired seasons keeps Scarica, which opens its title page', () => {
+  const app = create();
+  const upcoming = {id: 15021, type: 'tv', seasons_count: 3, coming_soon: false,
+    upcoming_seasons: [{number: 3, release_date: '2027-01-07'}]};
+  const attrs = JSON.parse(JSON.stringify(app.run(`_cardDownloadAttrs(${JSON.stringify(upcoming)}, 4, 'streamingcommunity')`)));
+  assert.deepEqual(attrs, {action: 'search:open', idx: '4'});
+  const plain = JSON.parse(JSON.stringify(app.run(`_cardDownloadAttrs({id: 1, type: 'tv', seasons_count: 2}, 0, 'streamingcommunity')`)));
+  assert.deepEqual(plain, {action: 'search:download', idx: '0'});
+});
+
+test('an In arrivo film or a series with no season out gets no Scarica', () => {
+  const app = create();
+  assert.equal(app.run(`_cardDownloadAttrs({id: 2, type: 'movie', coming_soon: true}, 0, 'streamingcommunity')`), null);
+  assert.equal(app.run(`_cardDownloadAttrs({id: 3, type: 'tv', seasons_count: 0, coming_soon: true}, 0, 'streamingcommunity')`), null);
+  assert.equal(app.run(`_cardDownloadAttrs({id: 4, type: 'tv', seasons_count: 0, upcoming_seasons: [{number: 1}]}, 0, 'streamingcommunity')`), null);
+});
+
+test('a RaiPlay card has a download button that opens its title page; In arrivo gets none', () => {
+  const app = create();
+  const title = {id: 'programmi:doccelebrationshow', type: 'tv', seasons_count: 1};
+  assert.deepEqual(JSON.parse(JSON.stringify(app.run(`_cardDownloadAttrs(${JSON.stringify(title)}, 2, 'raiplay')`))),
+    {action: 'search:open', idx: '2'});
+  assert.equal(app.run(`_cardDownloadAttrs({id: 'x', type: 'movie', coming_soon: true}, 0, 'raiplay')`), null);
+});

@@ -239,9 +239,21 @@ function _cardWatchAttrs(item, source) {
 // action: the handler that reads the index. A page with its own card list
 // (the archive) names its own, so the index never reaches _searchResults.
 function _cardDownloadAttrs(item, idx, source, action = 'search:download') {
+  // RaiPlay: whether a title is downloadable (and which part - a single video,
+  // a season, the programme's main video) is only known on its title page, so
+  // the card opens that page, as an upcoming series does.
+  if (source === 'raiplay') {
+    if (item.coming_soon) return null;
+    return action === 'search:download' ? {action: 'search:open', idx: String(idx)} : null;
+  }
   if (item.coming_soon || source !== 'streamingcommunity' || item.id == null) return null;
-  return item.type === 'movie' || (item.type === 'tv' && item.seasons_count > 0)
-    ? {action, idx: String(idx)} : null;
+  if (item.type === 'movie') return {action, idx: String(idx)};
+  if (item.type !== 'tv' || !(item.seasons_count > 0)) return null;
+  // A series with a season still to come: its aired episodes can be fetched,
+  // but the card does not queue everything. The button opens the title page,
+  // where a season, part of one or a single episode is chosen, as on every card.
+  if (isUpcomingItem(item)) return action === 'search:download' ? {action: 'search:open', idx: String(idx)} : null;
+  return {action, idx: String(idx)};
 }
 
 function _cardButtonHtml(attrs, cls, icon, label, extra = '') {
