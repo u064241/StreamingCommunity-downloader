@@ -380,3 +380,14 @@ def test_move_reports_the_destination_to_the_local_user(client, admin, library):
     assert response.status_code == 200
     assert response.json() == {"moved_to": str(library / "Show" / "film.mp4")}
     assert (library / "Show" / "film.mp4").exists()
+
+
+def test_player_window_is_the_launched_process_or_the_file_title():
+    # The launched process owns the window; a player reusing a running instance
+    # leaves only the title with the file name.
+    windows = [(1, 10, "Explorer", True), (2, 77, "film.mp4 - VLC", True)]
+    assert files._pick_player_window(windows, 77, "film.mp4") == 2
+    assert files._pick_player_window([(5, 99, "film.mp4 - VLC", True)], 77, "film.mp4") == 5
+    # Hidden or untitled windows, and nothing matching, are not the player.
+    assert files._pick_player_window([(6, 77, "", True), (7, 77, "x", False)], 77, "film.mp4") is None
+    assert files._pick_player_window([(8, 99, "Explorer", True)], 0, "film.mp4") is None

@@ -414,26 +414,146 @@ class OpenFileRequest(BaseModel):
 # right to manage files, and it only makes sense — and is only allowed — from a
 # browser on the machine itself, where the player window will appear.
 SW_SHOWMAXIMIZED = 3
+SW_RESTORE = 9
+SEE_MASK_NOCLOSEPROCESS = 0x00000040
+VK_MENU = 0x12
+KEYEVENTF_KEYUP = 0x0002
 
 
-def _open_maximized(target: Path) -> None:
-    """Open `target` with its default program, window maximised.
+def _pick_player_window(windows, pid, file_name):
+    """Choose the player's window among `windows`.
 
-    os.startfile hands the show state over as SW_SHOWNORMAL, so the player came
-    up minimised on some machines. ShellExecuteW takes the state explicitly.
-    Raises OSError when Windows does not start the program (result <= 32).
+    `windows` holds (hwnd, owner_pid, title, visible) tuples. A visible titled
+    window of the launched process wins. When the player hands the file to an
+    instance that was already running, the launched process exits at once and
+    the window showing the file name is the clue left. None when nothing fits.
+    """
+    candidates = [w for w in windows if w[3] and w[2]]
+    if pid:
+        for hwnd, owner, _title, _visible in candidates:
+            if owner == pid:
+                return hwnd
+    stem = file_name.lower()
+    for hwnd, _owner, title, _visible in candidates:
+        if stem and stem in title.lower():
+            return hwnd
+    return None
+
+
+def _find_player_window(pid, file_name, timeout=8.0):
+    """Poll the desktop until the player shows a window, or `timeout` passes."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        seen = []
+
+        def _collect(hwnd, _lparam):
+            owner = wintypes.DWORD(0)
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+            length = user32.GetWindowTextLengthW(hwnd)
+            buffer = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buffer, length + 1)
+            seen.append((hwnd, owner.value, buffer.value, bool(user32.IsWindowVisible(hwnd))))
+            return True
+
+        user32.EnumWindows(enum_proc(_collect), 0)
+        hwnd = _pick_player_window(seen, pid, file_name)
+        if hwnd:
+            return hwnd
+        time.sleep(0.25)
+    return None
+
+
+def _bring_to_front(hwnd):
+    """Maximise and activate `hwnd`, so the player is on top of the browser.
+
+    Windows refuses SetForegroundWindow to a process that did not receive the
+    last input. A synthetic Alt press first is the usual way to be allowed.
     """
     import ctypes
 
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, SW_RESTORE)
+    user32.keybd_event(VK_MENU, 0, 0, 0)
+    user32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
+    user32.ShowWindow(hwnd, SW_SHOWMAXIMIZED)
+    user32.SetForegroundWindow(hwnd)
+
+
+def _raise_player_window(pid, file_name):
+    """Background step after the launch: find the player window and raise it."""
+    try:
+        hwnd = _find_player_window(pid, file_name)
+        if hwnd:
+            _bring_to_front(hwnd)
+        else:
+            logger.info("Player window not found for %s (pid %s)", file_name, pid)
+    except Exception:
+        logger.exception("Could not bring the player window to front")
+
+
+def _open_maximized(target: Path) -> None:
+    """Open `target` with its default program, window maximised, in front.
+
+    ShellExecuteExW takes the show state explicitly (os.startfile handed it over
+    as SW_SHOWNORMAL, so the player came up minimised on some machines) and gives
+    back the launched process, whose window is then raised in a background thread.
+    Raises OSError when Windows does not start the program.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    class ShellExecuteInfoW(ctypes.Structure):
+        _fields_ = [
+            ("cbSize", wintypes.DWORD),
+            ("fMask", ctypes.c_ulong),
+            ("hwnd", wintypes.HWND),
+            ("lpVerb", wintypes.LPCWSTR),
+            ("lpFile", wintypes.LPCWSTR),
+            ("lpParameters", wintypes.LPCWSTR),
+            ("lpDirectory", wintypes.LPCWSTR),
+            ("nShow", ctypes.c_int),
+            ("hInstApp", wintypes.HINSTANCE),
+            ("lpIDList", ctypes.c_void_p),
+            ("lpClass", wintypes.LPCWSTR),
+            ("hkeyClass", wintypes.HKEY),
+            ("dwHotKey", wintypes.DWORD),
+            ("hIconOrMonitor", wintypes.HANDLE),
+            ("hProcess", wintypes.HANDLE),
+        ]
+
     shell32 = ctypes.WinDLL("shell32", use_last_error=True)
-    shell32.ShellExecuteW.argtypes = [
-        ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p,
-        ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_int,
-    ]
-    shell32.ShellExecuteW.restype = ctypes.c_ssize_t
-    result = shell32.ShellExecuteW(None, "open", str(target), None, str(target.parent), SW_SHOWMAXIMIZED)
-    if result <= 32:
-        raise OSError(f"ShellExecuteW failed with code {result}")
+    shell32.ShellExecuteExW.argtypes = [ctypes.POINTER(ShellExecuteInfoW)]
+    shell32.ShellExecuteExW.restype = wintypes.BOOL
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetProcessId.argtypes = [wintypes.HANDLE]
+    kernel32.GetProcessId.restype = wintypes.DWORD
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    info = ShellExecuteInfoW()
+    info.cbSize = ctypes.sizeof(info)
+    info.fMask = SEE_MASK_NOCLOSEPROCESS
+    info.lpVerb = "open"
+    info.lpFile = str(target)
+    info.lpDirectory = str(target.parent)
+    info.nShow = SW_SHOWMAXIMIZED
+    if not shell32.ShellExecuteExW(ctypes.byref(info)):
+        raise OSError(ctypes.get_last_error(), f"ShellExecuteExW failed for {target.name}")
+
+    pid = 0
+    if info.hProcess:
+        pid = kernel32.GetProcessId(info.hProcess)
+        kernel32.CloseHandle(info.hProcess)
+    threading.Thread(target=_raise_player_window, args=(pid, target.name), daemon=True).start()
 
 
 @router.post("/open", dependencies=[*CAN_MANAGE, Depends(_local)])
