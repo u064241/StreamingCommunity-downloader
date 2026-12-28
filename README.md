@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  A self-hosted web panel to download films, TV series and anime into a Jellyfin library.<br/>
+  A self-hosted web panel to download films, TV series and anime into a local media library.<br/>
   Local and single-user: request queue, in-app notifications, and an integrated file manager.
 </p>
 
@@ -38,7 +38,7 @@
     <td width="50%" valign="top">
       <img src="docs/film-detail.png" alt="Film page"/><br/>
       <sub><b>Film page</b> — plot, genres, rating, artwork and trailer, taken from the title page
-      itself. No API key involved.</sub>
+      itself.</sub>
     </td>
   </tr>
   <tr>
@@ -100,7 +100,8 @@
 - Upcoming-title badges distinguish unavailable titles from series with a new season on the way
 - **Recovers the source domain on its own** when it rotates: finds the new one, verifies it,
   and proposes it for one click
-- **Plot, genres, rating, artwork and trailers** on the title page — no API key required
+- **Plot, genres, rating, artwork and trailers** on the title page, from the source; an optional
+  TMDB key gives English synopses
 - Automatic quality selection (1080p → 720p → 480p → 360p)
 - Parallel HLS segment download with AES-CBC decryption
 - Optional download engines for HLS streams: **yt-dlp** and **aria2c**, both off by default (see [Download engines](#download-engines))
@@ -112,7 +113,6 @@
   drag a file or folder one level up through the top row of an open folder; Play opens the file
   in the system player, maximised and in front, and deleting goes to the Windows Recycle Bin
   (a checkbox makes it permanent)
-- Jellyfin-friendly library paths and naming
 - **Configurable file and folder names**
 - Scheduled downloads
 - Pause a download (a film, or a waiting season or series) and resume it from where it stopped,
@@ -122,12 +122,10 @@
 - Local and single-user: no login, no accounts; it answers only on this PC (loopback and
   `ALLOWED_HOSTS`) and refuses cross-site writes
 - Request queue with approval, preserving the audio and subtitle tracks chosen
-- Request status on the search result cards, and an in-app notification bell
+- Request status on the search result cards
 - MCP server for AI agents (Claude Code, Cursor, …): search, download and work the request queue
 - One Windows installer and one uninstaller: files go to a folder you choose, one entry in Installed apps
-- The Installed apps entry always shows the running version, also after an in-app update; stale entries of 2.8.12 and earlier are removed
 - Prominent panel version badges and highlighted **Browse all** buttons on catalogue shelves
-- Higher-contrast secondary text and placeholders throughout the dark interface
 - Floating up/down arrows for quick navigation through long card lists
 - Going back from a title returns to the same place in the list, on every source
 - **Recently viewed** row per source on the search page, with a remove button on each title and a Clear button
@@ -146,26 +144,14 @@ Download the latest release from the
 [u064241 releases page](https://github.com/u064241/StreamingCommunity-downloader/releases/latest).
 
 - `StreamingCommunityDownloader-Setup-v<version>.exe` copies the application into a folder of your
-  choice (default `%LOCALAPPDATA%\Programs\StreamingCommunity Downloader`). There is no separate
-  portable mode any more: the folder can be anywhere, including a USB drive.
+  choice (default `%LOCALAPPDATA%\Programs\StreamingCommunity Downloader`). The folder can be
+  anywhere, including a USB drive.
 - One uninstaller, from Windows Installed apps or the Start menu, removes that folder. It asks
   separately (default **No**) before deleting logs, the settings and database in
   `%LOCALAPPDATA%\StreamingCommunityDownloader` (`data.json`, `panel.db`), and downloaded videos.
-- Running the setup over an older Install or Portable copy reuses its folder and replaces its
-  `StreamingCommunityDownloader-Portable-*` entry with the single standard one.
-- Copies of earlier versions in other folders (listed in
-  `%LOCALAPPDATA%\StreamingCommunityDownloader\installs.json`, which the app updates at every
-  start, in old uninstall entries or in Start menu/desktop shortcuts) are removed by the setup,
-  together with their shortcuts. Only folders that hold the program and its
-  `sc-distribution.json` marker are touched: a folder with `data.json`, `panel.db`,
-  `schedule.json`, `tmdb.json` or `videos`, a network path, a link or junction, a system or
-  profile folder, and the settings folder are left alone, with the reason in the setup log.
-  Settings and database are never removed.
-- An old copy that passes every check is deleted as a whole folder (all its files and subfolders,
-  counted in the setup log): the setup recreates the program in the chosen folder.
+- The setup removes copies of earlier versions it can identify safely, with their shortcuts.
+  Settings, database and downloaded videos are never removed.
 - An in-app update keeps one backup of the replaced program (`*.previous-*.exe`) for 7 days.
-  Rollback leftovers (`*.failed*.exe`) are deleted by the setup, at the next start of the app and
-  by the uninstaller.
 - Closing the portal closes the whole app (every process) about 30 seconds after the last tab is
   gone (a few minutes if the tab was left in the background); a running download or update is
   finished first.
@@ -289,9 +275,6 @@ so the download fetches the union: one film in Italian and English becomes one f
 A request whose tracks are already in the file is satisfied without downloading anything: the check
 reads the file's audio and subtitle streams, not its name.
 
-Earlier versions had Jellyfin login, imported users and an `AUTH_ENABLED` variable. All of that is
-gone; an existing `panel.db` is upgraded in place and its old tables are left untouched.
-
 ---
 
 ## Notifications
@@ -323,14 +306,12 @@ that failed.
 | `FRAME_ANCESTORS` | — | origins allowed to embed the panel in a frame |
 | `TRUST_PROXY_HEADERS` | `0` | set to `1` only behind a reverse proxy you control |
 
-The source domain and the Jellyfin library paths are configurable from **Impostazioni** in the UI.
+The source domain and the library paths are configurable from **Impostazioni** in the UI.
 
 **Where the data lives.** `<data folder>` is `%LOCALAPPDATA%\StreamingCommunityDownloader` on
-Windows, whether the app is installed or portable, so moving or reinstalling the application does
-not lose settings. The managed binaries (`aria2\`, `yt-dlp\`, `ffmpeg\`) and the source state
+Windows, so moving or reinstalling the application does not lose settings. The managed binaries (`aria2\`, `yt-dlp\`, `ffmpeg\`) and the source state
 files sit in the same folder. The first start copies the settings, database and binaries from the
-folder the app was run from before (the install or portable folder), once: existing files in the
-data folder are never overwritten. Setting `DATA_FILE` or `DB_FILE` explicitly turns that off.
+folder the app was run from before, once: existing files in the data folder are never overwritten. Setting `DATA_FILE` or `DB_FILE` explicitly turns that off.
 
 **FFmpeg and ffprobe.** `ffmpeg` is required. On Windows the release includes a conservative
 fallback through `imageio-ffmpeg`, selected for compatibility with older drivers. Users with a
@@ -366,8 +347,7 @@ downloads.
 
 ### Embedding in another page
 
-The panel refuses to be framed by default. To embed it (for example as a Jellyfin custom tab on the
-same PC), list the embedding page's origin in `FRAME_ANCESTORS`, and its host name in
+The panel refuses to be framed by default. To embed it (for example in another page on the same PC), list the embedding page's origin in `FRAME_ANCESTORS`, and its host name in
 `ALLOWED_HOSTS` if it is not a loopback name.
 
 ---
@@ -392,16 +372,12 @@ turn it on, and a "Controlla ora" button.
 
 ## Metadata
 
-Opening a title shows its plot, genres, rating, backdrop and trailer. All of it comes from the
-source's own title page — the same page the panel already reads — so there is **nothing to
-configure, no account anywhere, and no request beyond the one already being made**.
+Opening a title shows its plot, genres, rating, backdrop and trailer. The source's own title page
+is the main source, and the panel makes no request beyond the one it already makes.
 
-TMDB was tried as a second provider and dropped. Measured on real titles it was not an upgrade: the
-site copies its synopses from TMDB, so the text was usually identical, while the round trip lost a
-trailer on one title, a logo on another and 1100 characters of plot on a third.
-
-Artwork is proxied through the panel, so the browser never talks to anybody else.
-Metadata is fetched when you open a title, never for a whole page of search results.
+An optional **TMDB** API key, in **Impostazioni**, gives English synopses; without it the Italian
+synopsis from the source is shown. Artwork is proxied through the panel, so the browser never talks
+to anybody else. Metadata is fetched when you open a title, never for a whole page of search results.
 
 ---
 
@@ -411,12 +387,6 @@ The video is resolved through the source's embed page, which sits behind
 Cloudflare and occasionally refuses. When that happens the title's page now says
 so, instead of leaving you with a download button that looks fine and a job that
 fails minutes later.
-
-A second route through another provider was built and then removed: the service
-it relied on no longer publishes anything usable without reverse-engineering its
-internals, which would break silently every time they deploy. The seam it plugged
-into is still there, so adding one later is a small change rather than a new
-feature.
 
 ---
 
@@ -440,7 +410,7 @@ the default.
 
 The defaults follow the structure [Jellyfin's own documentation](https://jellyfin.org/docs/general/server/media/movies/)
 recommends, which is the layout below. Change them only if your library already follows a different
-convention: Jellyfin recognises this one with no configuration at all.
+convention:
 
 Placeholders: `{title}`, `{year}`, `{season}`, `{season2}`, `{episode}`, `{episode2}` — the `2`
 variants are zero-padded. Anything in square brackets appears only if the placeholders inside it
@@ -515,16 +485,6 @@ Changing either setting leaves what is already downloaded alone. Both extensions
 present, so nothing is re-downloaded because of it.
 
 ---
-
-## Optional SoftEther installer bundle
-
-On Windows, `build.ps1 -IncludeSoftEtherInstaller` bundles the verified official
-SoftEther client setup under `tools/softether` in the Inno Setup distribution.
-It checks the pinned SHA256, size and Authenticode signer before building.
-It does not run the VPN setup; installation remains a separate guided action.
-See [bundle preparation and limitations](tools/softether/README.md) and the
-[VPN update-check design](tools/softether/UPDATE-DESIGN.md).
-SoftEther and its dependencies retain their own licenses and notices.
 
 ## License
 
