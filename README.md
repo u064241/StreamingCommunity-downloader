@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <b>u064241 fork</b> — Windows installer, portable mode, verified releases and in-panel update checks.
+  <b>u064241 fork</b> — Windows installer, verified releases and in-panel update checks.
 </p>
 
 > Releases for this variant are published from
@@ -106,12 +106,17 @@
 - Optional download engines for HLS streams: **yt-dlp** and **aria2c**, both off by default (see [Download engines](#download-engines))
 - Multi-audio track merge via FFmpeg
 - Subtitle download (`.vtt`) for non-Italian audio tracks
-- Real-time download progress with per-phase steps (video → audio → merge)
-- Integrated file manager with drag-and-drop, video streaming and free space on the media volume
+- Real-time download progress with per-phase steps (video → audio → merge); the card's bottom line
+  names the audio track being downloaded (for example `Audio ITA`)
+- Integrated file manager with drag-and-drop, video streaming and free space on the media volume;
+  drag a file or folder one level up through the top row of an open folder; Play opens the file
+  in the system player, maximised and in front, and deleting goes to the Windows Recycle Bin
+  (a checkbox makes it permanent)
 - Jellyfin-friendly library paths and naming
 - **Configurable file and folder names**
 - Scheduled downloads
-- Pause a waiting season or series and resume it later, also after a restart
+- Pause a download (a film, or a waiting season or series) and resume it from where it stopped,
+  also after an app restart, for the built-in and aria2c engines
 - **In-app notification bell** for requests and downloads
 - One notification per download — and a single summary for a whole season or series
 - Local and single-user: no login, no accounts; it answers only on this PC (loopback and
@@ -126,6 +131,7 @@
 - Floating up/down arrows for quick navigation through long card lists
 - Going back from a title returns to the same place in the list, on every source
 - **Recently viewed** row per source on the search page, with a remove button on each title and a Clear button
+- Films download directly from **Scarica**; a series card only offers the series
 - Update badge, release notes and manual update check from the panel
 - Portable in-place updates are closed in this version: install the latest setup to update (see [docs/portable-updates.md](docs/portable-updates.md))
 - Release artifacts for this fork are published independently from the upstream project
@@ -177,58 +183,49 @@ the published setup package.
 
 ### Building a Windows release from source
 
-Before each release:
+The build script is `build.ps1` (Windows PowerShell 7, `pwsh`). Its switches are `-SkipInnoSetup`
+(build without the installer), `-PrepareRelease`, `-PublishPreparedRelease` and `-Help`.
 
-1. Implement and test the changes, then update the Features above and any affected instructions.
-2. Update `app/__init__.py` with a new version; published versions and tags must not be reused.
-3. Write user-facing release notes **in English** in `releases/v<version>.md`, including changes and
-   known limitations. Keep release titles and any annotated tag descriptions in English as well.
-4. Commit the code, version, README and release notes together. Integrate the reviewed changes into
-   `main` to update the documentation displayed on the repository homepage; publishing a release
-   alone only pushes a release branch.
-
-For a local build, including when there are uncommitted changes:
+A local build, with no publication:
 
 ```powershell
-.\build.ps1 -Release -CleanReleaseArtifacts
+pwsh -NoProfile -File .\build.ps1
 ```
 
-To increment only the patch version and create a release-notes template:
+Each release goes through two steps:
 
-```powershell
-.\build.ps1 -BumpPatchVersion
-```
+1. Implement and test the changes, and update the Features above and any affected instructions.
+2. Prepare the release:
 
-Add `-Commit` to create the version commit automatically after the template is generated:
+   ```powershell
+   pwsh -NoProfile -File .\build.ps1 -PrepareRelease
+   ```
 
-```powershell
-.\build.ps1 -BumpPatchVersion -Commit
-```
+   It increments the patch version in `app/__init__.py`, writes `releases/v<version>.md` from the
+   commit messages since the last release, and commits the result as `release: prepare version <version>`.
+   Edit the notes **in English** (changes and known limitations) before publishing, and check this
+   README: it is the repository homepage and must describe the release.
 
-Review the generated `releases\v<version>.md` and update the Features above if needed, then build
-and publish the release with the command below.
+3. Publish the prepared release:
 
-To publish the final artifacts to the fork, authenticate GitHub CLI first with `gh auth login`
-and run:
+   ```powershell
+   pwsh -NoProfile -File .\build.ps1 -PublishPreparedRelease
+   ```
 
-```powershell
-.\build.ps1 -Release -CleanReleaseArtifacts -PublishRelease
-```
+   It requires a clean working tree, the notes file, a tag that does not exist yet and an
+   authenticated GitHub CLI. It builds the installer, then uploads `StreamingCommunityDownloader-Setup-v<version>.exe`,
+   `update-manifest.json` and `SHA256SUMS.txt` to a `v<version>` release on the fork and runs the
+   retention step. Authentication comes from `gh auth login` or from the `SC_GITHUB_TOKEN`
+   environment variable, which the script uses in preference. It never publishes to the upstream
+   repository. A release left as a draft, or a tag that already exists, stops the publication: delete
+   the draft or bump the version.
 
-The command publishes a `v<version>` release and uploads the installer, manifest and checksums.
-It does not overwrite the upstream repository.
-Before compiling and again before publishing, it checks for uncommitted changes, existing release
-tags and the correct fork remote. Release notes are taken from `releases/v<version>.md` rather than
-generated from commit titles. A GitHub or network error stops publication without assuming the tag
-is available. Local builds without `-PublishRelease` do not require a clean working tree.
+After publishing, GitHub keeps only the setup of the latest stable Windows release. Tags, release notes,
+`update-manifest.json` and `SHA256SUMS.txt` are kept for every release. The cleanup runs only when
+the new release is confirmed as the latest one, and a failed check leaves the packages available.
+Older binary download links stop working. This rule does not manage local files.
 
-After publishing, GitHub keeps the packages of the latest two stable Windows releases. Once both
-retained releases have complete assets and matching manifest checksums, the publishing script
-removes this variant's package assets from older stable releases. Tags, source history and release
-notes remain available; older binary download links stop working. This retention rule does not
-manage local files. A failed retention check leaves the existing packages available.
-
-Preview or retry GitHub cleanup independently:
+Preview or run the cleanup on its own:
 
 ```powershell
 .\scripts\github-release-retention.ps1 -WhatIf
@@ -294,8 +291,6 @@ reads the file's audio and subtitle streams, not its name.
 
 Earlier versions had Jellyfin login, imported users and an `AUTH_ENABLED` variable. All of that is
 gone; an existing `panel.db` is upgraded in place and its old tables are left untouched.
-
----
 
 ---
 
