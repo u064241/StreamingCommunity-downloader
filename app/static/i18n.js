@@ -1326,7 +1326,7 @@
     'ui.player.system': ['Player di sistema', 'System player'],
     'ui.player.openSystem': ['Apri con il player di sistema', 'Open with the system player'],
     // Files
-    'ui.files.subtitle': ['La libreria come la vede Jellyfin. Trascina una riga su una cartella per spostarla; i nomi seguono i template in Impostazioni → Nomi.', 'The library as Jellyfin sees it. Drag a row onto a folder to move it; names follow the templates in Settings → Naming.'],
+    'ui.files.subtitle': ['Tutti i file scaricati. Trascina una riga su una cartella per spostarla; i nomi seguono i template in Impostazioni → Nomi.', 'All downloaded files. Drag a row onto a folder to move it; names follow the templates in Settings → Naming.'],
     'ui.files.diskFree': ['Spazio libero', 'Free space'],
     'ui.files.searchPlaceholder': ['Cerca file...', 'Search files...'],
     'ui.files.reloadHint': ['Rilegge la cartella dal disco', 'Reads the folder from disk again'],

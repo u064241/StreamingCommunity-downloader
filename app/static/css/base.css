@@ -8,7 +8,7 @@
        `color-scheme: dark` had to be pasted onto one <select> by hand.
        And Tabler resolves several of its own colours through
        light-dark(): with no scheme declared that picks the LIGHT branch,
-       so <code> was being handed #4b5563 — 2.1:1 on this ground, all but
+       so <code> was being handed var(--hex-4b5563) — 2.1:1 on this ground, all but
        invisible — and on a browser without light-dark() the declaration
        is invalid instead and the colour simply inherits, which is the
        near-white it was actually showing as. */
@@ -28,42 +28,42 @@
     /* All action buttons keep a coloured, high-contrast surface. Outlined
        controls were too faint on the dark panel and looked disabled. */
     .btn-outline-secondary, .btn-ghost-secondary {
-      color: #eef4ff !important; background: #26334b !important;
-      border-color: #58739d !important;
+      color: var(--hex-eef4ff) !important; background: var(--hex-26334b) !important;
+      border-color: var(--hex-58739d) !important;
     }
     .btn-outline-secondary:hover, .btn-ghost-secondary:hover {
-      color: #fff !important; background: #38557e !important;
+      color: var(--hex-fff) !important; background: var(--hex-38557e) !important;
     }
-    .btn-outline-primary { color: #eaf3ff !important; background: #164f83 !important; border-color: #4d9fe8 !important; }
-    .btn-outline-success { color: #eafff2 !important; background: #155d43 !important; border-color: #45c98d !important; }
-    .btn-outline-warning { color: #fff8df !important; background: #765516 !important; border-color: #e7bd55 !important; }
-    .btn-outline-danger { color: #ffecef !important; background: #762b3b !important; border-color: #ee7184 !important; }
-    .btn-outline-dark, .btn-secondary { color: #eef4ff !important; background: #303b50 !important; border-color: #7185a6 !important; }
-    .btn-info { color: #071521 !important; background: #57c7e8 !important; border-color: #8ee5fb !important; }
-    .btn-info:hover { color: #041018 !important; background: #83def2 !important; }
-    .btn-primary { color: #fff !important; background: #1268a8 !important; border-color: #52a9e5 !important; }
-    .btn-primary:hover { background: #1986cf !important; }
-    .btn-success { color: #fff !important; background: #16734e !important; border-color: #5ad09b !important; }
-    .btn-warning { color: #171006 !important; background: #e1ad3c !important; border-color: #f4d27a !important; }
-    .btn-danger { color: #fff !important; background: #a82d43 !important; border-color: #f18494 !important; }
-    .btn-light { color: #162033 !important; background: #d7e4f5 !important; border-color: #fff !important; }
-    .btn-dark { color: #fff !important; background: #35445c !important; border-color: #8295b5 !important; }
-    .btn-outline-light { color: #f5f8ff !important; background: #344158 !important; border-color: #aebbd0 !important; }
-    .btn-outline-light:hover { background: #526887 !important; }
-    .btn-ghost-primary { color: #dce9ff !important; background: #1c3e78 !important; border-color: #426fb5 !important; }
-    .btn-ghost-primary:hover { background: #2c5ca5 !important; }
-    .btn-ghost-danger { color: #ffe3e8 !important; background: #742b3c !important; border-color: #b85769 !important; }
-    .btn-ghost-danger:hover { background: #9c3b51 !important; }
+    .btn-outline-primary { color: var(--hex-eaf3ff) !important; background: var(--hex-164f83) !important; border-color: var(--hex-4d9fe8) !important; }
+    .btn-outline-success { color: var(--hex-eafff2) !important; background: var(--hex-155d43) !important; border-color: var(--hex-45c98d) !important; }
+    .btn-outline-warning { color: var(--hex-fff8df) !important; background: var(--hex-765516) !important; border-color: var(--hex-e7bd55) !important; }
+    .btn-outline-danger { color: var(--hex-ffecef) !important; background: var(--hex-762b3b) !important; border-color: var(--hex-ee7184) !important; }
+    .btn-outline-dark, .btn-secondary { color: var(--hex-eef4ff) !important; background: var(--hex-303b50) !important; border-color: var(--hex-7185a6) !important; }
+    .btn-info { color: var(--hex-071521) !important; background: var(--hex-57c7e8) !important; border-color: var(--hex-8ee5fb) !important; }
+    .btn-info:hover { color: var(--hex-041018) !important; background: var(--hex-83def2) !important; }
+    .btn-primary { color: var(--hex-fff) !important; background: var(--hex-1268a8) !important; border-color: var(--hex-52a9e5) !important; }
+    .btn-primary:hover { background: var(--hex-1986cf) !important; }
+    .btn-success { color: var(--hex-fff) !important; background: var(--hex-16734e) !important; border-color: var(--hex-5ad09b) !important; }
+    .btn-warning { color: var(--hex-171006) !important; background: var(--hex-e1ad3c) !important; border-color: var(--hex-f4d27a) !important; }
+    .btn-danger { color: var(--hex-fff) !important; background: var(--hex-a82d43) !important; border-color: var(--hex-f18494) !important; }
+    .btn-light { color: var(--hex-162033) !important; background: var(--hex-d7e4f5) !important; border-color: var(--hex-fff) !important; }
+    .btn-dark { color: var(--hex-fff) !important; background: var(--hex-35445c) !important; border-color: var(--hex-8295b5) !important; }
+    .btn-outline-light { color: var(--hex-f5f8ff) !important; background: var(--hex-344158) !important; border-color: var(--hex-aebbd0) !important; }
+    .btn-outline-light:hover { background: var(--hex-526887) !important; }
+    .btn-ghost-primary { color: var(--hex-dce9ff) !important; background: var(--hex-1c3e78) !important; border-color: var(--hex-426fb5) !important; }
+    .btn-ghost-primary:hover { background: var(--hex-2c5ca5) !important; }
+    .btn-ghost-danger { color: var(--hex-ffe3e8) !important; background: var(--hex-742b3c) !important; border-color: var(--hex-b85769) !important; }
+    .btn-ghost-danger:hover { background: var(--hex-9c3b51) !important; }
 
     /* Icon and navigation controls are buttons too: keep them visible on the
        dark shell while preserving their compact shape. */
     .header-icon-btn, .btn-icon-mobile, .th-icon-btn {
-      color: #e7f0ff !important; background: #26364f !important;
-      border-color: #58749d !important;
+      color: var(--hex-e7f0ff) !important; background: var(--hex-26364f) !important;
+      border-color: var(--hex-58749d) !important;
     }
-    .header-icon-btn:hover, .btn-icon-mobile:hover, .th-icon-btn:hover { background: #3b5880 !important; }
-    .btn-link-sm { color: #b9d9ff !important; background: #1d3e62 !important; border: 1px solid #416b98 !important; border-radius: 4px; padding: 2px 6px; }
-    .btn-link-danger { color: #ffd5dc !important; background: #632638 !important; border-color: #a64d62 !important; }
+    .header-icon-btn:hover, .btn-icon-mobile:hover, .th-icon-btn:hover { background: var(--hex-3b5880) !important; }
+    .btn-link-sm { color: var(--hex-b9d9ff) !important; background: var(--hex-1d3e62) !important; border: 1px solid var(--hex-416b98) !important; border-radius: 4px; padding: 2px 6px; }
+    .btn-link-danger { color: var(--hex-ffd5dc) !important; background: var(--hex-632638) !important; border-color: var(--hex-a64d62) !important; }
     input::placeholder, textarea::placeholder {
       color: var(--text-muted) !important;
       opacity: 1;
@@ -71,11 +71,21 @@
 
     html { scroll-behavior: smooth; }
 
+    /* The domain banner's <code> host pill stays empty unless a candidate is found:
+       hide it so it does not show as a stray box after the message. */
+    #domain-banner-host:empty { display: none; }
+
+    /* Keyboard focus for links and nav items. Buttons and cards keep their
+       own rings; without this a focused link showed nothing on the dark ground. */
+    a:focus-visible, .nav-link:focus-visible, .dropdown-item:focus-visible {
+      outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 4px;
+    }
+
     body, body.antialiased {
       background: var(--bg-base) !important;
       color: var(--text) !important;
       font-family: var(--font-ui) !important;
-      font-size: 14px;
+      font-size: var(--fs-md);
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }

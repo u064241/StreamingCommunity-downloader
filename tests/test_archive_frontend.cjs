@@ -105,7 +105,7 @@ test('an error shows a message and does not retry by itself', async () => {
   await app.run('archivePageEnter()');
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(app.calls.length, 1);
-  assert.match(app.element('archive-results').textContent, /in pausa/);
+  assert.match(app.element('archive-results').innerHTML, /alert alert-danger[^]*in pausa/);
 });
 
 test('a page left empty by titles not out yet does not end the list', async () => {

@@ -231,7 +231,7 @@ async function searchFiles(query) {
   const pane = document.getElementById('files-left-pane');
   if (!pane) return;
   _fmSearchActive = true;
-  pane.innerHTML = `<div class="text-center py-4 text-muted" style="font-size:13px"><div class="spinner-border spinner-border-sm me-2"></div>${window.t('dynamic.extra19')}</div>`;
+  pane.innerHTML = `<div class="text-center py-4 text-muted" style="font-size:var(--fs-base)"><div class="spinner-border spinner-border-sm me-2"></div>${window.t('dynamic.extra19')}</div>`;
   try {
     renderSearchResults(await api.get('/api/files/search', {q: query}), query);
   } catch(e) {
@@ -247,7 +247,7 @@ function renderSearchResults(results, query) {
   _allVisiblePaths = [];
 
   if (!results || !results.length) {
-    pane.innerHTML = `<div class="text-muted text-center py-5" style="font-size:13px">
+    pane.innerHTML = `<div class="text-muted text-center py-5" style="font-size:var(--fs-base)">
       <i class="ti ti-search-off" style="font-size:2em;display:block;margin-bottom:8px;opacity:.4"></i>
       ${window.t('ui.files.noResults', {query: `<strong>${escapeHtml(query)}</strong>`})}
     </div>`;
@@ -266,7 +266,7 @@ function renderSearchResults(results, query) {
     const checked = _selectedPaths.has(item.path) ? 'checked' : '';
     const parentPath = item.path.includes('/') ? item.path.substring(0, item.path.lastIndexOf('/')) : '';
     const pathMeta = parentPath
-      ? `<span class="fm-meta" style="font-size:11px;opacity:.55;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(parentPath)}">${escapeHtml(parentPath)}</span>`
+      ? `<span class="fm-meta" style="font-size:var(--fs-xs);opacity:.55;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(parentPath)}">${escapeHtml(parentPath)}</span>`
       : '';
     if (item.type === 'directory') {
       row.classList.add('fm-drop-zone');
@@ -300,7 +300,7 @@ function renderSearchResults(results, query) {
   });
 
   const header = document.createElement('div');
-  header.style.cssText = 'padding:6px 12px 5px;font-size:11px;color:var(--text-dim);border-bottom:1px solid var(--border)';
+  header.style.cssText = 'padding:6px 12px 5px;font-size:var(--fs-xs);color:var(--text-dim);border-bottom:1px solid var(--border)';
   header.textContent = window.t('ui.files.resultCount', {count: results.length, query});
   pane.innerHTML = '';
   pane.appendChild(header);

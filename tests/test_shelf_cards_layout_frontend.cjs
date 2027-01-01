@@ -165,7 +165,7 @@ test('(c) "Aggiunti di recente" shows a landscape card with a red label', () => 
   });
   const body = rule('.poster-label');
   assert.match(body, /background:\s*var\(--label-new\)/);
-  assert.match(body, /(?:^|\n|;)\s*color:\s*#fff\b/);
+  assert.match(body, /(?:^|\n|;)\s*color:\s*(?:#fff\b|var\(--hex-fff\))/);
   assert.match(body, /bottom:\s*0/);
   // Only that shelf: a latest shelf from another source gets no label.
   const app = create();
@@ -194,7 +194,7 @@ function contrast(a, b) {
 test('(d) the label reads at >= 4.5:1 on all four themes', () => {
   const base = tokens.match(/--label-new:\s*(#[0-9a-fA-F]{3,6})\s*;/);
   assert.ok(base, '--label-new missing from tokens.css');
-  const text = rule('.poster-label').match(/(?:^|\n|;)\s*color:\s*(#[0-9a-fA-F]{3,6})/)[1];
+  const text = rule('.poster-label').match(/(?:^|\n|;)\s*color:\s*(#[0-9a-fA-F]{3,6}|var\(--hex-[0-9a-fA-F]{3,6}\))/)[1].replace(/var\(--hex-([0-9a-fA-F]+)\)/, '#$1');
   for (const theme of ['dark', 'blue', 'graphite', 'contrast']) {
     const block = css.match(new RegExp(`html\\[data-theme="${theme}"\\]\\s*\\{([^}]*)\\}`));
     if (theme !== 'dark') assert.ok(block, `theme ${theme} not found`);

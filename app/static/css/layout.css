@@ -47,7 +47,7 @@
 
     .brand-text {
       font-family: var(--font-brand);
-      font-size: 17px; font-weight: 700;
+      font-size: var(--fs-xl); font-weight: 700;
       text-transform: uppercase;
       letter-spacing: .14em;
       color: var(--text) !important;
@@ -80,7 +80,7 @@
       color: var(--text-muted) !important;
       font-family: var(--font-ui) !important;
       font-weight: 500;
-      font-size: 13.5px;
+      font-size: var(--fs-md);
       transition: color .15s, background .15s;
       position: relative;
       text-decoration: none !important;
@@ -92,14 +92,14 @@
     }
 
     aside.navbar .nav-link.active {
-      color: #fff !important;
+      color: var(--hex-fff) !important;
       background: var(--accent) !important;
       box-shadow: 0 3px 12px var(--accent-glow);
     }
-    aside.navbar .nav-link.active .nav-link-icon { color: #fff !important; opacity: 1; }
+    aside.navbar .nav-link.active .nav-link-icon { color: var(--hex-fff) !important; opacity: 1; }
 
     .nav-link-icon {
-      font-size: 17px;
+      font-size: var(--fs-xl);
       line-height: 1;
       display: flex;
       flex-shrink: 0;
@@ -119,7 +119,7 @@
     }
 
     .sidebar-version {
-      font-size: 14px;
+      font-size: var(--fs-md);
       font-weight: 700;
       color: var(--text);
       padding: 8px 10px;
@@ -133,7 +133,7 @@
     .panel-version {
       display: inline-flex;
       padding: 7px 10px;
-      font-size: 13px;
+      font-size: var(--fs-base);
       font-weight: 700;
       white-space: nowrap;
       color: var(--text);
@@ -159,7 +159,7 @@
       border-radius: var(--radius-sm);
       background: var(--bg-raised);
       color: var(--text);
-      font-size: 22px;
+      font-size: var(--fs-3xl);
       cursor: pointer;
     }
     .page-scroll button:hover:not(:disabled) { background: var(--accent); }
@@ -190,7 +190,7 @@
     .language-btn {
       flex: 1; border: 1px solid var(--border); border-radius: 7px;
       background: var(--bg-raised); color: var(--text-muted); padding: 5px 8px;
-      font-size: 12px; font-weight: 700; cursor: pointer;
+      font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
     }
     .language-btn:hover, .language-btn.active { color: var(--text); border-color: var(--accent-ring); background: var(--accent-dim); }
 
@@ -199,7 +199,7 @@
       align-items: center;
       gap: 3px;
       padding: 1px 7px;
-      font-size: 10px;
+      font-size: var(--fs-2xs);
       font-weight: 600;
       line-height: 1.5;
       letter-spacing: .3px;
@@ -220,7 +220,7 @@
       border-radius: var(--radius-sm);
       background: var(--bg-raised);
       color: var(--text);
-      font-size: 11px;
+      font-size: var(--fs-xs);
       font-weight: 600;
       cursor: pointer;
       transition: background .18s, opacity .18s;
@@ -233,7 +233,7 @@
 
     /* SSE status */
     #stream-status {
-      font-size: 11px;
+      font-size: var(--fs-xs);
       color: var(--text-muted);
       display: flex;
       align-items: center;
@@ -261,7 +261,7 @@
       gap: 5px;
       padding: 4px 10px !important;
       border-radius: var(--radius-sm) !important;
-      font-size: 10.5px !important;
+      font-size: var(--fs-xs) !important;
       font-weight: 500 !important;
       /* A hostname, and one that rotates: mono, and read character by
          character. Declared here because this rule is !important and would
@@ -302,7 +302,7 @@
       border: 1px solid var(--border-mid);
       color: var(--text-muted);
       font-family: var(--font-ui);
-      font-size: 13px;
+      font-size: var(--fs-base);
       font-weight: 500;
       cursor: pointer;
       transition: all .15s;
@@ -362,7 +362,7 @@
        - and its logout button - off the edge. */
     .page-title {
       font-family: var(--font-brand) !important;
-      font-size: 19px !important;
+      font-size: var(--fs-2xl) !important;
       font-weight: 600 !important;
       letter-spacing: .08em !important;
       color: var(--text) !important;
@@ -395,7 +395,7 @@
       background: transparent; border: none; color: var(--text-sub);
       width: 32px; height: 32px; border-radius: var(--radius-sm);
       display: flex; align-items: center; justify-content: center;
-      font-size: 17px; cursor: pointer; transition: background .15s ease, color .15s ease;
+      font-size: var(--fs-xl); cursor: pointer; transition: background .15s ease, color .15s ease;
     }
     .header-icon-btn:hover { background: var(--bg-hover); color: var(--text); }
 
@@ -404,8 +404,8 @@
     .notif-badge {
       position: absolute; top: 1px; right: 1px;
       min-width: 15px; height: 15px; padding: 0 4px;
-      background: var(--accent); color: #fff;
-      border-radius: 8px; font-size: 9px; font-weight: 700;
+      background: var(--accent); color: var(--hex-fff);
+      border-radius: 8px; font-size: var(--fs-2xs); font-weight: 700;
       display: flex; align-items: center; justify-content: center;
     }
 
@@ -420,20 +420,20 @@
     .notif-header {
       display: flex; align-items: center; justify-content: space-between;
       padding: 10px 13px; border-bottom: 1px solid var(--border);
-      font-size: 12px; font-weight: 600; color: var(--text-sub);
+      font-size: var(--fs-sm); font-weight: 600; color: var(--text-sub);
       position: sticky; top: 0; background: var(--bg-raised);
     }
     .btn-link-sm {
       background: none; border: none; color: var(--blue);
-      font-size: 11px; cursor: pointer; padding: 0;
+      font-size: var(--fs-xs); cursor: pointer; padding: 0;
     }
     .btn-link-danger { color: var(--danger); }
     .notif-actions { display: flex; gap: 11px; align-items: center; }
     .notif-item {
       display: flex; gap: 9px; padding: 10px 13px;
-      border-bottom: 1px solid var(--border); font-size: 12.5px;
+      border-bottom: 1px solid var(--border); font-size: var(--fs-base);
     }
-    .notif-item > i { color: var(--text-muted); font-size: 15px; margin-top: 1px; flex-shrink: 0; }
+    .notif-item > i { color: var(--text-muted); font-size: var(--fs-lg); margin-top: 1px; flex-shrink: 0; }
     /* min-width:0 so a long message wraps instead of pushing the delete button
        out of the panel. */
     .notif-body { flex: 1; min-width: 0; }
@@ -446,14 +446,14 @@
       border-radius: var(--radius-sm);
     }
     .notif-del:hover { color: var(--accent); background: var(--bg-hover); }
-    .notif-del i { font-size: 13px; margin-top: 0; color: inherit; }
+    .notif-del i { font-size: var(--fs-base); margin-top: 0; color: inherit; }
     .notif-unread { background: var(--accent-wash); }
     /* Direct child only: this used to reach the delete button's icon too, which
        made it accent-coloured on unread rows and read as the primary action. */
     .notif-unread > i { color: var(--accent); }
     .notif-text { line-height: 1.4; }
-    .notif-time { color: var(--text-dim); font-size: 10.5px; margin-top: 2px; }
-    .notif-empty { padding: 22px; text-align: center; color: var(--text-muted); font-size: 12px; }
+    .notif-time { color: var(--text-dim); font-size: var(--fs-xs); margin-top: 2px; }
+    .notif-empty { padding: 22px; text-align: center; color: var(--text-muted); font-size: var(--fs-sm); }
 
     .user-chip {
       display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 260px;
@@ -462,9 +462,9 @@
     }
     .user-chip-avatar {
       width: 28px; height: 28px; border-radius: 50%;
-      background: var(--accent); color: #fff;
+      background: var(--accent); color: var(--hex-fff);
       display: flex; align-items: center; justify-content: center;
-      font-size: 11px; font-weight: 700; flex-shrink: 0;
+      font-size: var(--fs-xs); font-weight: 700; flex-shrink: 0;
     }
     /* The name can be any length Jellyfin allows, so the text block is what
        shrinks - never the logout button beside it. */
@@ -472,8 +472,8 @@
     .user-chip-name, .user-chip-role {
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .user-chip-name { font-size: 12.5px; font-weight: 600; line-height: 1.1; }
-    .user-chip-role { font-size: 10px; color: var(--text-muted); line-height: 1.2; }
+    .user-chip-name { font-size: var(--fs-base); font-weight: 600; line-height: 1.1; }
+    .user-chip-role { font-size: var(--fs-2xs); color: var(--text-muted); line-height: 1.2; }
     .user-chip > .header-icon-btn { flex-shrink: 0; }
     @media (max-width: 575px) { .user-chip-text { display: none; } }
 
@@ -520,11 +520,11 @@
     .sb-disk-bar > span.is-critical { background: var(--danger); }
     .sb-disk-text {
       font-family: var(--font-mono);
-      font-size: 9.5px; color: var(--text-dim);
+      font-size: var(--fs-2xs); color: var(--text-dim);
       font-variant-numeric: tabular-nums;
     }
 .btn-sidebar-help {
   width: 100%; display: flex; align-items: center; gap: .5rem; padding: .45rem .7rem;
-  border: 1px solid #4d7197; border-radius: .4rem; color: #e9f4ff; background: #214b70;
+  border: 1px solid var(--hex-4d7197); border-radius: .4rem; color: var(--hex-e9f4ff); background: var(--hex-214b70);
 }
-.btn-sidebar-help:hover { color: #fff; background: #2c6b9d; }
+.btn-sidebar-help:hover { color: var(--hex-fff); background: var(--hex-2c6b9d); }

@@ -6,7 +6,7 @@
       font-weight: 700 !important;
       border-radius: 20px !important;
       padding: 2px 7px !important;
-      font-size: 10px !important;
+      font-size: var(--fs-2xs) !important;
       letter-spacing: .25px;
       line-height: 1.5;
     }
@@ -21,15 +21,15 @@
     .bg-danger-lt  { background: var(--danger-dim) !important; color: var(--danger) !important; }
     .bg-secondary-lt { background: rgba(255,255,255,.06) !important; color: var(--text-muted) !important; }
 
-    .bg-red        { background: var(--danger-solid) !important; color: #fff !important;        }
+    .bg-red        { background: var(--danger-solid) !important; color: var(--hex-fff) !important;        }
     /* Undefined here until now, so Tabler's own .bg-yellow applied: white
        text on yellow, at 2.1:1. That is what the pending-requests count in
        the sidebar was wearing. Dark text on the same yellow is 9.3:1. */
     .bg-yellow     { background: var(--yellow) !important;    color: var(--bg-base) !important; }
     .bg-orange     { background: var(--orange) !important;    color: var(--bg-base) !important; }
-    .bg-blue       { background: var(--blue) !important;       color: #fff !important;          }
+    .bg-blue       { background: var(--blue) !important;       color: var(--hex-fff) !important;          }
     .bg-success    { background: var(--green) !important;      color: var(--bg-base) !important; }
-    .bg-danger     { background: var(--danger-solid) !important; color: #fff !important;        }
+    .bg-danger     { background: var(--danger-solid) !important; color: var(--hex-fff) !important;        }
     .bg-secondary  { background: rgba(255,255,255,.08) !important; color: var(--text-muted) !important; }
     .bg-info       { background: var(--blue-dim) !important;   color: var(--blue) !important;   }
     .bg-warning    { background: var(--yellow-dim) !important; color: var(--yellow) !important; }
@@ -41,14 +41,14 @@
       font-family: var(--font-ui) !important;
       font-weight: 600 !important;
       border-radius: var(--radius-sm) !important;
-      font-size: 13px !important;
+      font-size: var(--fs-base) !important;
       transition: all .15s !important;
     }
 
     .btn-primary {
       background: var(--accent) !important;
       border-color: var(--accent) !important;
-      color: #fff !important;
+      color: var(--hex-fff) !important;
       box-shadow: 0 2px 10px var(--accent-glow) !important;
     }
     .btn-primary:hover { opacity: .86 !important; box-shadow: 0 4px 16px var(--accent-glow) !important; }
@@ -74,10 +74,10 @@
     .btn-outline-secondary {
       background: var(--bg-raised) !important;
       border-color: var(--border-mid) !important;
-      color: #CCD5E4 !important;
+      color: var(--hex-ccd5e4) !important;
     }
     .btn-outline-secondary:hover {
-      color: #E8ECF5 !important;
+      color: var(--hex-e8ecf5) !important;
       border-color: var(--border-strong) !important;
       background: var(--bg-hover) !important;
     }
@@ -85,35 +85,35 @@
     .btn-outline-danger {
       background: rgba(228,72,93,.16) !important;
       border-color: var(--danger-ring) !important;
-      color: #FFB3BC !important;
+      color: var(--hex-ffb3bc) !important;
     }
     .btn-outline-danger:hover { background: rgba(228,72,93,.28) !important; }
 
     .btn-outline-primary {
       background: rgba(61,107,245,.18) !important;
       border-color: var(--blue-ring) !important;
-      color: #BFD3FF !important;
+      color: var(--hex-bfd3ff) !important;
     }
     .btn-outline-primary:hover { background: rgba(61,107,245,.28) !important; }
 
     .btn-outline-success {
       background: rgba(47,191,113,.16) !important;
       border-color: var(--green-ring) !important;
-      color: #8FE8B8 !important;
+      color: var(--hex-8fe8b8) !important;
     }
     .btn-outline-success:hover { background: rgba(47,191,113,.28) !important; }
 
     .btn-outline-warning {
       background: rgba(230,164,50,.16) !important;
       border-color: rgba(230,164,50,.45) !important;
-      color: #FFD58A !important;
+      color: var(--hex-ffd58a) !important;
     }
     .btn-outline-warning:hover { background: rgba(230,164,50,.28) !important; }
 
     .btn-outline-light {
       background: rgba(255,255,255,.08) !important;
       border-color: rgba(255,255,255,.28) !important;
-      color: #F4F6FB !important;
+      color: var(--hex-f4f6fb) !important;
     }
     .btn-outline-light:hover { background: rgba(255,255,255,.16) !important; }
 
@@ -121,26 +121,26 @@
     .btn-ghost-secondary {
       background: var(--bg-raised) !important;
       border-color: transparent !important;
-      color: #CCD5E4 !important;
+      color: var(--hex-ccd5e4) !important;
     }
-    .btn-ghost-secondary:hover { background: var(--bg-hover) !important; color: #E8ECF5 !important; }
+    .btn-ghost-secondary:hover { background: var(--bg-hover) !important; color: var(--hex-e8ecf5) !important; }
     .btn-ghost-primary {
       background: rgba(61,107,245,.18) !important;
       border-color: transparent !important;
-      color: #BFD3FF !important;
+      color: var(--hex-bfd3ff) !important;
     }
     .btn-ghost-primary:hover { background: rgba(61,107,245,.28) !important; }
     .btn-ghost-danger {
       background: rgba(228,72,93,.16) !important;
       border-color: transparent !important;
-      color: #FFB3BC !important;
+      color: var(--hex-ffb3bc) !important;
     }
     .btn-ghost-danger:hover { background: rgba(228,72,93,.28) !important; }
 
     .btn-warning {
       background: rgba(230,164,50,.22) !important;
       border-color: rgba(230,164,50,.55) !important;
-      color: #FFE2A8 !important;
+      color: var(--hex-ffe2a8) !important;
     }
 
     .btn-outline-success:disabled, .btn-outline-danger:disabled,
@@ -148,7 +148,7 @@
     .btn-outline-warning:disabled, .btn-ghost-secondary:disabled,
     .btn-ghost-primary:disabled, .btn-ghost-danger:disabled { opacity: .5 !important; }
 
-    .btn-sm { padding: 4px 10px !important; font-size: 11.5px !important; }
+    .btn-sm { padding: 4px 10px !important; font-size: var(--fs-sm) !important; }
     .btn-close { opacity: .5 !important; }
     .btn-close:hover { opacity: 1 !important; }
     .btn-close-white { filter: invert(1) !important; }
@@ -171,7 +171,7 @@
          target without stretching the row. */
       width: 2rem !important;
       height: 2rem !important;
-      --tblr-btn-close-color: #fff;
+      --tblr-btn-close-color: var(--hex-fff);
       --tblr-btn-close-size: 1.25rem;
       --tblr-btn-close-opacity: .85;
       --tblr-btn-close-hover-opacity: 1;
@@ -197,7 +197,7 @@
       color: var(--text) !important;
       font-family: var(--font-ui) !important;
       font-weight: 600 !important;
-      font-size: 13.5px !important;
+      font-size: var(--fs-md) !important;
       margin: 0 !important;
     }
 
@@ -213,7 +213,7 @@
       color: var(--text) !important;
       border-radius: var(--radius-sm) !important;
       font-family: var(--font-ui) !important;
-      font-size: 13.5px !important;
+      font-size: var(--fs-md) !important;
     }
 
     .form-control:focus, .form-select:focus {
@@ -227,7 +227,7 @@
 
     .form-label {
       color: var(--text-muted) !important;
-      font-size: 11px !important;
+      font-size: var(--fs-xs) !important;
       font-weight: 700 !important;
       text-transform: uppercase;
       letter-spacing: .6px;
@@ -236,7 +236,7 @@
 
     .form-text {
       color: var(--text-muted) !important;
-      font-size: 11.5px !important;
+      font-size: var(--fs-sm) !important;
       margin-top: 5px !important;
     }
 
@@ -273,7 +273,7 @@
     .modal-title {
       font-family: var(--font-ui) !important;
       font-weight: 700 !important;
-      font-size: 15px !important;
+      font-size: var(--fs-lg) !important;
       color: var(--text) !important;
     }
 
@@ -298,7 +298,7 @@
       border: none !important;
       border-bottom: 2px solid transparent !important;
       padding: 6px 12px !important;
-      font-size: 12.5px !important;
+      font-size: var(--fs-base) !important;
       font-weight: 700 !important;
       border-radius: var(--radius-xs) var(--radius-xs) 0 0 !important;
       transition: color .15s, border-color .15s !important;
@@ -321,7 +321,7 @@
 
     .table th {
       color: var(--text-muted) !important;
-      font-size: 10.5px !important;
+      font-size: var(--fs-xs) !important;
       font-weight: 700 !important;
       text-transform: uppercase;
       letter-spacing: .5px;
@@ -333,7 +333,7 @@
     .table td {
       border-color: var(--border) !important;
       padding: 9px 12px !important;
-      font-size: 13.5px !important;
+      font-size: var(--fs-md) !important;
       vertical-align: middle;
     }
 
@@ -342,7 +342,7 @@
     /* Alerts */
     .alert {
       border-radius: var(--radius) !important;
-      font-size: 13.5px !important;
+      font-size: var(--fs-md) !important;
       border: none !important;
     }
 
@@ -420,7 +420,7 @@
     /* Naming templates and their rendered preview. These are literally
        {token} strings and filesystem paths on both sides. */
     [data-naming-slot],
-    [id^="naming-preview-"] { font-family: var(--font-mono); font-size: 12px; }
+    [id^="naming-preview-"] { font-family: var(--font-mono); font-size: var(--fs-sm); }
 
     /* Any table of numbers should hold its columns. */
     .table td, .table th { font-variant-numeric: tabular-nums; }
@@ -468,11 +468,11 @@
     .pg-head-main { min-width: 0; flex: 1 1 260px; }
     .pg-h1 {
       font-family: var(--font-brand); font-weight: 600;
-      font-size: 22px; letter-spacing: -.01em;
+      font-size: var(--fs-3xl); letter-spacing: -.01em;
       color: var(--text); margin: 0 0 3px;
     }
     .pg-sub {
-      font-size: 12.5px; color: var(--text-muted);
+      font-size: var(--fs-base); color: var(--text-muted);
       margin: 0; line-height: 1.45; max-width: 62ch;
     }
     .pg-actions {
@@ -491,10 +491,10 @@
     }
     .pg-stat b {
       font-family: var(--font-mono); font-variant-numeric: tabular-nums;
-      font-size: 17px; font-weight: 500; line-height: 1.1; color: var(--text);
+      font-size: var(--fs-xl); font-weight: 500; line-height: 1.1; color: var(--text);
     }
     .pg-stat span {
-      font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
+      font-size: var(--fs-2xs); letter-spacing: .04em; text-transform: uppercase;
       color: var(--text-muted);
     }
     /* A count worth looking at colours its own figure, never the whole
@@ -515,9 +515,9 @@
     .pg-bar-end { margin-left: auto; display: flex; gap: 7px; align-items: center; }
 
     @media (max-width: 575.98px) {
-      .pg-h1 { font-size: 19px; }
+      .pg-h1 { font-size: var(--fs-2xl); }
       .pg-stat { padding: 6px 10px; min-width: 62px; }
-      .pg-stat b { font-size: 15px; }
+      .pg-stat b { font-size: var(--fs-lg); }
     }
 
     /* ═══════════════════════════════════════════════════════
@@ -557,15 +557,15 @@
       background: var(--accent); border-color: var(--accent);
     }
     .sc-switch-input:checked + .sc-switch-track .sc-switch-thumb {
-      background: #fff; transform: translateX(18px);
+      background: var(--hex-fff); transform: translateX(18px);
     }
     .sc-switch-input:focus-visible + .sc-switch-track {
       outline: 2px solid var(--accent-ring); outline-offset: 2px;
     }
     .sc-switch-input:disabled + .sc-switch-track { opacity: .45; }
-    .sc-switch-text { font-size: 13px; color: var(--text); line-height: 1.4; }
+    .sc-switch-text { font-size: var(--fs-base); color: var(--text); line-height: 1.4; }
     .sc-switch-text span {
-      display: block; font-size: 11.5px; color: var(--text-muted); margin-top: 2px;
+      display: block; font-size: var(--fs-sm); color: var(--text-muted); margin-top: 2px;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -585,12 +585,12 @@
       display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
     }
     .pg-disk-label {
-      font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
+      font-size: var(--fs-2xs); letter-spacing: .04em; text-transform: uppercase;
       color: var(--text-muted);
     }
     .pg-disk-free {
       font-family: var(--font-mono); font-variant-numeric: tabular-nums;
-      font-size: 14px; color: var(--text);
+      font-size: var(--fs-md); color: var(--text);
     }
     .pg-disk-bar {
       height: 4px; border-radius: 2px; margin: 6px 0 4px;
@@ -604,7 +604,7 @@
     .pg-disk-bar > span.is-critical { background: var(--danger); }
     .pg-disk-total {
       font-family: var(--font-mono); font-variant-numeric: tabular-nums;
-      font-size: 10px; color: var(--text-dim);
+      font-size: var(--fs-2xs); color: var(--text-dim);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -617,7 +617,7 @@
        Left entirely to Tabler until now, which meant it was the
        one piece of text on the page whose colour came from
        light-dark() and a grey ramp we do not control. Both of
-       its outcomes were wrong here: resolved, #4b5563 at 2.1:1;
+       its outcomes were wrong here: resolved, var(--hex-4b5563) at 2.1:1;
        unresolved, an inherited near-white that read as ordinary
        body text in a mono face.
 
@@ -661,7 +661,7 @@
       color: var(--text) !important;
     }
     .domain-banner > div > .ti-world-search,
-    .tools-banner > div > .ti-alert-triangle { font-size: 18px; color: var(--yellow); }
+    .tools-banner > div > .ti-alert-triangle { font-size: var(--fs-2xl); color: var(--yellow); }
 
     /* A caveat inside a settings pane: something will not behave the way the
        reader is about to assume. Amber, like the source-moved banner — it is
@@ -679,18 +679,18 @@
     }
 
     /* Release notes, in the new version modal */
-    .release-current { color: var(--text-muted); font-size: 12px; margin-bottom: 16px; }
+    .release-current { color: var(--text-muted); font-size: var(--fs-sm); margin-bottom: 16px; }
     .release-entry + .release-entry {
       margin-top: 20px;
       padding-top: 20px;
       border-top: 1px solid var(--border);
     }
-    .release-title { font-size: 16px; color: var(--text); margin-bottom: 12px; }
-    .release-date { color: var(--text-muted); font-size: 12px; font-weight: 400; margin-left: 8px; }
+    .release-title { font-size: var(--fs-xl); color: var(--text); margin-bottom: 12px; }
+    .release-date { color: var(--text-muted); font-size: var(--fs-sm); font-weight: 400; margin-left: 8px; }
     .release-empty { color: var(--text-muted); }
-    .release-notes { font-size: 13px; line-height: 1.55; color: var(--text-sub); overflow-wrap: anywhere; }
-    .release-notes h4 { font-size: 14px; color: var(--text); margin: 16px 0 6px; }
-    .release-notes h5 { font-size: 13px; color: var(--text); margin: 12px 0 4px; }
+    .release-notes { font-size: var(--fs-base); line-height: 1.55; color: var(--text-sub); overflow-wrap: anywhere; }
+    .release-notes h4 { font-size: var(--fs-md); color: var(--text); margin: 16px 0 6px; }
+    .release-notes h5 { font-size: var(--fs-base); color: var(--text); margin: 12px 0 4px; }
     .release-notes p, .release-notes ul, .release-notes ol { margin-bottom: 8px; }
     .release-notes ul, .release-notes ol { padding-left: 20px; }
     .release-notes pre { overflow-x: auto; }
@@ -712,6 +712,6 @@
     .release-alert-warning .release-alert-title { color: var(--yellow); }
     .release-notes .release-alert-caution { border-left-color: var(--danger); }
     .release-alert-caution .release-alert-title { color: var(--danger); }
-    .release-how { margin-bottom: 16px; font-size: 13px; color: var(--text-sub); }
+    .release-how { margin-bottom: 16px; font-size: var(--fs-base); color: var(--text-sub); }
     .release-how p { margin-bottom: 6px; }
     .release-how[hidden] { display: none; }

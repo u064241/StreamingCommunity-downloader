@@ -348,7 +348,7 @@ function renderResultCards(items, container, baseIndex,
           ${label ? `<div class="poster-label">${searchLabel(label)}</div>` : ''}
           ${bare ? `<div class="poster-title" title="${escapeHtml(item.name)}"><span class="poster-title-name">${escapeHtml(item.name)}</span><span class="poster-title-meta">${escapeHtml([kind.label, year, score && `★ ${score}`].filter(Boolean).join(' · '))}</span>${upcomingBannerHtml(item, 'badge poster-title-upcoming')}</div>` : ''}
           ${ribbonHtml}
-          <div class="poster-play"><i class="ti ti-player-play-filled" style="font-size:16px"></i></div>
+          <div class="poster-play"><i class="ti ti-player-play-filled" style="font-size:var(--fs-xl)"></i></div>
           ${watchHtml}${downloadHtml}
           ${options?.removeAction ? _cardButtonHtml({action: options.removeAction, idx: String(i)}, 'recent-remove', 'ti-x', t('catalog.recentRemove')) : ''}
         </div>
@@ -358,7 +358,7 @@ function renderResultCards(items, container, baseIndex,
             <span class="badge ${kind.cls}">${searchLabel(KIND_BADGES[String(item.media_type || item.type || '').toLowerCase()]?.label, kind.label)}</span>
             ${upcomingBannerHtml(item)}
             ${score?`<span class="badge bg-yellow-lt">★ ${score}</span>`:''}
-            ${year?`<span style="font-size:10px;color:var(--text-muted)">${year}</span>`:''}
+            ${year?`<span style="font-size:var(--fs-2xs);color:var(--text-muted)">${year}</span>`:''}
           </div>
         </div>`}
       </div>`;

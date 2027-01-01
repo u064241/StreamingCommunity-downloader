@@ -119,7 +119,7 @@ async function loadArchive(append = false) {
     if (error.name === 'AbortError' || generation !== _arc.generation) return;
     if (!append) {
       const box = _arcEl('archive-results');
-      if (box) box.textContent = errText(error, t('archive.unavailable'));
+      if (box) box.innerHTML = `<div class="alert alert-danger">${escapeHtml(errText(error, t('archive.unavailable')))}</div>`;
     } else showToast(errText(error), 'danger');
   } finally {
     if (generation === _arc.generation) {

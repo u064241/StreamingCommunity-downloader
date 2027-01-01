@@ -556,7 +556,8 @@ function _tpRenderCta() {
     const isSingle = _tp.type === 'movie' || _tp.downloadScope === 'single';
     const canDownload = canCatalogueDownload;
     const linkHost = 'raiplay.it';
-    const link = typeof _tp.pageUrl === 'string' && _tp.pageUrl.includes(linkHost)
+    const isRaiplayLink = (u) => new RegExp(`^https?://([^/?#@]*\\.)?${linkHost.replace(/\./g, '\\.')}(?=[/?#:]|$)`, 'i').test(u);
+    const link = typeof _tp.pageUrl === 'string' && isRaiplayLink(_tp.pageUrl)
       ? `<a class="btn btn-outline-secondary" href="${escapeHtml(_tp.pageUrl)}" target="_blank" rel="noopener noreferrer">
            <i class="ti ti-external-link me-1"></i>RaiPlay</a>` : '';
     document.getElementById('th-cta').innerHTML = `
@@ -640,7 +641,7 @@ function _tpRenderAbout() {
     return;
   }
   el.innerHTML = _tp.plot
-    ? `<p style="color:var(--text-sub);font-size:13.5px;line-height:1.7;max-width:70ch">${escapeHtml(_tp.plot)}</p>`
+    ? `<p style="color:var(--text-sub);font-size:var(--fs-md);line-height:1.7;max-width:70ch">${escapeHtml(_tp.plot)}</p>`
     : `<div class="th-empty">${t('title.noPlot')}</div>`;
 }
 
@@ -687,7 +688,7 @@ function _tpRenderTracks() {
   el.innerHTML =
     group('audio', 'Audio', 'ti-volume', t('title.originalOnly'))
   + group('subs', t('title.subtitles'), 'ti-badge-cc', t('title.noSubtitles'))
-  + `<p style="color:var(--text-muted);font-size:12px;margin:0">
+  + `<p style="color:var(--text-muted);font-size:var(--fs-sm);margin:0">
        ${t('title.trackNote')}
      </p>`;
 }

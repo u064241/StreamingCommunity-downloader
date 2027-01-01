@@ -9,9 +9,80 @@
 // CSRF token and redirects on 401. This builds on that rather than replacing
 // it, so calls written before it existed keep working unchanged.
 
+// The API answers with Italian sentences. The ones the panel shows are
+// translated here when the UI is in English; anything else goes through as sent.
+const SERVER_DETAIL_EN = {
+  "Nessun dominio configurato": "No domain configured",
+  "Richiesta non trovata": "Request not found",
+  "Download non avviato": "Download not started",
+  "ep_index out of range": "Episode index out of range",
+  "Permesso negato": "Permission denied",
+  "Nessun file selezionato": "No file selected",
+  "Cartella di destinazione non esiste": "Destination folder does not exist",
+  "Azione consentita solo dal pannello locale": "Action allowed only from the local panel",
+  "Visione non disponibile per questa sorgente": "Watching is not available for this source",
+  "Tutti gli episodi sono già in libreria": "All episodes are already in the library",
+  "Troppe conversioni di sottotitoli in corso, riprova": "Too many subtitle conversions running, try again",
+  "Tipo non valido": "Invalid type",
+  "Stagione ed episodio sono obbligatori": "Season and episode are required",
+  "Spostamento fallito": "Move failed",
+  "Specificare dest_dir_path, dest_abs_path o library_name": "Specify dest_dir_path, dest_abs_path or library_name",
+  "Sorgente in pausa: riprova più tardi": "Source paused: try again later",
+  "Solo una richiesta in stato 'needs_attention' può essere corretta": "Only a request in 'needs_attention' state can be corrected",
+  "Rinomina fallita": "Rename failed",
+  "Questo download non è in pausa": "This download is not paused",
+  "Questo download non si può mettere in pausa": "This download cannot be paused",
+  "Query troppo corta (min 2 caratteri)": "Query too short (min 2 characters)",
+  "Player di sistema non disponibile": "System player not available",
+  "Numero episodio obbligatorio": "Episode number is required",
+  "Non puoi spostare una cartella dentro se stessa": "You cannot move a folder into itself",
+  "Nome non valido": "Invalid name",
+  "Nome file non valido": "Invalid file name",
+  "Nessun episodio in questa stagione": "No episodes in this season",
+  "Nessun episodio disponibile sulla fonte": "No episodes available from the source",
+  "Nessun download in pausa in questo gruppo": "No paused download in this group",
+  "Nessun download da mettere in pausa in questo gruppo": "No download to pause in this group",
+  "Nessun download da annullare in questo gruppo": "No download to cancel in this group",
+  "Nessun dominio proposto": "No domain proposed",
+  "Limite orario locandine raggiunto": "Hourly poster limit reached",
+  "La scelta cartella nativa è disponibile solo su Windows.": "The native folder picker is available only on Windows.",
+  "Job non trovato": "Job not found",
+  "Job non trovato o non in stato programmato": "Job not found or not in scheduled state",
+  "Job non trovato o non fallito": "Job not found or not failed",
+  "Invalid subtitle stream": "Invalid subtitle stream",
+  "Invalid path": "Invalid path",
+  "Impossibile leggere gli episodi dalla fonte": "Cannot read episodes from the source",
+  "Impossibile avviare FFmpeg": "Cannot start FFmpeg",
+  "Image not found": "Image not found",
+  "Il percorso della libreria non esiste": "The library path does not exist",
+  "Il genere richiede una sorgente singola": "The genre requires a single source",
+  "Il dominio proposto è cambiato: ricarica la pagina": "The proposed domain changed: reload the page",
+  "Il backup contiene campi non supportati": "The backup contains unsupported fields",
+  "Identificativo titolo non valido": "Invalid title ID",
+  "Identificativo non valido": "Invalid ID",
+  "Genere non disponibile per questa sorgente": "Genre not available for this source",
+  "Formato non riproducibile": "Format not playable",
+  "Fonte o tipo non validi": "Invalid source or type",
+  "Fonte e tipo non corrispondono": "Source and type do not match",
+  "File not found": "File not found",
+  "FFmpeg non disponibile": "FFmpeg not available",
+  "Esiste già una richiesta aperta identica con queste correzioni": "An identical open request with these corrections already exists",
+  "Episodi non disponibili per questa sorgente": "Episodes not available for this source",
+  "Domain cannot be empty": "Domain cannot be empty",
+  "Destinazione non valida": "Invalid destination",
+  "Destinazione non in una libreria configurata": "Destination is not in a configured library",
+  "Catalogo sorgente non disponibile": "Source catalogue not available",
+  "Backup non valido": "Invalid backup",
+  "Archivio sorgente non disponibile": "Source archive not available",
+};
+function localizeServerDetail(message) {
+  if (window.scLanguage?.current?.() !== 'en') return message;
+  return SERVER_DETAIL_EN[message] || message;
+}
+
 class ApiError extends Error {
   constructor(status, message, data) {
-    super(message || `HTTP ${status}`);
+    super(localizeServerDetail(message) || `HTTP ${status}`);
     this.name = 'ApiError';
     this.status = status;
     this.data = data;
